@@ -1,0 +1,68 @@
+"use client";
+
+import { useState } from "react";
+import { type BooksLine, link, usd, when } from "@/lib/books";
+
+const SHOWN = 12;
+
+/** Every line, newest first, each with its HCS message and the payment it records. */
+export function Ledger({ lines }: { lines: BooksLine[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? lines : lines.slice(0, SHOWN);
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-sm font-semibold">The ledger</h3>
+      <ul className="flex flex-col divide-y divide-line text-sm">
+        {shown.map((l) => (
+          <li key={l.id} className="flex flex-col gap-0.5 py-2">
+            <span className="flex items-baseline justify-between gap-3">
+              <span className={l.kind === "decision" ? "text-ink-2 italic" : "font-medium"}>
+                {l.description}
+              </span>
+              {l.kind !== "decision" && (
+                <span
+                  className={`shrink-0 font-mono ${l.kind === "cost" ? "text-ink-2" : "text-ok"}`}
+                >
+                  {l.kind === "cost" ? "−" : "+"}
+                  {usd(l.amountUnits)}
+                </span>
+              )}
+            </span>
+            <span className="text-xs text-muted">
+              {when(l.at)} ·{" "}
+              {l.kind === "decision"
+                ? "decision"
+                : l.kind === "credit"
+                  ? "refund received"
+                  : l.kind === "revenue"
+                    ? "revenue"
+                    : `cost (${l.category})`}
+              {l.counterparty?.account ? ` · ${l.counterparty.name ?? l.counterparty.account}` : ""}
+              {l.payment && (
+                <>
+                  {" · "}
+                  <a href={l.payment.hashscan} target="_blank" rel="noreferrer" className={link}>
+                    payment
+                  </a>
+                </>
+              )}
+              {" · "}
+              <a href={l.hcs.hashscan} target="_blank" rel="noreferrer" className={link}>
+                HCS #{l.hcs.seq}
+              </a>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {lines.length > SHOWN && (
+        <button
+          type="button"
+          onClick={() => setAll(!all)}
+          className="self-start text-sm text-teal underline underline-offset-2"
+        >
+          {all ? "Show fewer" : `Show all ${lines.length} lines`}
+        </button>
+      )}
+    </div>
+  );
+}
