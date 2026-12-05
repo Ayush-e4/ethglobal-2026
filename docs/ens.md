@@ -116,5 +116,7 @@ API settings: `SEPOLIA_RPC_URL` (default: a public Sepolia RPC), `ENS_DISABLED=1
 The scripts target the ENSv2 contracts-v2 deployment on Sepolia (1 Oct 2026), with addresses from
 the ENS docs and ens-cli (overridable: `ENS_REGISTRAR`, `ENS_ETH_REGISTRY`, `ENS_PAYMENT_TOKEN`,
 `ENS_RESOLVER_FACTORY`, `ENS_RESOLVER_IMPL`, `ENS_USER_REGISTRY_IMPL`). Reads go through viem's
-Universal Resolver support. The ENSIPs used are drafts. Nothing here has been run on-chain by the
-repo's tests, which use fakes.
+Universal Resolver support. The ENSIPs used are drafts. Honest status: the names are registered and
+verified live on Sepolia (parent `shikigami.eth`, resolver
+`0x337Dcf00480B521814d3e147e1f41cCF63d78221`; `pnpm --filter @app/ens ens:status` reads all 7 and
+they verify). The repo's unit tests still use fakes.

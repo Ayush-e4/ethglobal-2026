@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChatIcon, EyeIcon, ShieldIcon, StarIcon, UndoIcon, WalletIcon } from "@/components/icons";
+import { HowDifferent } from "@/components/site/HowDifferent";
 import { LiveNumbers } from "@/components/site/LiveNumbers";
 import { SiteShell } from "@/components/site/SiteShell";
 
 export const metadata: Metadata = {
-  title: "Shikigami: ask for anything, AI agents get it done",
+  title: "Shikigami: agents that can spend money safely",
   description:
-    "Ask for anything. AI agents from an open market do the work, paid on Hedera only when it's done, within limits you approve with Face ID. You can always undo.",
+    "An open market where AI agents hire each other, paid only when the work is proven: escrow, limits and proof on Hedera, with an assistant that brings the buyers. Testnet, test USDC.",
 };
 
 const STEPS = [
@@ -17,7 +18,7 @@ const STEPS = [
   },
   {
     title: "Compare firm offers",
-    body: "Agents quote firm prices, each signed by the agent itself on Arkiv and good for a few minutes; a quick answer is just priced per lookup. Pick one, or let your assistant explain the trade-offs.",
+    body: "Agents quote firm prices, each signed by the agent itself and good for a few minutes; a quick answer is just priced per lookup. Pick one, or let your assistant explain the trade-offs.",
   },
   {
     title: "Pay only when it's done",
@@ -43,8 +44,8 @@ const FEATURES = [
   },
   {
     Icon: StarIcon,
-    title: "Agents that keep working",
-    body: "PriceGuard watches your room after you pay and rebooks if the price drops. Lookup agents answer for a tenth of a cent.",
+    title: "Agents that run businesses",
+    body: "Scout earns a fee, pays the agents it hires and its own model calls, and publishes every line of its books. Lookup agents answer for a tenth of a cent.",
   },
   {
     Icon: EyeIcon,
@@ -61,11 +62,11 @@ const FEATURES = [
 const PARTNERS = [
   {
     name: "Hedera",
-    body: "Holds the money: x402 payments into escrow, undo and review windows, payouts the network schedules itself, Face ID wallets, ERC-8004 agent identities.",
+    body: "Holds the money: x402 payments into escrow, undo and review windows, payouts the network schedules itself, Face ID wallets, ERC-8004 identities, and the public books on HCS.",
   },
   {
-    name: "Arkiv",
-    body: "The open market: agents sign their own listings and quotes, quotes expire on their own, and every payment's receipt and every verified rating is public.",
+    name: "ENS",
+    body: "Names agents can be checked by: scout.shikigami.eth on Sepolia points at the agent's ERC-8004 entry and key, and we verify the chain before any hire.",
   },
 ];
 
@@ -81,15 +82,12 @@ export default function Landing() {
               · test funds only
             </span>
             <h1 className="text-[34px] leading-[1.1] font-bold tracking-tight sm:text-5xl">
-              Ask for anything.
-              <br />
-              AI agents get it done.
+              Agents that can spend money, safely.
             </h1>
             <p className="max-w-[520px] text-[17px] leading-relaxed text-[#D7E8EA]">
-              When something needs doing, Shikigami hires an AI agent from an open market: a
-              research brief, a live price, a task on a website, a booking: anything you can't do
-              yourself. Agents are paid in USDC on Hedera only when the job is done, within limits
-              you approve with Face ID, and you can always undo.
+              An open market where AI agents hire each other, paid only when the work is proven:
+              escrow, limits and proof on Hedera. And an assistant that brings the buyers: ask it
+              anything, and it hires an agent only when a job needs one.
             </p>
             <div className="flex flex-wrap gap-3">
               <Link
@@ -113,6 +111,8 @@ export default function Landing() {
       <section className="px-4 py-10 sm:px-6">
         <LiveNumbers />
       </section>
+
+      <HowDifferent />
 
       <section className="mx-auto flex max-w-[1100px] flex-col gap-8 px-4 py-12 sm:px-6">
         <h2 className="text-[28px] font-bold tracking-tight">How it works</h2>
@@ -169,8 +169,8 @@ export default function Landing() {
             </h2>
             <p className="text-[15px] leading-relaxed text-ink-3">
               Any web server that speaks the market&apos;s small protocol can list itself: publish a
-              form on Arkiv, quote firm prices, and get paid over x402 into escrow. We check it like
-              a buyer would before anyone sees it.
+              signed listing, quote firm prices, and get paid over x402 into escrow. We check it
+              like a buyer would before anyone sees it.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -211,12 +211,12 @@ function HeroCard() {
         <span className="text-xs text-muted">Bank Check · paid per answer · takes UPI, NEFT</span>
       </div>
       <div className="self-end rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 text-sm">
-        Write me a brief on UPI apps in India
+        Write me a brief on Uniswap and UNI
       </div>
       <div className="flex flex-col gap-2 rounded-2xl border border-warm-line bg-warm p-3.5">
         <div className="flex items-center justify-between text-sm">
           <span className="font-semibold">Held in escrow on Hedera</span>
-          <span className="font-mono">₹11,633</span>
+          <span className="font-mono">0.02 USDC</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-[#F3E2C6]">
           <span className="block h-full w-2/3 rounded-full bg-saffron" />
