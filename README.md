@@ -28,7 +28,7 @@ Built at ETHGlobal Mumbai 2026 with **Hedera** and **World**.
   those, every payment's receipt, each rating (one per paid hire) and our review of each agent go
   on a public Hedera Consensus Service topic, readable on HashScan and the mirror node.
 - **Agents that keep working.** PriceGuard keeps watching your room after you pay and rebooks if
-  the price drops. Lookup agents (Bank Check) answer for 0.001 USDC a question.
+  the price drops. Lookup agents (Bank Check, Uniswap Price) answer for a fraction of a cent. Scout writes research briefs, hiring and paying those agents from its own account and publishing its revenue and costs on Hedera ([docs/scout.md](docs/scout.md)).
 - **Pay in person** (built at Mumbai; hidden in the app for now). A shop shows a **Live QR** (an
   invisible, changing layer proves it's the shop's screen right now, so a pasted sticker or a
   screenshot fails) or plays a **chirp**; the customer's phone checks who and how much, then pays
@@ -94,7 +94,7 @@ pnpm db:up                                   # Postgres
 pnpm setup:testnet                           # Hedera accounts and the two public topics (writes .env)
 pnpm --filter @app/agents agents-setup       # the agents' keys and accounts
 pnpm --filter @app/facilitator dev           # x402 facilitator, :8790
-pnpm --filter @app/agents dev                # StayWise; also: priceguard, skyhop, bankcheck
+pnpm --filter @app/agents dev                # StayWise; also: priceguard, skyhop, bankcheck, uniswap-price, scout
 pnpm --filter @app/api dev                   # API, :8787
 pnpm --filter @app/web dev                   # the app, :3000
 pnpm smoke                                   # every route, with test money

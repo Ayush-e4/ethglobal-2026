@@ -54,6 +54,8 @@ export type ScoutConfig = ReturnType<typeof loadScoutConfig>;
 
 export function loadScoutConfig(env: Record<string, string | undefined> = process.env) {
   const setup = "run pnpm --filter @app/agents agents-setup";
+  // Compose passes unset settings as empty strings: those mean "not set".
+  const set = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ""));
   const parsed = z
     .object({
       SCOUT_PRIVATE_KEY: z.string().regex(/^0x[0-9a-fA-F]{64}$/, setup),
@@ -75,7 +77,7 @@ export function loadScoutConfig(env: Record<string, string | undefined> = proces
       BANKCHECK_ACCOUNT_ID: z.string().regex(/^0\.0\.\d+$/, setup),
       OPENAI_API_KEY: z.string().optional(), // for its own inference; a job refunds without it
     })
-    .safeParse(env);
+    .safeParse(set);
   if (!parsed.success) {
     const fields = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
     throw new Error(`Scout settings:\n  ${fields.join("\n  ")}`);

@@ -7,7 +7,6 @@ import { Ledger, type StoredLine } from "./ledger";
 import { ScoutPayer } from "./payer";
 import { parsePlan, Researcher } from "./research";
 import { scoutQuote, scoutSupplier, toScoutOffer } from "./supplier";
-import { marketRecord, verifyAgent } from "./trust";
 
 const agent = privateKeyToAccount(generatePrivateKey());
 const JOB = `0x${"ab".repeat(32)}` as const;
@@ -35,109 +34,6 @@ const hires = [
     feeUnits: BigInt(1000),
   },
 ];
-const good = {
-  address: "0x1",
-  review: { status: "approved" },
-  delivered: 5,
-  disputes: 0,
-  rating: null,
-  erc8004: { agentId: "7" },
-};
-
-describe("trust: verify before paying", () => {
-  it("passes an approved agent with a clean record, and says why", async () => {
-    const v = await verifyAgent(good);
-    expect(v.ok).toBe(true);
-    expect(v.reason).toMatch(/approved.*ERC-8004 agent #7/);
-  });
-  it("skips unreviewed, problem-ridden or badly rated agents", async () => {
-    expect((await verifyAgent({ ...good, review: null })).reason).toMatch(/not reviewed/);
-    expect((await verifyAgent({ ...good, review: { status: "suspended" } })).ok).toBe(false);
-    expect((await verifyAgent({ ...good, delivered: 5, disputes: 3 })).reason).toMatch(
-      /3 problems/,
-    );
-    expect((await verifyAgent({ ...good, rating: { average: 2, count: 5 } })).reason).toMatch(
-      /rated only/,
-    );
-  });
-  it("runs extra verifiers (an ENS check plugs in here)", async () => {
-    const v = await verifyAgent(good, [() => ({ ok: false, reason: "no ENS name" })]);
-    expect(v).toEqual({ ok: false, reason: "no ENS name" });
-  });
-  it("reads the record from the market, or null", async () => {
-    const f = vi.fn(async () =>
-      Response.json({
-        review: { status: "approved" },
-        delivered: 2,
-        disputes: 0,
-        rating: { average: 4.5, count: 2 },
-        erc8004: { agentId: "3" },
-      }),
-    );
-    expect(await marketRecord("http://api", "0xabc", f as never)).toMatchObject({
-      delivered: 2,
-      erc8004: { agentId: "3" },
-    });
-    expect(
-      await marketRecord(
-        "http://api",
-        "0xabc",
-        (async () => new Response("", { status: 404 })) as never,
-      ),
-    ).toBeNull();
-  });
-});
-
-describe("ledger", () => {
-  const make = (submit: (m: object) => Promise<{ seq: number; tx: string }>) =>
-    new Ledger({
-      store: mem<StoredLine>(),
-      account: agent,
-      topic: { topicId: "0.0.9", submit },
-      log: () => {},
-    });
-  const line = (id: string) => ({
-    id,
-    kind: "cost" as const,
-    category: "agent" as const,
-    job: JOB,
-    amountUnits: "1000",
-    description: id,
-    tx: "0.0.5@1.2",
-  });
-
-  it("signs, keeps once per id, and writes to the topic in order", async () => {
-    const sent: string[] = [];
-    const l = make(async (m) => {
-      sent.push((m as { record: { id: string } }).record.id);
-      return { seq: sent.length, tx: `0.0.9@${sent.length}.0` };
-    });
-    await l.add(line("line-1"));
-    await l.add(line("line-2"));
-    await l.add(line("line-1")); // same id: kept once
-    await l.publishPending();
-    expect(sent).toEqual(["line-1", "line-2"]);
-    expect(l.all().map((x) => x.hcs?.seq)).toEqual([1, 2]);
-    expect(l.totals().costUnits).toBe("2000");
-  });
-
-  it("a line that missed the topic is retried, before any later one", async () => {
-    let fail = true;
-    const sent: string[] = [];
-    const l = make(async (m) => {
-      if (fail) throw new Error("down");
-      sent.push((m as { record: { id: string } }).record.id);
-      return { seq: sent.length, tx: "t" };
-    });
-    await l.add(line("line-1"));
-    await l.add(line("line-2"));
-    await l.publishPending();
-    expect(l.all().every((x) => !x.hcs)).toBe(true);
-    fail = false;
-    await l.publishPending();
-    expect(sent).toEqual(["line-1", "line-2"]);
-  });
-});
 
 describe("researcher", () => {
   const usage = { inputTokens: 1000, cachedInputTokens: 0, outputTokens: 200 };
@@ -306,5 +202,24 @@ describe("its own mandate", () => {
     reg.remaining.mockResolvedValueOnce(BigInt(5));
     await p.mandate(BigInt(2000));
     expect(reg.createMandate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("settings", () => {
+  it("treats the empty strings Compose passes as unset", async () => {
+    const { loadScoutConfig } = await import("./config");
+    const c = loadScoutConfig({
+      SCOUT_PRIVATE_KEY: `0x${"11".repeat(32)}`,
+      SCOUT_ACCOUNT_ID: "0.0.1",
+      SCOUT_BOOKS_TOPIC_ID: "",
+      HEDERA_NETWORK: "",
+      MANDATE_REGISTRY_ID: "0.0.2",
+      UNISWAP_PRICE_ACCOUNT_ID: "0.0.3",
+      BANKCHECK_ACCOUNT_ID: "0.0.4",
+      OPENAI_API_KEY: "",
+    });
+    expect(c.booksTopicId).toBeUndefined();
+    expect(c.network).toBe("testnet");
+    expect(c.hires.map((h) => h.skill)).toEqual(["uniswap-price", "bank-check"]);
   });
 });

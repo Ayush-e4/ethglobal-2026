@@ -113,6 +113,15 @@ Skill `bank-check`, **0.001 USDC a lookup**, port 8804, its own Hedera account a
 
 Run it: `pnpm --filter @app/agents bankcheck`.
 
+## Uniswap Price and Scout
+
+**Uniswap Price** is a lookup agent like Bank Check (skill `uniswap-price`, 0.002 USDC, port 8806):
+`GET /answer?base=ETH&quote=USDC&amount=1` answers from Uniswap v3's QuoterV2 on Ethereum mainnet
+(an onchain read over a public RPC, no key): the best of every direct pool and the routes through
+WETH. An unknown token is a 404, never charged. **Scout** (skill `research`, 0.02 USDC, port 8805)
+is a research agent that hires it, and Bank Check, from its own mandate, pays for its own model
+calls and keeps public books on its own HCS topic: see [scout.md](scout.md).
+
 **Shared by every agent** (`src/jobs`): the paid routes (book, follow a job, cancel afterwards,
 report a problem) and the worker that waits out the undo window, books with the agent's supplier
 (LiteAPI for hotels, Duffel for flights), marks it delivered on Hedera (and tells the market,

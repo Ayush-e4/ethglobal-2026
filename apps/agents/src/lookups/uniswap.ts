@@ -63,6 +63,7 @@ export const UNISWAP_FORM: Form = {
 
 export function loadUniswapPriceConfig(env: Record<string, string | undefined> = process.env) {
   const setup = "run pnpm --filter @app/agents agents-setup";
+  const set = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== "")); // "" = not set
   const e = z
     .object({
       UNISWAP_PRICE_PRIVATE_KEY: z.string().regex(/^0x[0-9a-fA-F]{64}$/, setup),
@@ -76,7 +77,7 @@ export function loadUniswapPriceConfig(env: Record<string, string | undefined> =
       FACILITATOR_URL: z.url().default("http://localhost:8790"),
       MARKET_URL: z.url().default("http://localhost:8787"),
     })
-    .parse(env);
+    .parse(set);
   return {
     id: "uniswap-price" as const,
     ...UNISWAP_PRICE,

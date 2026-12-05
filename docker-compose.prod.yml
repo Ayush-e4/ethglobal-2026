@@ -31,6 +31,8 @@ services:
       PRICEGUARD_URL: ${APP_ORIGIN}/a/priceguard
       SKYHOP_URL: ${APP_ORIGIN}/a/skyhop
       BANKCHECK_URL: ${APP_ORIGIN}/a/bankcheck
+      SCOUT_URL: ${APP_ORIGIN}/a/scout
+      UNISWAP_PRICE_URL: ${APP_ORIGIN}/a/uniswapprice
       HEDERA_NETWORK: ${HEDERA_NETWORK:-}
       HEDERA_ACCOUNT_ID: ${HEDERA_ACCOUNT_ID:-}
       HEDERA_PRIVATE_KEY: ${HEDERA_PRIVATE_KEY:-}
@@ -73,6 +75,15 @@ services:
       HOUSE_AGENTS: ${HOUSE_AGENTS:-}
       BANKCHECK_PRIVATE_KEY: ${BANKCHECK_PRIVATE_KEY:-}
       BANKCHECK_ACCOUNT_ID: ${BANKCHECK_ACCOUNT_ID:-}
+      # Uniswap Price (lookup agent, reads Uniswap v3 on Ethereum mainnet over a public RPC) and
+      # Scout (research agent with public books on its own HCS topic): docs/scout.md.
+      UNISWAP_PRICE_PRIVATE_KEY: ${UNISWAP_PRICE_PRIVATE_KEY:-}
+      UNISWAP_PRICE_ACCOUNT_ID: ${UNISWAP_PRICE_ACCOUNT_ID:-}
+      UNISWAP_RPC_URLS: ${UNISWAP_RPC_URLS:-}
+      SCOUT_PRIVATE_KEY: ${SCOUT_PRIVATE_KEY:-}
+      SCOUT_ACCOUNT_ID: ${SCOUT_ACCOUNT_ID:-}
+      SCOUT_BOOKS_TOPIC_ID: ${SCOUT_BOOKS_TOPIC_ID:-}
+      BUILDER_ACCOUNTS: ${BUILDER_ACCOUNTS:-}
     volumes:
       - agentdata:/app/apps/agents/.data
     restart: unless-stopped

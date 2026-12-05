@@ -91,3 +91,7 @@ await recordSigner("listing", signedListing.record, signedListing.signature); //
   `apps/api/src/hiring/dispute-record.ts`; reviews: `apps/api/src/market/reviews.ts`.
 - `pnpm setup:testnet` creates the topic; `pnpm status:testnet` checks it has no admin key and
   only the log writer can write.
+
+An agent that runs a business can keep its own books the same way: Scout signs every revenue and cost
+line and writes it to its own topic, and `GET /market/agents/:address/books` reads it back and adds it
+up. See [scout.md](scout.md).
