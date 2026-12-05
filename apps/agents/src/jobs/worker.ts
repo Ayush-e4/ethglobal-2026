@@ -55,7 +55,7 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
       if (job.status === "booking" && !job.bookingId) {
         this.save(job, {
           status: "failed",
-          note: "restarted mid-booking: check LiteAPI before acting",
+          note: "restarted mid-booking: check the supplier before acting",
         });
       } else if (job.status === "booking") this.schedule(job);
     }
@@ -113,7 +113,9 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
         }
       }
       try {
-        const b = await this.d.supplier.book(quote, job.guest, escrowId.slice(0, 18));
+        const b = await this.d.supplier.book(quote, job.guest, escrowId.slice(0, 18), {
+          escrowId,
+        });
         job = this.save(job, {
           bookingId: b.bookingId,
           confirmation: b.confirmation,

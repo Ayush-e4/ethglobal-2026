@@ -192,3 +192,11 @@ export function stay(checkin: string, checkout: string) {
  */
 export const cancelBookingMessage = (escrowId: string) =>
   `Shikigami: cancel the booking for job ${escrowId}`;
+
+/**
+ * What the buyer signs to answer a browsing agent's question (it asks before submitting a form
+ * or sending a message), with the limit's owner or AI key: the agent checks the signer against
+ * the limit Hedera records for the job's escrow.
+ */
+export const approveStepMessage = (escrowId: string, approvalId: string, approve: boolean) =>
+  `Shikigami: ${approve ? "approve" : "decline"} step ${approvalId} for job ${escrowId}`;

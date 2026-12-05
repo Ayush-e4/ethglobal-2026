@@ -65,6 +65,7 @@ export interface Supplier<Q> {
     quote: Q,
     guest: Guest,
     ref: string,
+    ctx?: { escrowId: Hex }, // the full job id, for a supplier that keeps its own record per job
   ): Promise<{ bookingId: string; confirmation?: string; reference?: string }>;
   cancel(bookingId: string): Promise<unknown>;
 }

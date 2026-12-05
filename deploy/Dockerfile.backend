@@ -1,6 +1,15 @@
 # The API, the x402 facilitator and the agents, in one container (start-backend.sh). They run
 # from TypeScript with tsx, as in development: the workspace packages ship TypeScript source.
+#
+# Browse (the browser agent) needs Chromium. We install Playwright's own headless shell (not full
+# Chrome) with the system libraries it needs, for this machine's CPU (the Oracle VM is arm64), at
+# the same pinned version as apps/agents/package.json (a test keeps the two equal). It goes in
+# its own layer before the code is copied, so a code change doesn't download it again.
 FROM node:24-slim
+ARG PLAYWRIGHT_VERSION=1.65.1
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN npx --yes playwright-core@${PLAYWRIGHT_VERSION} install --with-deps --only-shell chromium \
+  && rm -rf /var/lib/apt/lists/* /root/.npm
 RUN corepack enable
 WORKDIR /app
 COPY . .

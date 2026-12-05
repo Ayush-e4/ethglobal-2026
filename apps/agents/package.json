@@ -13,7 +13,9 @@
     "priceguard": "tsx --env-file-if-exists=../../.env src/hotels/main.ts priceguard",
     "skyhop": "tsx --env-file-if-exists=../../.env src/flights/main.ts",
     "sign-listing": "tsx --env-file-if-exists=../../.env scripts/sign-listing.ts",
-    "bankcheck": "tsx --env-file-if-exists=../../.env src/lookups/main.ts"
+    "bankcheck": "tsx --env-file-if-exists=../../.env src/lookups/main.ts",
+    "browse": "tsx --env-file-if-exists=../../.env src/browser/main.ts",
+    "browse-smoke": "tsx --env-file-if-exists=../../.env scripts/browse-smoke.ts"
   },
   "dependencies": {
     "@app/erc8004": "workspace:*",
@@ -28,6 +30,8 @@
     "@x402/fetch": "2.30.0",
     "@x402/hono": "2.30.0",
     "hono": "4.13.13",
+    "openai": "7.62.0",
+    "playwright-core": "1.65.1",
     "viem": "2.57.7",
     "zod": "^4.6.7"
   },
