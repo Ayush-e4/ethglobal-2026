@@ -1,5 +1,6 @@
 import type { Card } from "@app/shared";
 import { and, desc, eq } from "drizzle-orm";
+import { type TurnRunner, turnRunner } from "../brain/turns/runner";
 import type { Concierge } from "../brain/types";
 import { chatStore } from "../chats/store";
 import type { Db } from "../db/client";
@@ -9,14 +10,16 @@ import type { CallbackQuery } from "./live-hires";
 import type { TelegramAlerts, TgPhotos } from "./telegram";
 import { showSlide } from "./telegram-carousel";
 import { ACTION_CARDS, deliverReply } from "./telegram-deliver";
-import { carouselRef, draftText, esc, quoteButton } from "./telegram-format";
+import { carouselRef, esc, quoteButton } from "./telegram-format";
 import { telegramLinks } from "./telegram-links";
 import { telegramTravellers } from "./telegram-travellers";
+import { draftTurn, inOrder } from "./telegram-turn";
 
 export interface TelegramChatDeps {
   db: Db;
   t: TelegramAlerts;
   concierge: Concierge;
+  turns?: TurnRunner; // the app's turn runner, so web and Telegram share each chat's queue
   appOrigin: string;
   travellers?: TravellerService; // who jobs are for
   log?: (line: string) => void;
@@ -27,89 +30,67 @@ export interface TelegramChatDeps {
  * tools and payments as the web, saved in that chat; /new starts another). The reply streams in
  * as a draft ("Thinking…", then the text as it's written) and is then sent for good; offers come
  * as photos with Hire buttons; "who is it for" is asked here. Spending limits need Face ID, so
- * those point to the web.
+ * those point to the web. A message sent while a reply is running waits its turn in the chat's
+ * queue (the same queue as the web's), then is answered.
  */
 export function telegramChat(d: TelegramChatDeps) {
   const { db, t } = d;
   const store = chatStore(db);
   const log = d.log ?? ((line: string) => console.error(line));
-  const busy = new Set<string>();
+  const turns = d.turns ?? turnRunner({ db, concierge: d.concierge, log });
   const say = (chatId: string, text: string, extra: Record<string, unknown> = {}) =>
     t.tg("sendMessage", { chat_id: chatId, text, ...extra }).catch(() => null);
   const people = telegramTravellers(t, d.travellers, say);
 
   const { link, chatFor } = telegramLinks(db, store);
 
+  const serial = inOrder();
+
+  /** Up to the queue: who it is, a guest's details caught, the chat, the message saved. */
+  async function begin(tgChatId: string, text: string, photos?: TgPhotos) {
+    const l = await link(tgChatId);
+    const [user] = l ? await db.select().from(users).where(eq(users.id, l.userId)) : [];
+    if (!l || !user) {
+      await say(tgChatId, "Connect this chat first: Shikigami → Settings → Phone alerts.");
+      return null;
+    }
+    // "Someone else": this message is the guest's details, so it never reaches the concierge.
+    const guest = photos
+      ? { handled: false as const }
+      : await people.intercept(tgChatId, user.id, l.appChatId, text);
+    if (guest.handled) return guest.carryOn ? { carryOn: guest.carryOn, job: null } : null;
+    const chat = await chatFor(user.id, l.appChatId, text || "A photo");
+    const thumbs: Card[] = photos ? [{ type: "photos", thumbs: photos.thumbs }] : [];
+    const { turn: job } = await turns.submit({
+      user,
+      chatId: chat.id,
+      text,
+      images: photos?.images,
+      save: () => store.add(chat.id, "user", text, thumbs),
+    });
+    return { user, chat, job, carryOn: null };
+  }
+
   /** One turn with the concierge, as if typed in the app's chat. */
   async function turn(tgChatId: string, text: string, photos?: TgPhotos): Promise<void> {
-    if (busy.has(tgChatId)) {
-      await say(tgChatId, "Still on your last message: one moment.");
-      return;
-    }
-    busy.add(tgChatId);
     try {
-      const l = await link(tgChatId);
-      const [user] = l ? await db.select().from(users).where(eq(users.id, l.userId)) : [];
-      if (!l || !user) {
-        await say(tgChatId, "Connect this chat first: Shikigami → Settings → Phone alerts.");
+      const started = await serial(tgChatId, () => begin(tgChatId, text, photos));
+      if (!started) return;
+      if (started.carryOn !== null) return await turn(tgChatId, started.carryOn);
+      const { user, chat, job } = started;
+      if (job.state === "queued")
+        await say(tgChatId, "Got it: I'll answer that right after the reply I'm on.");
+      const out = await draftTurn(t, tgChatId, job);
+      if (out.state === "error" || !out.reply) {
+        await say(tgChatId, "Sorry, something went wrong. Please try again.");
         return;
       }
-      // "Someone else": this message is the guest's details, so it never reaches the concierge.
-      const guest = photos
-        ? { handled: false as const }
-        : await people.intercept(tgChatId, user.id, l.appChatId, text);
-      if (guest.handled) {
-        if (guest.carryOn) {
-          busy.delete(tgChatId);
-          await turn(tgChatId, guest.carryOn);
-        }
-        return;
-      }
-      const chat = await chatFor(user.id, l.appChatId, text || "A photo");
-      const userMsg = await store.add(
-        chat.id,
-        "user",
-        text,
-        photos ? [{ type: "photos", thumbs: photos.thumbs }] : [],
-      );
-      const draftId = 1 + Math.floor(Math.random() * 2 ** 30);
-      const draft = (s: string) =>
-        t
-          .tg("sendMessageDraft", { chat_id: Number(tgChatId), draft_id: draftId, text: s })
-          .catch(() => null);
-      void draft(""); // "Thinking…"
-      let written = "";
-      let status = "";
-      let last = 0;
-      const push = (force = false) => {
-        if (!force && Date.now() - last < 900) return;
-        last = Date.now();
-        void draft(written ? draftText(written) : `⏳ ${status}…`);
-      };
-      const reply = await d.concierge({
-        context: { user, chatId: chat.id },
-        text,
-        images: photos?.images,
-        messageId: userMsg.id,
-        emit: (e) => {
-          if (e.type === "text") {
-            written += e.delta;
-            push();
-          } else if (e.type === "status" && !written) {
-            status = e.label;
-            push(true);
-          }
-        },
-      });
-      await store.saveReply(chat.id, reply);
-      await deliverReply(t, say, tgChatId, reply, `${d.appOrigin}/chat/${chat.id}`, (card) =>
+      await deliverReply(t, say, tgChatId, out.reply, `${d.appOrigin}/chat/${chat.id}`, (card) =>
         card.type === "traveller" ? people.ask(tgChatId, user.id, card) : Promise.resolve(),
       );
     } catch (err) {
       log(`telegram chat ${tgChatId}: ${String(err).slice(0, 160)}`);
       await say(tgChatId, "Sorry, something went wrong. Please try again.");
-    } finally {
-      busy.delete(tgChatId);
     }
   }
 

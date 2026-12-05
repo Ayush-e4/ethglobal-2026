@@ -161,12 +161,27 @@ describe("the concierge in Telegram", () => {
     expect(slide(many, 0, 2).photo).toBe("https://p/1.jpg"); // wraps around
   });
 
-  it("one message at a time per chat", async () => {
-    const { chat, sent } = await setup();
-    await Promise.all([chat.turn("42", "first"), chat.turn("42", "second")]);
-    expect(
-      sent("sendMessage").some((c) => c.body.text === "Still on your last message: one moment."),
-    ).toBe(true);
+  it("a message sent while a reply runs waits its turn in the chat's queue, then is answered", async () => {
+    const { db, chat, sent, asked, concierge } = await setup();
+    const reply = concierge.getMockImplementation();
+    let open = () => {};
+    const held = new Promise<void>((r) => {
+      open = r;
+    });
+    concierge.mockImplementationOnce(async (input) => {
+      await held; // the first reply takes a while
+      return reply ? reply(input) : { text: "", cards: [] };
+    });
+    const both = Promise.all([chat.turn("42", "first"), chat.turn("42", "second")]);
+    const queued = "Got it: I'll answer that right after the reply I'm on.";
+    await vi.waitFor(() => expect(sent("sendMessage").map((c) => c.body.text)).toContain(queued));
+    expect(asked).toEqual([]); // the second waits while the first runs
+    open();
+    await both;
+    expect(asked).toEqual(["first", "second"]);
+    expect(await db.select().from(chats)).toHaveLength(1); // one conversation, not two
+    const rows = await db.select().from(messages).orderBy(messages.createdAt);
+    expect(rows.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant"]);
   });
 });
 
