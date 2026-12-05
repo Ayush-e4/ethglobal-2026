@@ -6,6 +6,7 @@ import type { Db } from "../db/client";
 import { hires, marketAgents, marketReceipts, quotes } from "../db/schema";
 import { agentActors, agentNamed } from "./actors";
 import { booksProofs, type Net, txProofs } from "./links";
+import { escrowStory } from "./scout-escrow";
 import { SUBHIRE_PREFIX } from "./subhires";
 import type { LiveSource } from "./types";
 
@@ -16,6 +17,8 @@ import type { LiveSource } from "./types";
  * it chose to skip an agent. They are read from the agent's HCS topic and checked against its own
  * signature (books/reader.ts), so nothing here is taken on the agent's word, and the people who
  * hired it see them nested under that hire without Scout posting a second receipt.
+ * A sub-hire paid into escrow (a `cost` line that names its `escrow`) is one event whose state
+ * follows the escrow: held, delivered, then released, or disputed and refunded (scout-escrow.ts).
  * (A `subhire-<escrow>` receipt, subhires.ts, still works for an agent that files those.)
  */
 
@@ -28,6 +31,8 @@ const forJob = (lines: BooksLine[], job: string) =>
       (l.record.kind === "cost" ||
         (l.record.kind === "decision" && SKIPPED.test(l.record.description))),
   );
+/** Every line about the jobs' escrows: they tell where each held payment went. */
+const aboutEscrows = (lines: BooksLine[]) => lines.filter((l) => l.record.escrow);
 
 export const scoutSubHires =
   (reader: BooksReader): LiveSource =>
@@ -74,6 +79,7 @@ export const scoutSubHires =
     const out: LiveEvent[] = [];
     for (const { h, lines: ls } of lines)
       for (const l of ls) {
+        const story = escrowStory(l, aboutEscrows(books.get(h.address.toLowerCase()) ?? []), net);
         const r = l.record;
         const boss = agentNamed(actors, h.name, h.address);
         const cp = r.counterparty;
@@ -87,16 +93,22 @@ export const scoutSubHires =
           parent: `delivered:${h.id}`, // it happens while the agent does the job
         };
         const proof = booksProofs(net, reader.topicId, l.seq, l.timestamp, `${boss.name}'s books`);
+        const how = story
+          ? `${story.steps.join(" → ")}. Held in escrow from ${boss.name}'s own mandate, so ${other.name} is paid only once the answer is accepted.`
+          : `Paid from ${boss.name}'s own account, under its own spending limit.`;
         out.push(
           r.kind === "cost"
             ? {
                 ...common,
-                state: "done",
+                state: story?.state ?? "done",
                 label: `${boss.name} hired ${other.name} for ${formatUsdc(BigInt(r.amountUnits))} USDC`,
-                detail: `${r.description}. Paid from ${boss.name}'s own account, under its own spending limit.`,
+                detail: `${r.description}. ${how}`,
                 amountUnits: r.amountUnits,
                 direction: "out",
-                proofs: [...(r.tx ? txProofs(net, r.tx, "Payment") : []), ...proof],
+                proofs: [
+                  ...(story ? story.proofs : r.tx ? txProofs(net, r.tx, "Payment") : []),
+                  ...proof,
+                ],
               }
             : {
                 ...common,
@@ -132,7 +144,9 @@ export const booksSubHires =
           at: new Date(r.at * 1000).toISOString(),
           kind: "subhire",
           label: `${name} hired ${r.counterparty?.name ?? "another agent"} for ${formatUsdc(BigInt(r.amountUnits))} USDC`,
-          detail: "From its own signed books on Hedera",
+          detail: r.escrow
+            ? "Held in escrow from its own mandate, from its signed books on Hedera"
+            : "From its own signed books on Hedera",
           amountUnits: r.amountUnits,
           agent: { name, address },
           proofs: [

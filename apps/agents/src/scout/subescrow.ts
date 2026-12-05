@@ -128,6 +128,12 @@ export class SubEscrows {
     const now = this.d.now?.() ?? Math.floor(Date.now() / 1000);
     switch (e.state) {
       case "delivered": {
+        await this.decide(
+          p,
+          "delivered",
+          `${p.hire.name} marked its answer delivered on Hedera`,
+          await this.deliveredTx(p),
+        );
         const bad =
           p.problem ??
           (e.resultHash.toLowerCase() === p.answerHash.toLowerCase()
@@ -149,6 +155,16 @@ export class SubEscrows {
       default:
         return "pending";
     }
+  }
+
+  /** The agent's delivery transaction, from the agent (best effort: Hedera has it too). */
+  private async deliveredTx(p: PendingSub): Promise<string | undefined> {
+    const res = await (this.d.fetchImpl ?? fetch)(
+      new URL(`escrows/${p.escrowId}`, `${p.hire.endpoint.replace(/\/$/, "")}/`),
+      { signal: AbortSignal.timeout(5_000) },
+    ).catch(() => null);
+    const j = (await res?.json().catch(() => null)) as { deliveredTx?: string } | null;
+    return j?.deliveredTx;
   }
 
   private async release(p: PendingSub): Promise<SubOutcome> {

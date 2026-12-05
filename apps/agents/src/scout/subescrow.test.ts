@@ -97,12 +97,13 @@ describe("Scout settles a lookup it paid into escrow", () => {
     const { subs, ask, lines, pending } = setup(w);
     expect(await subs.settle(ask())).toBe("released");
     expect(w.calls).toEqual(["release"]);
-    expect(lines().find((l) => l.kind === "decision")).toMatchObject({
+    expect(lines().find((l) => l.id.endsWith("-released"))).toMatchObject({
       escrow: ESC,
       job: JOB,
       tx: "0xrel",
       description: expect.stringMatching(/^Released Uniswap Price's fee/),
     });
+    expect(lines().map((l) => l.id.split("-").pop())).toEqual(["delivered", "released"]);
     expect(pending.all()).toHaveLength(0);
   });
 
@@ -119,12 +120,13 @@ describe("Scout settles a lookup it paid into escrow", () => {
 
   it("disputes an answer that doesn't match what was asked, and books the refund as a credit", async () => {
     const w = world("delivered");
-    const refund = vi.fn(async (_url: unknown) => {
+    const refund = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      if (init?.method !== "POST") return Response.json({ deliveredTx: "0xdel" });
       w.e.state = "refunded";
       return Response.json({ outcome: "refunded", refundTx: "0xref" });
     });
     const { subs, ask, lines, ledger } = setup(w, { fetchImpl: refund as never });
-    ledger.add({
+    await ledger.add({
       id: "cost-1",
       kind: "cost",
       category: "agent",
@@ -136,7 +138,9 @@ describe("Scout settles a lookup it paid into escrow", () => {
     const out = await subs.settle(ask(HASH, answer, { base: "UNI" }));
     expect(out).toBe("refunded");
     expect(w.calls).toEqual(["dispute"]);
-    expect(String(refund.mock.calls[0]?.[0])).toBe(`http://u/escrows/${ESC}/dispute`);
+    expect(String(refund.mock.calls.find((c) => c[1]?.method === "POST")?.[0])).toBe(
+      `http://u/escrows/${ESC}/dispute`,
+    );
     const credit = lines().find((l) => l.kind === "credit");
     expect(credit).toMatchObject({
       amountUnits: "2000",
