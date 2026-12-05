@@ -8,6 +8,7 @@ import { LoadError, quietButton } from "../LoadError";
 import { Books } from "./Books";
 import { IdentityLinks } from "./books/IdentityLinks";
 import { useBooks } from "./books/useBooks";
+import { Earnings, useEarnings } from "./Earnings";
 import { EnsName } from "./EnsName";
 import { EnsSection } from "./EnsSection";
 import { operatorLine, ReviewBadge } from "./ReviewBadge";
@@ -35,6 +36,7 @@ export function AgentPage({ address }: { address: string }) {
   const [a, setA] = useState<AgentPageView | null>(null);
   const [error, setError] = useState<{ text: string; gone: boolean } | null>(null);
   const books = useBooks(address);
+  const earnings = useEarnings(address);
   const load = useCallback(() => {
     setError(null);
     return api<AgentPageView>(`/market/agents/${address}`)
@@ -135,6 +137,8 @@ export function AgentPage({ address }: { address: string }) {
           )}
         </dl>
       </section>
+
+      {earnings && <Earnings e={earnings} />}
 
       {books && <Books b={books} />}
 
