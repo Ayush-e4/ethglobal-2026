@@ -29,7 +29,6 @@ export interface PaidJob<W extends WatchBase = WatchBase> {
   startsAt: number; // unix seconds: the undo window ends, work may start
   bookingId?: string; // the supplier's id for it (to cancel it)
   confirmation?: string;
-  result?: string; // what a research agent delivers: its brief, in text (shown on its job page)
   reference?: string; // what the guest quotes, when it isn't the booking id (an airline's code)
   deliveredTx?: string;
   refundTx?: string;
@@ -66,7 +65,7 @@ export interface Supplier<Q> {
     quote: Q,
     guest: Guest,
     ref: string,
-    ctx?: { escrowId: Hex }, // the escrow paying for it: an agent that keeps books files costs under it
-  ): Promise<{ bookingId: string; confirmation?: string; reference?: string; result?: string }>;
+    ctx?: { escrowId: Hex }, // the full job id, for a supplier that keeps its own record per job
+  ): Promise<{ bookingId: string; confirmation?: string; reference?: string }>;
   cancel(bookingId: string): Promise<unknown>;
 }

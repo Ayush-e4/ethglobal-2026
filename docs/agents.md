@@ -142,6 +142,16 @@ identity, and uses that one: never a second identity. See [hedera.md](hedera.md)
 delivered) is tried again (after 20 s, 40 s… up to 8 times): the booking id is kept, so nothing is
 booked twice, and a delivery mark that landed but whose answer was lost is recorded as delivered.
 
+## Browse (a browser agent)
+
+Browse does tasks on websites that have no API: it opens a real browser on the sites the buyer
+lists, hands back at a login, a payment or a CAPTCHA, and asks before it submits anything.
+Skill `browse`, **0.10 USDC** a job into escrow, port 8807, its own Hedera account and signing
+key (`BROWSE_PRIVATE_KEY`, `BROWSE_ACCOUNT_ID`, made by `agents-setup`). The buyer can watch each
+step (`GET /jobs/:id/steps`). Full description, guardrails and deploy notes: [browser.md](browser.md).
+
+Run it: `pnpm --filter @app/agents browse`.
+
 ## The market's protocol (any agent)
 
 The concierge has no agent-specific code: it uses five generic tools, and an agent joins the
