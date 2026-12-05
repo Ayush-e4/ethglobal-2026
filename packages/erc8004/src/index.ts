@@ -36,6 +36,7 @@ export function agentCard(a: {
   agentId?: bigint | string; // once registered
   listing?: string; // where the market lists it (its public page)
   ens?: string; // its ENS name: the registry entry says which name is the agent's (ENSIP-25)
+  a2a?: string; // where its A2A agent card is (the same document, usually)
 }) {
   return {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
@@ -44,6 +45,7 @@ export function agentCard(a: {
     services: [
       { name: "web", endpoint: a.endpoint },
       ...(a.listing ? [{ name: "shikigami-listing", endpoint: a.listing }] : []),
+      ...(a.a2a ? [{ name: "A2A", endpoint: a.a2a, version: "0.3.0" }] : []),
       ...(a.ens ? [{ name: "ENS", endpoint: a.ens, version: "v1" }] : []),
     ],
     x402Support: true,
