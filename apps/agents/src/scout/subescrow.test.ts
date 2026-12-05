@@ -106,6 +106,23 @@ describe("Scout settles a lookup it paid into escrow", () => {
     expect(pending.all()).toHaveLength(0);
   });
 
+  it("settle and sweep racing on one escrow release it once, and settle still sees 'released'", async () => {
+    const w = world("delivered");
+    const { subs, ask, pending } = setup(w);
+    w.registry.release.mockImplementation(async () => {
+      w.calls.push("release");
+      await new Promise((r) => setTimeout(r, 20)); // the sweep arrives mid-release
+      w.e.state = "released";
+      return { transactionHash: "0xrel" };
+    });
+    const settling = subs.settle(ask());
+    await new Promise((r) => setTimeout(r, 5));
+    await subs.sweep();
+    expect(await settling).toBe("released");
+    expect(w.calls).toEqual(["release"]);
+    expect(pending.all()).toHaveLength(0);
+  });
+
   it("waits for the agent to mark it delivered, then releases", async () => {
     const w = world("held");
     const { subs, ask } = setup(w, { waitMs: 10 });
