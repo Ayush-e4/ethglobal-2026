@@ -11,5 +11,5 @@ export default function ChatPage({ params }: PageProps<"/chat/[id]">) {
 
 async function Thread({ params }: { params: PageProps<"/chat/[id]">["params"] }) {
   const { id } = await params;
-  return <ChatThread chatId={id} />;
+  return <ChatThread key={id} chatId={id} />; // a fresh thread per chat: nothing carries over
 }

@@ -5,7 +5,7 @@ import { useMarketLive } from "@/lib/live";
 /** A small live dot and the number of agents on the market, next to the Market entry. */
 export function MarketDot({ compact = false }: { compact?: boolean }) {
   const { market, failed } = useMarketLive(20000);
-  const n = market?.counters.agents;
+  const n = market?.counters?.agents; // a partial or failed /live reply shows no count, never crashes
   if (n === undefined || failed) return null;
   return (
     <span

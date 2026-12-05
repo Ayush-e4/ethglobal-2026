@@ -47,17 +47,21 @@ export function useEnter(
 
 /**
  * New children of `list` rise in as they're added (a sent message, a reply), never the ones
- * already there when the list first painted (history loads still).
+ * already there when the list first painted (history loads still). "New" is by element, so a
+ * reply that appears between two messages (a queued one waits below it) is the one that rises.
  */
 export function useNewIn(list: RefObject<HTMLElement | null>, count: number) {
   const shown = useRef(count);
+  const seen = useRef(new WeakSet<Element>());
   useGSAP(
     () => {
       const before = shown.current;
       shown.current = count;
+      const kids = Array.from(list.current?.children ?? []);
+      const added = kids.filter((k) => !seen.current.has(k));
+      for (const k of kids) seen.current.add(k);
       // A whole conversation arriving at once is history loading: it appears still.
-      if (count <= before || (before === 0 && count > 2) || still() || !list.current) return;
-      const added = Array.from(list.current.children).slice(before);
+      if (count <= before || (before === 0 && count > 2) || still() || !added.length) return;
       gsap.from(added, {
         y: 14,
         opacity: 0,
