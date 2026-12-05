@@ -13,6 +13,15 @@ export interface AgentRecord {
   erc8004: { agentId: string } | null; // its on-chain identity
   sealKey?: string; // its public sealing key, from its signed listing
   ens?: string; // the ENS name it claims, from the same listing
+  /** What it signed about itself: where it answers, who it is paid to, and its listed fee. */
+  listing?: {
+    name: string;
+    skill: string;
+    kind?: string;
+    endpoint: string;
+    hederaAccount: string;
+    feeUnits: string;
+  };
 }
 
 export interface Verdict {
@@ -76,9 +85,21 @@ export async function marketRecord(
     disputes?: number;
     rating?: { average?: number; count?: number } | null;
     erc8004?: { agentId?: string } | null;
-    signedListing?: { record?: { sealKey?: string; ens?: string } } | null;
+    signedListing?: {
+      record?: {
+        sealKey?: string;
+        ens?: string;
+        name?: string;
+        skill?: string;
+        kind?: string;
+        endpoint?: string;
+        hederaAccount?: string;
+        feeUnits?: string;
+      };
+    } | null;
   } | null;
   if (!j) return null;
+  const l = j.signedListing?.record;
   return {
     address,
     review: j.review?.status ? { status: j.review.status } : null,
@@ -89,7 +110,19 @@ export async function marketRecord(
         ? { average: j.rating.average, count: j.rating.count ?? 0 }
         : null,
     erc8004: j.erc8004?.agentId ? { agentId: String(j.erc8004.agentId) } : null,
-    ...(j.signedListing?.record?.sealKey ? { sealKey: j.signedListing.record.sealKey } : {}),
-    ...(j.signedListing?.record?.ens ? { ens: j.signedListing.record.ens } : {}),
+    ...(l?.sealKey ? { sealKey: l.sealKey } : {}),
+    ...(l?.ens ? { ens: l.ens } : {}),
+    ...(l?.name && l.skill && l.endpoint && l.hederaAccount && l.feeUnits
+      ? {
+          listing: {
+            name: l.name,
+            skill: l.skill,
+            ...(l.kind ? { kind: l.kind } : {}),
+            endpoint: l.endpoint,
+            hederaAccount: l.hederaAccount,
+            feeUnits: l.feeUnits,
+          },
+        }
+      : {}),
   };
 }

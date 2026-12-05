@@ -105,6 +105,29 @@ export const BooksRecordSchema = z.object({
       outputTokens: z.number().int().nonnegative(),
     })
     .optional(),
+  // decision lines only. Optional and additive: a reader that doesn't know them reads the line as
+  // a plain decision (its description says it all). Nothing sealed goes in them: prices and names.
+  // procurement: which agents it asked for one skill, what each quoted, and who it chose
+  procurement: z
+    .object({
+      skill: slug,
+      asked: z
+        .array(
+          z.object({
+            name: short,
+            address: address.optional(),
+            priceUnits: units, // 0 when it had no price to give
+            eligible: z.boolean(), // passed its record checks and its price limit
+            note: z.string().max(120).optional(), // why not, in plain words
+          }),
+        )
+        .max(12),
+      chosen: z.object({ name: short, address: address.optional(), priceUnits: units }).optional(),
+      savedUnits: units, // against the dearest eligible quote
+    })
+    .optional(),
+  // pricing: what it charged a buyer for one job, what it expected to spend, and the margin aimed for
+  pricing: z.object({ feeUnits: units, expectedCostUnits: units, marginUnits: units }).optional(),
 });
 
 export const RECORDS = {

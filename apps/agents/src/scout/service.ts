@@ -13,14 +13,17 @@ import { keepListed } from "../listing";
 import { agentSealing } from "../sealing";
 import { JsonStore, quoteLimits } from "../store";
 import { scoutApp } from "./app";
+import { Buyer } from "./buyer";
 import { SCOUT_FORM, type ScoutConfig } from "./config";
 import { openAiLuna } from "./inference";
 import { Ledger, type StoredLine } from "./ledger";
 import { ScoutPayer } from "./payer";
+import { costPlus, expectedCost, typicalInference } from "./pricing";
 import { Researcher } from "./research";
 import { sealedHire } from "./sealed-hire";
 import { type PendingSub, SubEscrows } from "./subescrow";
-import { type ScoutQuote, scoutSupplier } from "./supplier";
+import { type PriceFor, type ScoutQuote, scoutSupplier } from "./supplier";
+import { Suppliers } from "./suppliers";
 import { hederaBooksTopic } from "./topic";
 import { marketRecord, verifyAgent } from "./trust";
 
@@ -67,7 +70,28 @@ export async function startScout(config: ScoutConfig) {
     ledger,
     pending: new JsonStore<PendingSub>(`${config.dataDir}/scout-subhires.json`),
   });
+  // Where it buys: every agent on the market that sells the skill, checked, then the best value.
+  const suppliers = new Suppliers({
+    marketUrl: config.marketUrl,
+    fixed: config.hires,
+    verify: async (r) => sealedHire(viemEnsReads(), r, await verifyAgent(r)),
+    address: (account) => ids.evmAddress(account),
+    exclude: config.exclude,
+    pinnedOnly: config.pinnedOnly,
+  });
+  const buyer = new Buyer({ suppliers, ledger, escrow: config.escrowSubhires });
+  // Cost-plus: what a brief on this topic should cost to make, plus the margin it aims for.
+  const price: PriceFor = async (topic) =>
+    costPlus(
+      await expectedCost(topic, {
+        cheapest: (skill) => suppliers.cheapest(skill),
+        fallback: (skill) => config.hires.find((h) => h.skill === skill)?.feeUnits ?? BigInt(0),
+        inferenceUnits: typicalInference(ledger.all().map((l) => l.record)),
+      }),
+      config.range,
+    );
   const researcher = new Researcher({
+    buyer,
     luna: openAiLuna(config.openAiKey),
     ledger,
     hires: config.hires,
@@ -155,7 +179,7 @@ export async function startScout(config: ScoutConfig) {
   void ledger.publishPending();
   const identity = agentIdentity({ ...config, agent, sealing, form: SCOUT_FORM });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
-  const app = scoutApp({ config, registry, agent, quotes, jobs, worker, ledger, sealing });
+  const app = scoutApp({ config, registry, agent, quotes, jobs, worker, ledger, sealing, price });
   identity.routes(app);
   return { app, agent, ledger };
 }

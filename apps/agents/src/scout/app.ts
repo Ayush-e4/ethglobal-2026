@@ -12,7 +12,7 @@ import type { JsonStore } from "../store";
 import { SCOUT_FORM, type ScoutConfig } from "./config";
 import type { Ledger } from "./ledger";
 import { canBrief } from "./research";
-import { type ScoutQuote, scoutQuote, toScoutOffer } from "./supplier";
+import { type PriceFor, type ScoutQuote, scoutQuote, toScoutOffer } from "./supplier";
 import { topicUrl } from "./topic";
 
 const Task = z.string().regex(/^[a-z0-9_.-]{1,64}$/);
@@ -31,6 +31,7 @@ export function scoutApp(d: {
   worker: JobWorker<ScoutQuote>;
   ledger: Ledger;
   sealing?: AgentSealing;
+  price?: PriceFor; // cost-plus (pricing.ts); without it every quote is at the listed fee
 }) {
   const app = new Hono();
   guard(app);
@@ -47,14 +48,21 @@ export function scoutApp(d: {
     // No offer for a topic it has no data for (a website, a company alone): better than a refund.
     if (!canBrief(String(filled.values.topic))) return c.json({ offers: [], reason: NOT_MINE });
     const q = await scoutQuote(
-      { agent: d.agent, quotes: d.quotes, feeUsd: d.config.feeUsd },
+      {
+        agent: d.agent,
+        quotes: d.quotes,
+        feeUsd: d.config.feeUsd,
+        floorUsd: d.price ? d.config.floorUsd : undefined,
+        price: d.price,
+      },
       { task: task.data, topic: String(filled.values.topic) },
     );
     return c.json({ offers: [toScoutOffer(q)] });
   });
 
   paidJobRoutes(app, {
-    config: { ...d.config, feeUsd: d.config.feeUsd },
+    // The paid route charges this floor plus each quote's own price on top: the quote's fee.
+    config: { ...d.config, feeUsd: d.price ? d.config.floorUsd : d.config.feeUsd },
     registry: d.registry,
     payee: d.agent.address,
     quotes: d.quotes,

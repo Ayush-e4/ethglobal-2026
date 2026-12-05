@@ -30,6 +30,8 @@ export const MANDATE_TERMS = {
  */
 export class ScoutPayer {
   private making: Promise<bigint> | null = null;
+  /** Agents found on the market: added to the mandate's payees the first time one is paid. */
+  private readonly found = new Map<string, Hire>();
 
   constructor(
     private readonly d: {
@@ -49,6 +51,11 @@ export class ScoutPayer {
     return this.d.ids.evmAddress(h.accountId);
   }
 
+  /** Makes room for an agent in the mandate (a new list of payees makes a new mandate). */
+  allow(h: Hire) {
+    this.found.set(h.accountId, h);
+  }
+
   async mandate(need: bigint): Promise<bigint> {
     this.making ??= this.ensure(need).finally(() => {
       this.making = null;
@@ -58,7 +65,8 @@ export class ScoutPayer {
 
   private async ensure(need: bigint): Promise<bigint> {
     const { registry, agent, token, saved } = this.d;
-    const payees = (await Promise.all(this.d.hires.map((h) => this.payee(h)))).sort();
+    const known = [...this.d.hires, ...this.found.values()];
+    const payees = [...new Set(await Promise.all(known.map((h) => this.payee(h))))].sort();
     const have = saved.get("current");
     if (
       have &&
@@ -87,6 +95,7 @@ export class ScoutPayer {
 
   /** One paid lookup. The answer is found before payment is asked for, so nothing found is free. */
   async pay(h: Hire, input: Record<string, unknown>, sealed?: SealedLookup) {
+    this.allow(h);
     const mandateId = await this.mandate(h.feeUnits);
     const payee = await this.payee(h);
     const r = await payForAnswer({
@@ -111,6 +120,7 @@ export class ScoutPayer {
    * than `minReviewSeconds`, or that doesn't offer escrow at all.
    */
   async payEscrowed(h: Hire, input: Record<string, unknown>, sealed?: SealedLookup) {
+    this.allow(h);
     const mandateId = await this.mandate(h.feeUnits);
     const payee = await this.payee(h);
     let escrowId: Hex | undefined;
