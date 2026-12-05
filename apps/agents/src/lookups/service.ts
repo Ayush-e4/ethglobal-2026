@@ -9,6 +9,8 @@ import { agentIdentity } from "../identity";
 import { EscrowedLookups } from "../jobs/lookup-escrow";
 import { lookupRoutes } from "../jobs/lookup-routes";
 import { keepListed } from "../listing";
+import { sealedHttp } from "../sealed-http";
+import { agentSealing } from "../sealing";
 import { JsonStore } from "../store";
 import { BANKCHECK_FORM, ifscAnswer, type loadBankCheckConfig } from "./bankcheck";
 import { type loadUniswapPriceConfig, priceAnswer, UNISWAP_FORM, viemQuoter } from "./uniswap";
@@ -40,9 +42,11 @@ async function startLookupAgent(
   how: { form: Form; what: string; answer: (v: Record<string, unknown>) => Promise<Answer | null> },
 ) {
   const agent = privateKeyToAccount(config.key);
+  const sealing = agentSealing(config.key, agent.address);
   const market = marketClient({ url: config.marketUrl, account: agent });
   void keepListed(market, {
     name: config.name,
+    sealKey: sealing.publicKey,
     skill: config.skill,
     title: config.title,
     description: config.description,
@@ -56,6 +60,7 @@ async function startLookupAgent(
   });
   const app = new Hono();
   guard(app);
+  sealedHttp(app, sealing);
   app.get("/health", (c) => c.json({ ok: true, agent: agent.address }));
   const escrow = config.registryId
     ? {
@@ -79,7 +84,13 @@ async function startLookupAgent(
     escrow,
     ...how,
   });
-  const identity = agentIdentity({ ...config, agent, ens: ensNameOf(config.name), form: how.form });
+  const identity = agentIdentity({
+    ...config,
+    agent,
+    sealing,
+    ens: ensNameOf(config.name),
+    form: how.form,
+  });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   identity.routes(app);
   return { app, agent };

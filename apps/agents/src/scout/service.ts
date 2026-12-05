@@ -8,6 +8,7 @@ import { agentIdentity } from "../identity";
 import type { PaidJob } from "../jobs/types";
 import { JobWorker } from "../jobs/worker";
 import { keepListed } from "../listing";
+import { agentSealing } from "../sealing";
 import { JsonStore, quoteLimits } from "../store";
 import { scoutApp } from "./app";
 import { SCOUT_FORM, type ScoutConfig } from "./config";
@@ -27,6 +28,7 @@ import { marketRecord, verifyAgent } from "./trust";
  */
 export async function startScout(config: ScoutConfig) {
   const agent = privateKeyToAccount(config.key);
+  const sealing = agentSealing(config.key, agent.address);
   const market = marketClient({ url: config.marketUrl, account: agent });
   const registry = new MandateClient(registryAddress());
   const ids = new HederaIds(config.mirrorUrl);
@@ -127,6 +129,7 @@ export async function startScout(config: ScoutConfig) {
 
   void keepListed(market, {
     name: config.name,
+    sealKey: sealing.publicKey,
     skill: config.skill,
     title: config.title,
     description: config.description,
@@ -142,9 +145,9 @@ export async function startScout(config: ScoutConfig) {
   setInterval(() => void subs.sweep(), 60_000).unref(); // late deliveries, refunds, reclaims
   void subs.sweep();
   void ledger.publishPending();
-  const identity = agentIdentity({ ...config, agent, form: SCOUT_FORM });
+  const identity = agentIdentity({ ...config, agent, sealing, form: SCOUT_FORM });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
-  const app = scoutApp({ config, registry, agent, quotes, jobs, worker, ledger });
+  const app = scoutApp({ config, registry, agent, quotes, jobs, worker, ledger, sealing });
   identity.routes(app);
   return { app, agent, ledger };
 }

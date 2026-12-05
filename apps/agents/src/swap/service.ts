@@ -7,6 +7,7 @@ import { agentIdentity } from "../identity";
 import type { PaidJob } from "../jobs/types";
 import { JobWorker } from "../jobs/worker";
 import { keepListed } from "../listing";
+import { agentSealing } from "../sealing";
 import { JsonStore, quoteLimits } from "../store";
 import { swapApp } from "./app";
 import { viemChain } from "./chain";
@@ -17,6 +18,7 @@ import type { SwapQuote, SwapResult } from "./types";
 /** Wires Swap up: its wallet on Sepolia, its signed listing sent to the market, jobs resumed. */
 export function startSwap(config: SwapConfig) {
   const agent = privateKeyToAccount(config.key);
+  const sealing = agentSealing(config.key, agent.address);
   const market = marketClient({ url: config.marketUrl, account: agent });
   const registry = new MandateClient(registryAddress());
   const chain = viemChain(agent, config.rpcUrls);
@@ -31,6 +33,7 @@ export function startSwap(config: SwapConfig) {
 
   void keepListed(market, {
     name: config.name,
+    sealKey: sealing.publicKey,
     skill: config.skill,
     title: config.title,
     description: config.description,
@@ -43,9 +46,19 @@ export function startSwap(config: SwapConfig) {
     // no `guest`: a swap is for an address, not a person (an empty list would ask for one)
   });
   worker.resume();
-  const identity = agentIdentity({ ...config, agent, form: SWAP_FORM });
+  const identity = agentIdentity({ ...config, agent, sealing, form: SWAP_FORM });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
-  const app = swapApp({ config, registry, agent, chain, quotes, jobs, results, worker });
+  const app = swapApp({
+    config,
+    registry,
+    agent,
+    chain,
+    quotes,
+    jobs,
+    results,
+    worker,
+    sealing,
+  });
   identity.routes(app);
   return { app, agent };
 }

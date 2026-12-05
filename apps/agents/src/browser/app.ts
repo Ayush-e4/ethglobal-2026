@@ -10,6 +10,8 @@ import { publicStatus, readAllowed } from "../jobs/read-token";
 import { paidJobRoutes } from "../jobs/routes";
 import type { PaidJob } from "../jobs/types";
 import type { JobWorker } from "../jobs/worker";
+import { inputOf, sealedHttp } from "../sealed-http";
+import { type AgentSealing, sealedIfAsked } from "../sealing";
 import type { JsonStore } from "../store";
 import type { Approvals } from "./approvals";
 import type { BrowseConfig } from "./config";
@@ -38,9 +40,11 @@ export function browseApp(d: {
   logs: StepLogs;
   approvals: Approvals;
   allowPrivate?: boolean;
+  sealing?: AgentSealing;
 }) {
   const app = new Hono();
   guard(app);
+  sealedHttp(app, d.sealing);
   app.get("/health", (c) => c.json({ ok: true, agent: d.agent.address, driver: d.config.driver }));
 
   app.get("/quote", async (c) => {
@@ -48,7 +52,7 @@ export function browseApp(d: {
     if (!task.success) return c.json({ error: "bad_request", issues: ["task"] }, 400);
     const made = await makeBrowseQuote(
       { agent: d.agent, quotes: d.quotes, config: d.config, allowPrivate: d.allowPrivate },
-      { task: task.data, query: c.req.query() },
+      { task: task.data, query: inputOf(c) },
     );
     if (!made.ok) return c.json({ error: "bad_request", issues: made.issues }, 400);
     return c.json({ offers: [toOffer(made.quote, d.config.limits)] });
@@ -126,8 +130,11 @@ export function browseApp(d: {
   });
 
   app.get("/jobs/:id/result", (c) => {
-    const r = d.results.get(c.req.param("id"));
-    return r ? c.json(r) : c.json({ error: "not_found" }, 404);
+    const id = c.req.param("id");
+    const r = d.results.get(id);
+    return r
+      ? c.json(sealedIfAsked(d.jobs.get(id), d.agent.address, id, r))
+      : c.json({ error: "not_found" }, 404);
   });
 
   // The buyer answers a question (submit this form? send this message?). Only the buyer can.

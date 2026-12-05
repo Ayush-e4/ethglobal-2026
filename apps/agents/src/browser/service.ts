@@ -6,6 +6,7 @@ import { agentIdentity } from "../identity";
 import type { PaidJob } from "../jobs/types";
 import { JobWorker } from "../jobs/worker";
 import { keepListed } from "../listing";
+import { agentSealing } from "../sealing";
 import { JsonStore, quoteLimits } from "../store";
 import { browseApp } from "./app";
 import { Approvals } from "./approvals";
@@ -21,6 +22,7 @@ import type { BrowseQuote, BrowseResult } from "./types";
 /** Wires Browse up: its signed listing sent to the market, jobs resumed, screenshots swept. */
 export async function startBrowse(config: BrowseConfig) {
   const agent = privateKeyToAccount(config.key);
+  const sealing = agentSealing(config.key, agent.address);
   const market = marketClient({ url: config.marketUrl, account: agent });
   const registry = new MandateClient(registryAddress());
   const quotes = new JsonStore<BrowseQuote>(
@@ -69,6 +71,7 @@ export async function startBrowse(config: BrowseConfig) {
 
   void keepListed(market, {
     name: config.name,
+    sealKey: sealing.publicKey,
     skill: config.skill,
     title: config.title,
     description: config.description,
@@ -81,7 +84,7 @@ export async function startBrowse(config: BrowseConfig) {
   });
   worker.resume();
   setInterval(() => logs.sweep(), 5 * 60_000).unref();
-  const identity = agentIdentity({ ...config, agent, form: BROWSE_FORM });
+  const identity = agentIdentity({ ...config, agent, sealing, form: BROWSE_FORM });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   const app = browseApp({
     config,
@@ -93,6 +96,7 @@ export async function startBrowse(config: BrowseConfig) {
     worker,
     logs,
     approvals,
+    sealing,
   });
   identity.routes(app);
   return { app, agent, close: () => host.close() };

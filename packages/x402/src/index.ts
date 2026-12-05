@@ -10,7 +10,13 @@ export { createFacilitator } from "./facilitator";
 export { facilitatorApp } from "./facilitator-app";
 export { MandateFacilitatorScheme, SETTLE_GAS } from "./facilitator-scheme";
 export { HederaIds } from "./ids";
-export { AgentRefused, answerHash, PayError, payForAnswer } from "./pay-lookup";
+export {
+  AgentRefused,
+  answerHash,
+  PayError,
+  payForAnswer,
+  type SealedLookup,
+} from "./pay-lookup";
 export {
   ATM,
   type EscrowOffer,

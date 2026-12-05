@@ -73,7 +73,7 @@ export function parseRpc(body: string) {
  */
 export function a2aRoutes(app: Hono, d: A2AConfig) {
   const origin = new URL(d.publicUrl).origin;
-  const lookup = app.routes.some((r) => r.path === "/answer");
+  const lookup = app.routes.some((r) => r.method === "GET" && r.path === "/answer");
   const ctx: Ctx = {
     app,
     origin,

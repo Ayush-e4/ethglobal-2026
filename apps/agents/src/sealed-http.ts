@@ -63,12 +63,18 @@ async function sealResponse(c: Context, aad: string, replyTo: string) {
  */
 export function sealedHttp(app: Hono, sealing?: AgentSealing): void {
   const open = (c: Context, purpose: Purpose, env: Envelope, ...ctx: string[]) => {
-    if (!sealing) return c.json({ error: "not_sealed", message: "This agent takes no sealed input." }, 400);
+    if (!sealing)
+      return c.json({ error: "not_sealed", message: "This agent takes no sealed input." }, 400);
     try {
-      const p = parsePayload(openJson(sealing.secretKey, env, aadFor(purpose, sealing.address, ...ctx)));
+      const p = parsePayload(
+        openJson(sealing.secretKey, env, aadFor(purpose, sealing.address, ...ctx)),
+      );
       if (p) return p;
     } catch {}
-    return c.json({ error: "sealed_unreadable", message: "That sealed input could not be opened." }, 400);
+    return c.json(
+      { error: "sealed_unreadable", message: "That sealed input could not be opened." },
+      400,
+    );
   };
 
   for (const route of ["quote", "answer"] as const) {
@@ -79,7 +85,10 @@ export function sealedHttp(app: Hono, sealing?: AgentSealing): void {
       try {
         env = decodeEnvelope(raw);
       } catch {
-        return c.json({ error: "sealed_unreadable", message: "That sealed input could not be read." }, 400);
+        return c.json(
+          { error: "sealed_unreadable", message: "That sealed input could not be read." },
+          400,
+        );
       }
       const task = c.req.query("task") ?? "";
       const opened = open(c, route, env, ...(route === "quote" ? [task] : []));
@@ -90,7 +99,12 @@ export function sealedHttp(app: Hono, sealing?: AgentSealing): void {
       if (opened.replyTo && c.res.status === 200 && sealing)
         await sealResponse(
           c,
-          aadFor(`${route}-reply` as Purpose, sealing.address, ...(route === "quote" ? [task] : []), digest),
+          aadFor(
+            `${route}-reply` as Purpose,
+            sealing.address,
+            ...(route === "quote" ? [task] : []),
+            digest,
+          ),
           opened.replyTo,
         );
     });
@@ -98,7 +112,10 @@ export function sealedHttp(app: Hono, sealing?: AgentSealing): void {
 
   app.use("/book", async (c, next) => {
     if (c.req.method !== "POST") return next();
-    const body = (await c.req.json().catch(() => null)) as { quote?: unknown; sealed?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as {
+      quote?: unknown;
+      sealed?: unknown;
+    } | null;
     if (!isObject(body) || body.sealed === undefined) return next();
     if (typeof body.quote !== "string")
       return c.json({ error: "bad_request", issues: ["quote"] }, 400);

@@ -5,6 +5,8 @@ import { guard } from "../guard";
 import { paidJobRoutes } from "../jobs/routes";
 import type { PaidJob } from "../jobs/types";
 import type { JobWorker } from "../jobs/worker";
+import { inputOf, sealedHttp } from "../sealed-http";
+import { type AgentSealing, sealedIfAsked } from "../sealing";
 import type { JsonStore } from "../store";
 import type { SwapChain } from "./chain";
 import type { SwapConfig } from "./config";
@@ -28,9 +30,11 @@ export function swapApp(d: {
   jobs: JsonStore<PaidJob>;
   results: JsonStore<SwapResult>;
   worker: JobWorker<SwapQuote>;
+  sealing?: AgentSealing;
 }) {
   const app = new Hono();
   guard(app);
+  sealedHttp(app, d.sealing);
   app.get("/health", async (c) =>
     c.json({
       ok: true,
@@ -45,7 +49,7 @@ export function swapApp(d: {
     if (!TASK.test(task)) return c.json({ error: "bad_request", issues: ["task"] }, 400);
     const made = await makeSwapQuote(
       { agent: d.agent, quotes: d.quotes, chain: d.chain, config: d.config },
-      { task, query: c.req.query() },
+      { task, query: inputOf(c) },
     ).catch((e) => {
       console.error(`swap quote: ${e}`);
       return null;
@@ -63,7 +67,13 @@ export function swapApp(d: {
   app.get("/jobs/:id/result", (c) => {
     const r = d.results.get(c.req.param("id"));
     if (!r) return c.json({ error: "not_found" }, 404);
-    return c.json({ ...r, explorer: `${SEPOLIA.explorer}/tx/${r.hash}` });
+    const id = c.req.param("id");
+    return c.json(
+      sealedIfAsked(d.jobs.get(id), d.agent.address, id, {
+        ...r,
+        explorer: `${SEPOLIA.explorer}/tx/${r.hash}`,
+      }),
+    );
   });
 
   app.onError((err, c) => {

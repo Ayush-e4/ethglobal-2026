@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { type Answer, AnswerSchema, checkForm, type Form } from "@app/shared";
 import { MandateServerScheme, NETWORK } from "@app/x402";
 import { decodePaymentSignatureHeader } from "@x402/core/http";
@@ -6,6 +7,7 @@ import { paymentMiddleware, x402ResourceServer } from "@x402/hono";
 import type { Hono } from "hono";
 import type { Hex } from "viem";
 import { escrowIdFromHeader } from "../escrow-id";
+import { inputOf } from "../sealed-http";
 import { type EscrowedLookups, LOOKUP_ESCROW_TERMS } from "./lookup-escrow";
 
 /** The second way to pay for a lookup: held in the registry until the buyer is satisfied. */
@@ -43,7 +45,7 @@ export function lookupRoutes(
   ).register(NETWORK, new MandateServerScheme());
 
   app.get("/answer", async (c, next) => {
-    const filled = checkForm(d.form, c.req.query(), { coerce: true });
+    const filled = checkForm(d.form, inputOf(c), { coerce: true });
     if (!filled.ok) return c.json({ error: "bad_request", issues: filled.problems }, 400);
     const a = await d.answer(filled.values).catch(() => null);
     const ok = a && AnswerSchema.safeParse(a).success ? a : null;
@@ -82,12 +84,19 @@ export function lookupRoutes(
     const sig = c.req.header("PAYMENT-SIGNATURE");
     const heldPayment =
       d.escrow && sig && decodePaymentSignatureHeader(sig).accepted?.payTo === d.escrow.registryId;
+    // A sealed lookup's delivery hash is salted, so the public hash can't confirm a guessed answer.
+    // The salt travels in the sealed reply; the buyer mixes it in when it checks the hash.
+    const salt = c.get("sealed")?.replyTo ? randomBytes(16).toString("hex") : undefined;
     if (!d.escrow || !sig || !heldPayment) return c.json({ answer });
     const { escrowId } = escrowIdFromHeader(sig);
-    const r = await d.escrow.lookups.accept(escrowId, answer);
+    const r = await d.escrow.lookups.accept(escrowId, answer, salt);
     if (!r.ok)
       return c.json({ error: "payment_not_held", reason: r.reason, refundTx: r.refundTx }, 402);
-    return c.json({ answer, escrow: { id: escrowId, status: r.job.status } });
+    return c.json({
+      answer,
+      ...(salt ? { salt } : {}),
+      escrow: { id: escrowId, status: r.job.status },
+    });
   });
 
   if (d.escrow) {

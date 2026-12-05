@@ -6,6 +6,8 @@ import { z } from "zod";
 import { guard } from "../guard";
 import { paidJobRoutes } from "../jobs/routes";
 import type { JobWorker } from "../jobs/worker";
+import { inputOf, sealedHttp } from "../sealed-http";
+import type { AgentSealing } from "../sealing";
 import type { JsonStore } from "../store";
 import { SCOUT_FORM, type ScoutConfig } from "./config";
 import type { Ledger } from "./ledger";
@@ -28,16 +30,18 @@ export function scoutApp(d: {
   jobs: Parameters<typeof paidJobRoutes>[1]["jobs"];
   worker: JobWorker<ScoutQuote>;
   ledger: Ledger;
+  sealing?: AgentSealing;
 }) {
   const app = new Hono();
   guard(app);
+  sealedHttp(app, d.sealing);
   const NOT_MINE =
     "Scout briefs only on crypto tokens it can price on Uniswap (ETH, WBTC, UNI, LINK, AAVE…) or Indian bank branches by IFSC code. It doesn't visit websites: hire Browse for that.";
   app.get("/health", (c) => c.json({ ok: true, agent: d.agent.address }));
 
   app.get("/quote", async (c) => {
     const task = Task.safeParse(c.req.query("task"));
-    const filled = checkForm(SCOUT_FORM, c.req.query());
+    const filled = checkForm(SCOUT_FORM, inputOf(c));
     if (!task.success || !filled.ok)
       return c.json({ error: "bad_request", issues: filled.ok ? ["task"] : filled.problems }, 400);
     // No offer for a topic it has no data for (a website, a company alone): better than a refund.

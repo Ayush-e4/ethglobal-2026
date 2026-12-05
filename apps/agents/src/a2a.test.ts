@@ -3,6 +3,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it } from "vitest";
 import { a2aCard } from "./a2a";
 import { agentIdentity } from "./identity";
+import { agentSealing } from "./sealing";
 import { agentUaid, base58 } from "./uaid";
 
 const facts = {
@@ -25,6 +26,37 @@ const facts = {
   ens: "scout.shikigami.eth",
   agentId: "332",
 };
+
+describe("the card's sealing extension", () => {
+  const sealing = agentSealing(generatePrivateKey(), facts.address);
+  const ext = (f: object) =>
+    a2aCard({ ...facts, ...f }).capabilities.extensions.find((e) =>
+      e.uri.endsWith("/docs/sealed-jobs"),
+    );
+
+  it("advertises the key, its fingerprint, the scheme and where its ENS name commits to it", () => {
+    expect(ext({ sealKey: sealing.publicKey, sealFingerprint: sealing.fingerprint })).toMatchObject(
+      {
+        required: false,
+        params: {
+          alg: "x25519+mlkem768/hkdf-sha256/aes-256-gcm",
+          key: sealing.publicKey,
+          fingerprint: sealing.fingerprint,
+          ens: "scout.shikigami.eth",
+          ensRecord: "com.shikigami.seal-key",
+          bookField: "sealed",
+        },
+      },
+    );
+    expect(ext({ sealKey: sealing.publicKey, lookup: true })?.params).toMatchObject({
+      sealedParam: "GET /answer?sealed=",
+    });
+  });
+
+  it("is absent without a key, so an agent that cannot open envelopes never claims to", () => {
+    expect(ext({})).toBeUndefined();
+  });
+});
 
 describe("the A2A agent card", () => {
   it("has the AgentCard fields a2a-protocol.org requires, and the market's facts as extensions", () => {

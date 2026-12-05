@@ -1,4 +1,5 @@
 import type { MandateClient } from "@app/mandates";
+import { aadFor, sealJson } from "@app/seal";
 import { parseUsdc } from "@app/shared";
 import { MandateServerScheme, NETWORK } from "@app/x402";
 import { HTTPFacilitatorClient } from "@x402/core/server";
@@ -6,7 +7,6 @@ import { paymentMiddleware, x402ResourceServer } from "@x402/hono";
 import type { Context, Hono } from "hono";
 import type { Hex } from "viem";
 import { z } from "zod";
-import { aadFor, sealJson } from "@app/seal";
 import { escrowIdFromHeader } from "../escrow-id";
 import { REPLY_KEY } from "../sealing";
 import type { JsonStore } from "../store";

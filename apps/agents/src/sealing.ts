@@ -43,5 +43,23 @@ export const sealResult = (
   fields: Record<string, unknown>,
 ): Envelope => sealJson(replyTo, fields, aadFor("result", agent, escrowId));
 
+/** A job's private body (Swap's and Browse's /jobs/:id/result): sealed if the buyer gave a key. */
+export const sealedIfAsked = (
+  job: { replyTo?: string } | undefined,
+  agent: string,
+  escrowId: string,
+  body: object,
+): object =>
+  job?.replyTo
+    ? {
+        sealed: sealResult(
+          agent.toLowerCase(),
+          escrowId,
+          job.replyTo,
+          body as Record<string, unknown>,
+        ),
+      }
+    : body;
+
 /** A key the buyer sent along: only one that is a well-formed sealing public key is kept. */
 export const REPLY_KEY = /^[A-Za-z0-9_-]{1622}$/;
