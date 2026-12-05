@@ -84,7 +84,7 @@ export class EscrowedLookups {
   /** Marks it delivered with the answer's hash; skipped if the buyer already settled it. */
   async deliver(escrowId: Hex) {
     const job = this.d.jobs.get(escrowId);
-    if (!job || job.status !== "held") return;
+    if (job?.status !== "held") return;
     const escrow = await this.d.registry.getEscrow(escrowId);
     if (escrow.state === "released") return void this.save(escrowId, { status: "released" });
     if (escrow.state === "refunded") return void this.save(escrowId, { status: "refunded" });

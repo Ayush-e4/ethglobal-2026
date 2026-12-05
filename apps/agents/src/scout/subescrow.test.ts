@@ -30,17 +30,16 @@ const mem = <T>() => {
 function world(start = "held") {
   const e = { state: start, resultHash: HASH, deliverBy: 2_000n };
   const calls: string[] = [];
+  const act = (name: string, state: string, transactionHash: string) => async () => {
+    calls.push(name);
+    e.state = state;
+    return { transactionHash };
+  };
   const registry = {
     getEscrow: vi.fn(async () => ({ ...e })),
-    release: vi.fn(
-      async () => (calls.push("release"), (e.state = "released"), { transactionHash: "0xrel" }),
-    ),
-    dispute: vi.fn(
-      async () => (calls.push("dispute"), (e.state = "disputed"), { transactionHash: "0xdis" }),
-    ),
-    reclaim: vi.fn(
-      async () => (calls.push("reclaim"), (e.state = "refunded"), { transactionHash: "0xrec" }),
-    ),
+    release: vi.fn(act("release", "released", "0xrel")),
+    dispute: vi.fn(act("dispute", "disputed", "0xdis")),
+    reclaim: vi.fn(act("reclaim", "refunded", "0xrec")),
   };
   return { e, calls, registry };
 }
