@@ -8,6 +8,7 @@ import type { Hex } from "viem";
 import { z } from "zod";
 import { escrowIdFromHeader } from "../escrow-id";
 import type { JsonStore } from "../store";
+import { newReadToken, publicStatus, readAllowed } from "./read-token";
 import { termsProblem } from "./terms";
 import type { Guest, PaidJob, QuoteBase, WatchBase } from "./types";
 import type { JobWorker } from "./worker";
@@ -51,6 +52,8 @@ export function paidJobRoutes<Q extends QuoteBase, W extends WatchBase>(
     worker: JobWorker<Q, W>;
     what: string; // "Book the quoted room."
     guestProblem?: (g: Guest) => string | null; // e.g. a flight needs the date of birth
+    /** Jobs whose page text, screenshots and answer are private: /book returns a read token. */
+    privateReads?: boolean;
   },
 ) {
   const feeUnits = parseUsdc(d.config.feeUsd.replace("$", ""));
@@ -117,6 +120,7 @@ export function paidJobRoutes<Q extends QuoteBase, W extends WatchBase>(
         402,
       );
     }
+    const read = d.privateReads ? newReadToken() : undefined;
     const job: PaidJob<W> = {
       escrowId,
       quoteKey: b.quote as Hex,
@@ -124,6 +128,7 @@ export function paidJobRoutes<Q extends QuoteBase, W extends WatchBase>(
       guest: b.guest,
       status: "held",
       startsAt: Number(escrow.startsAt),
+      ...(read ? { readTokenHash: read.hash } : {}),
     };
     d.jobs.set(escrowId, job);
     d.worker.schedule(job);
@@ -133,6 +138,7 @@ export function paidJobRoutes<Q extends QuoteBase, W extends WatchBase>(
         escrowId,
         startsAt: job.startsAt,
         jobUrl: `${d.config.publicUrl}/jobs/${escrowId}`,
+        ...(read ? { readToken: read.token } : {}),
       },
       202,
     );
@@ -141,7 +147,10 @@ export function paidJobRoutes<Q extends QuoteBase, W extends WatchBase>(
   app.get("/jobs/:id", (c) => {
     const job = d.jobs.get(c.req.param("id"));
     if (!job) return c.json({ error: "not_found" }, 404);
-    const { guest: _private, card, ...shown } = job;
+    // A private job shows a stranger only how it stands: what it saw and found is the buyer's.
+    if (d.privateReads && !readAllowed(job, c.req.header("authorization")))
+      return c.json(publicStatus(job));
+    const { guest: _private, card, readTokenHash: _hash, ...shown } = job;
     // Of its card, only what a receipt shows: never a number or code.
     return c.json({
       ...shown,

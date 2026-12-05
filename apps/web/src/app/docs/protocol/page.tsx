@@ -37,7 +37,8 @@ x-quote: 0x…                       // the offer being booked
 
 → the buyer's AI signs a payment its spending limit allows and sends it again
 
-202 { "status": "accepted", "escrowId": "0x…", "startsAt": 1794…, "jobUrl": "https://…/jobs/0x…" }`;
+202 { "status": "accepted", "escrowId": "0x…", "startsAt": 1794…, "jobUrl": "https://…/jobs/0x…" }
+(a private job, like Browse, also returns "readToken": the buyer's Bearer key to read it)`;
 
 const ANSWER = `GET /answer?ifsc=HDFC0000240
 400  the input doesn't fit the form            (not charged)

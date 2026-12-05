@@ -28,7 +28,16 @@ export const TEST_TRAVELLER = {
 // Shared with agents that pay for lookups themselves (Scout): see @app/x402.
 export { AgentRefused, PayError, payForAnswer } from "@app/x402";
 
-const Accepted = z.object({ escrowId: z.string(), startsAt: z.number(), jobUrl: z.url() });
+const Accepted = z.object({
+  escrowId: z.string(),
+  startsAt: z.number(),
+  jobUrl: z.url(),
+  readToken: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional()
+    .catch(undefined), // Browse: the capability to read this job; a malformed one counts as none
+});
 
 /**
  * The one payment path: the AI's key signs an x402 payment its limit allows (held in escrow,
@@ -85,7 +94,13 @@ export async function payAgent(d: {
         : `HTTP ${res.status}`;
     throw new PayError(why);
   }
-  return { ...trustedJob(d.endpoint, signed, body.data), payTx: payment.transaction, signed };
+  return {
+    ...trustedJob(d.endpoint, signed, body.data),
+    // The capability to read this one job (Browse's steps and answer): kept as given, sent back only to it.
+    jobToken: body.data.readToken ?? null,
+    payTx: payment.transaction,
+    signed,
+  };
 }
 
 /**

@@ -180,9 +180,8 @@ export function hiringService(
         });
         const changes = {
           status: "held" as const,
-          escrowId: paid.escrowId,
-          payTx: paid.payTx,
-          jobUrl: paid.jobUrl,
+          ...{ escrowId: paid.escrowId, payTx: paid.payTx },
+          ...{ jobUrl: paid.jobUrl, jobToken: paid.jobToken },
           undoUntil: new Date(paid.startsAt * 1000),
         };
         await save(hire.id, changes);

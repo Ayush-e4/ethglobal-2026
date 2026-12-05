@@ -26,6 +26,7 @@ function fakeHiring(late = false) {
     payTx: "0.0.5@1793920154.081520830",
     undoUntil: new Date(Date.now() + 60_000),
     jobUrl: "http://localhost:8801/jobs/secret",
+    jobToken: "ab".repeat(32),
     bookingRef: null,
     note: null,
     watching: false,
@@ -84,6 +85,7 @@ describe("hire routes", () => {
     >[];
     expect(hire).toMatchObject({ id: HIRE_ID, status: "held", feeUnits: "20000" });
     expect(Object.keys(hire ?? {})).not.toContain("jobUrl");
+    expect(Object.keys(hire ?? {})).not.toContain("jobToken");
     expect(Object.keys(hire ?? {})).not.toContain("escrowId");
   });
 

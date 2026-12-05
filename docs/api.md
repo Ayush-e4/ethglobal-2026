@@ -190,6 +190,8 @@ sees travellers' details.
 | `PATCH /travellers/:id`, `DELETE /travellers/:id` | Change one, or remove one (a chat booking for them asks again) |
 | `GET /chats/:id/traveller`, `POST /chats/:id/traveller` `{ travellerId }` | Who this chat's bookings are for |
 
+A private job (Browse) returns a `readToken` from `/book`; the API stores it on the hire (`hires.job_token`, never in the app's hire view) and sends it as a Bearer on every read of that job's steps, screenshots and record. See `docs/browser.md` ("Who can read a job").
+
 Before paying, hiring asks who it's for (`src/travellers`), but only when the agent books in
 someone's name: its listing has a `guest` field (a hotel: `[]`, name, email and phone; a flight:
 also `bornOn` and `gender`). A job whose listing has none needs nobody's details: no question, and

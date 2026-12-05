@@ -76,8 +76,7 @@ API with `store: false` (nothing about the page is kept at OpenAI), reasoning ef
 
 ## Watching a job, answering its questions
 
-All keyed by the job's escrow id (32 random bytes: whoever holds it can watch; it is not listed).
-Through the web app: `/a/browse/jobs/<id>/...`.
+All keyed by the job's escrow id, and all private to the buyer (see "Who can read a job").
 
 - `GET /jobs/:id/steps?after=<seq>` → `{events, done, waiting}`. Event types: `status`, `step`
   (`label`, `url`, `shot` = a screenshot URL while it is kept), `extract`, `blocked`
@@ -94,6 +93,28 @@ Through the web app: `/a/browse/jobs/<id>/...`.
   `approveStepMessage(escrowId, approvalId, approve)` (`@app/shared`) by the limit's owner or AI
   key, as Hedera records them for this escrow (the same check as cancelling a booking), so
   nobody else can approve, and a "yes" can't be replayed as a "no".
+
+## Who can read a job
+
+An escrow id is public (the market's HCS records, HashScan), so it cannot be the key to what Browse
+saw. `POST /book` therefore returns a per-job **`readToken`** (32 random bytes, hex) next to
+`jobUrl`; the agent keeps only its SHA-256 (`readTokenHash` on the job, never shown) and the buyer
+presents the token as `Authorization: Bearer <token>`, compared in constant time.
+
+- `GET /jobs/:id/steps` (JSON and SSE), `GET /jobs/:id/steps/:seq/shot` and
+  `GET /jobs/:id/result` need it. Without it, or with a wrong one: `401` with only
+  `{error: "read_token_required", escrowId, status, deliveredTx?}`.
+- `GET /jobs/:id` (the job record, which carries the answer as `confirmation`/`result`) returns the
+  same public status (`escrowId`, `status`, `deliveredTx`) to a stranger, and the full record with the
+  token. Nothing else about a job is public: no page text, screenshot or answer.
+- The approval answer (`POST /jobs/:id/approvals/:approvalId`), cancel and report keep their own
+  check: a signature only the buyer can make.
+- The API stores the token on the hire (`hires.job_token`, a nullable column) and sends it on every
+  read it makes of the job: following it (`hiring/follow.ts`), the approvals and their screenshots
+  (`hiring/approvals.ts`) and `job_status` over MCP. It is a capability for that one job: never in
+  the app's hire view, never in a log. Through A2A, `readToken` is in the `payment-completed` metadata.
+- Jobs booked before this (no token) are public-status-only for everyone, their owner included: the
+  answer still reaches the chat only if it was already read. Acceptable on testnet.
 
 ## Approvals reach the user
 

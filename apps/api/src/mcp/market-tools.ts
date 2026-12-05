@@ -5,7 +5,8 @@ import { z } from "zod";
 import { type BooksConfig, booksView } from "../books/routes";
 import type { ToolDeps } from "../concierge/tool-types";
 import type { Db } from "../db/client";
-import { hires, type User } from "../db/schema";
+import { type Hire, hires, type User } from "../db/schema";
+import { jobAuth } from "../hiring/job-token";
 import { show } from "../hiring/routes";
 import { chatLive } from "../live/build";
 import { type Net, TESTNET } from "../live/links";
@@ -44,9 +45,13 @@ const unique = (proofs: LiveProof[]) => {
 };
 
 /** What a job's own agent says it has done so far (Browse's steps), and any question waiting. */
-async function agentProgress(jobUrl: string | null, get: typeof fetch) {
+async function agentProgress(h: Hire, get: typeof fetch) {
+  const { jobUrl } = h;
   if (!jobUrl) return { lines: [] as string[], waiting: [] as { id: string; what: string }[] };
-  const res = await get(`${jobUrl}/steps`, { signal: AbortSignal.timeout(5000) }).catch(() => null);
+  const res = await get(`${jobUrl}/steps`, {
+    headers: jobAuth(h),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
   const body = res?.ok
     ? ((await res.json().catch(() => null)) as {
         events?: Record<string, unknown>[];
@@ -85,7 +90,7 @@ export function registerMarketTools(server: Server, c: MarketToolsCtx) {
       if (!h) return text("No such job.", true);
       const [events, progress] = await Promise.all([
         chatLive({ db: c.db, chatId: h.chatId, net, registry: c.registry, now: new Date() }),
-        agentProgress(h.jobUrl, c.fetchImpl ?? agentFetcher()),
+        agentProgress(h, c.fetchImpl ?? agentFetcher()),
       ]);
       const mine = events.filter((e: LiveEvent) => e.id.endsWith(h.id) || e.parent?.endsWith(h.id));
       const v = show(h);

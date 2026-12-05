@@ -11,6 +11,7 @@ async function setup(
   escrowState: string,
   job: unknown,
   note: string | null = null,
+  jobToken: string | null = null,
 ) {
   const db = await testDb();
   const [u] = await db.insert(users).values({ isDemo: true }).returning();
@@ -30,14 +31,13 @@ async function setup(
       status,
       escrowId: `0x${"ab".repeat(32)}`,
       jobUrl: "http://agent/jobs/1",
+      jobToken,
       note,
       updatedAt: new Date(Date.now() - 10 * 60_000),
     })
     .returning();
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => Response.json(job)),
-  );
+  const fetched = vi.fn(async (_url: unknown, _init?: unknown) => Response.json(job));
+  vi.stubGlobal("fetch", fetched);
   const posted: string[] = [];
   const booked: string[] = [];
   const follower = hireFollower(
@@ -65,7 +65,7 @@ async function setup(
         .from(hires)
         .where(eq(hires.id, hire?.id as string))
     )[0];
-  return { follower, posted, read, booked };
+  return { follower, posted, read, booked, fetched };
 }
 
 describe("hireFollower", () => {
@@ -77,6 +77,26 @@ describe("hireFollower", () => {
     expect(t.booked).toEqual(["uw4P2UqWj"]); // the confirmation email, once
     await t.follower.tick();
     expect(t.booked).toHaveLength(1);
+  });
+
+  it("polls the job with its read token, so a private job's answer comes back", async () => {
+    const t = await setup(
+      "held",
+      "held",
+      { status: "delivered", result: "Quiet Fog" },
+      null,
+      "cd".repeat(32),
+    );
+    await t.follower.tick();
+    const init = t.fetched.mock.calls[0]?.[1] as { headers: Headers };
+    expect(new Headers(init.headers).get("authorization")).toBe(`Bearer ${"cd".repeat(32)}`);
+  });
+
+  it("sends no Authorization for a job that has no token", async () => {
+    const t = await setup("held", "held", { status: "delivered" });
+    await t.follower.tick();
+    const init = t.fetched.mock.calls[0]?.[1] as { headers: Headers };
+    expect(new Headers(init.headers).get("authorization")).toBeNull();
   });
 
   it("marks it released once Hedera paid the agent", async () => {

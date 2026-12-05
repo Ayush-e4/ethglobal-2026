@@ -1,79 +1,10 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { offerSigned } from "@app/records";
 import { approveStepMessage } from "@app/shared";
-import { type Hex, keccak256, toHex } from "viem";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { describe, expect, it, vi } from "vitest";
-import type { PaidJob } from "../jobs/types";
-import { JobWorker } from "../jobs/worker";
-import { JsonStore } from "../store";
-import { browseApp } from "./app";
-import { Approvals } from "./approvals";
-import { loadBrowseConfig } from "./config";
-import { StepLogs } from "./steps";
-import { browseSupplier } from "./supplier";
-import type { BrowseQuote, BrowseResult } from "./types";
+import { keccak256, toHex } from "viem";
+import { describe, expect, it } from "vitest";
+import { agent, auth, buyer, ESCROW, GOOD, ok, privateJob, READ, setup, stranger } from "./app-kit";
+import type { BrowseResult } from "./types";
 
-const agent = privateKeyToAccount(generatePrivateKey());
-const buyer = privateKeyToAccount(generatePrivateKey());
-const stranger = privateKeyToAccount(generatePrivateKey());
-const ESCROW = `0x${"ab".repeat(32)}` as Hex;
-const config = loadBrowseConfig({
-  BROWSE_PRIVATE_KEY: generatePrivateKey(),
-  BROWSE_ACCOUNT_ID: "0.0.1234",
-  MANDATE_REGISTRY_ID: "0.0.5678",
-});
-const GOOD = {
-  task: "t1",
-  goal: "Find the cheapest book in Mystery and tell me its price",
-  startUrl: "https://books.toscrape.com/",
-};
-
-function setup(run?: () => Promise<BrowseResult>) {
-  const dir = mkdtempSync(`${tmpdir()}/browse-app-`);
-  const quotes = new JsonStore<BrowseQuote>(`${dir}/q.json`);
-  const jobs = new JsonStore<PaidJob>(`${dir}/j.json`);
-  const results = new JsonStore<BrowseResult>(`${dir}/r.json`);
-  const logs = new StepLogs(`${dir}/steps`);
-  const approvals = new Approvals();
-  const registry = {
-    getEscrow: vi.fn(async () => ({ state: "held", mandateId: 1n })),
-    getMandate: vi.fn(async () => ({ owner: buyer.address, agent: buyer.address })),
-    markDelivered: vi.fn(async () => ({ transactionHash: "0xdelivered" })),
-    refund: vi.fn(async () => ({ transactionHash: "0xrefund" })),
-  };
-  const market = { delivery: vi.fn(async () => ({})) };
-  const runFn = vi.fn(run ?? (async () => ok));
-  const worker = new JobWorker<BrowseQuote>({
-    registry: registry as never,
-    agent,
-    market,
-    jobs,
-    quotes,
-    supplier: browseSupplier({ results, run: runFn }),
-  });
-  const app = browseApp({
-    config,
-    registry: registry as never,
-    agent,
-    quotes,
-    jobs,
-    results,
-    worker,
-    logs,
-    approvals,
-  });
-  return { app, quotes, jobs, results, logs, approvals, registry, market, worker, runFn };
-}
-const ok: BrowseResult = {
-  success: true,
-  answer: "Quiet Fog, £12.50",
-  findings: [],
-  steps: 3,
-  tokens: 900,
-  resultHash: "ab".repeat(32),
-};
 const q = (o: Record<string, string>) => `/quote?${new URLSearchParams({ ...GOOD, ...o })}`;
 
 describe("Browse: the quote", () => {
@@ -123,26 +54,31 @@ describe("Browse: the quote", () => {
 describe("Browse: watching a job and answering its question", () => {
   it("serves the steps (JSON, and a stream), and a step's screenshot", async () => {
     const t = setup();
+    privateJob(t);
     const log = t.logs.create(ESCROW);
     log.add({ type: "status", text: "Opening" });
     log.add({ type: "step", label: 'Click "Mystery"' }, Buffer.from("jpeg"));
     log.add({ type: "result", success: true, text: "done" });
-    const j = (await (await t.app.request(`/jobs/${ESCROW}/steps?after=1`)).json()) as {
+    const j = (await (
+      await t.app.request(`/jobs/${ESCROW}/steps?after=1`, { headers: auth })
+    ).json()) as {
       events: { seq: number; shot?: string }[];
       done: boolean;
     };
     expect(j.done).toBe(true);
     expect(j.events.map((e) => e.seq)).toEqual([2, 3]);
     expect(j.events[0]?.shot).toBe(`/jobs/${ESCROW}/steps/2/shot`);
-    const shot = await t.app.request(`/jobs/${ESCROW}/steps/2/shot`);
+    const shot = await t.app.request(`/jobs/${ESCROW}/steps/2/shot`, { headers: auth });
     expect(shot.headers.get("content-type")).toBe("image/jpeg");
     const sse = await t.app.request(`/jobs/${ESCROW}/steps`, {
-      headers: { accept: "text/event-stream" },
+      headers: { accept: "text/event-stream", ...auth },
     });
     const text = await sse.text();
     expect(text).toContain("id: 1");
     expect(text).toContain('"label":"Click \\"Mystery\\""');
-    expect((await t.app.request(`/jobs/0x${"cd".repeat(32)}/steps`)).status).toBe(404);
+    expect(
+      (await t.app.request(`/jobs/0x${"cd".repeat(32)}/steps`, { headers: auth })).status,
+    ).toBe(404);
   });
 
   it("takes an answer only from the buyer, signed for that very question", async () => {
@@ -180,19 +116,20 @@ describe("Browse: watching a job and answering its question", () => {
 
   it("shows what is waiting: the question, the page, when it lapses, and its screenshot", async () => {
     const t = setup();
+    privateJob(t);
     const log = t.logs.create(ESCROW);
     const asked = t.approvals.ask(ESCROW, "Press Send", 30, log, {
       url: "https://books.toscrape.com/contact",
       shot: Buffer.from("jpeg"),
     });
-    const j = (await (await t.app.request(`/jobs/${ESCROW}/steps`)).json()) as {
+    const j = (await (await t.app.request(`/jobs/${ESCROW}/steps`, { headers: auth })).json()) as {
       waiting: { id: string; what: string; url: string; expiresAt: number; shot: string }[];
     };
     const w = j.waiting[0];
     expect(w).toMatchObject({ what: "Press Send", url: "https://books.toscrape.com/contact" });
     expect(w?.expiresAt).toBeGreaterThan(Date.now());
     expect(w?.shot).toMatch(new RegExp(`^/jobs/${ESCROW}/steps/\\d+/shot$`));
-    expect((await t.app.request(w?.shot as string)).status).toBe(200);
+    expect((await t.app.request(w?.shot as string, { headers: auth })).status).toBe(200);
     t.approvals.answer(ESCROW, w?.id as string, false);
     expect(await asked).toBe("declined");
   });
@@ -213,7 +150,7 @@ describe("Browse: the paid job", () => {
       task: "t1",
       domains: ["books.toscrape.com"],
     } as never);
-    t.jobs.set(ESCROW, job as never);
+    t.jobs.set(ESCROW, { ...job, readTokenHash: READ.hash } as never);
   };
 
   it("delivers a finished job, committing to the result's hash", async () => {
@@ -230,7 +167,11 @@ describe("Browse: the paid job", () => {
       confirmation: "Quiet Fog, £12.50",
     });
     expect(
-      ((await (await t.app.request(`/jobs/${ESCROW}/result`)).json()) as BrowseResult).answer,
+      (
+        (await (
+          await t.app.request(`/jobs/${ESCROW}/result`, { headers: auth })
+        ).json()) as BrowseResult
+      ).answer,
     ).toBe("Quiet Fog, £12.50");
   });
 

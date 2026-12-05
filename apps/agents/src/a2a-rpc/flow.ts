@@ -197,6 +197,8 @@ export async function submit(c: Ctx, rec: TaskRecord, payload: unknown): Promise
     [X402.receipts]: [receipt],
     escrowId,
     jobUrl,
+    // A private job (Browse): the buyer's own key to read its steps and answer.
+    ...(typeof r.json?.readToken === "string" ? { readToken: r.json.readToken } : {}),
     payTx: receipt.transaction,
     hashscan: `${HASHSCAN(c)}/transaction/${receipt.transaction}`,
   });

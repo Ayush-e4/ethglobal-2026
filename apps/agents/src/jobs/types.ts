@@ -36,6 +36,7 @@ export interface PaidJob<W extends WatchBase = WatchBase> {
   note?: string;
   watch?: W; // a watching agent's, after delivery
   card?: AgentCard; // how it paid the supplier
+  readTokenHash?: string; // sha256 of the job's read token (private jobs): never shown, never the token
 }
 
 /** A quote an agent stored when it offered it, as the paid-job code needs it. */
