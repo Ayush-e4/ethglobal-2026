@@ -61,8 +61,8 @@ export function RateAgent({ path, agentName }: { path: string; agentName: string
   const mine = view.rating;
   const lit = picked ?? mine?.score ?? 0;
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-line bg-white p-3 text-sm">
-      <span className="font-semibold">
+    <div className="flex flex-col gap-2 rounded-[22px] bg-white p-4 text-sm">
+      <span className="font-display text-base font-bold">
         {mine ? `You rated ${agentName} ${mine.score}/5` : `How did ${agentName} do?`}
       </span>
       <fieldset className="m-0 flex gap-1 border-0 p-0" aria-label={`Rate ${agentName}`}>
@@ -73,10 +73,10 @@ export function RateAgent({ path, agentName }: { path: string; agentName: string
             disabled={busy}
             onClick={() => rate(n)}
             aria-label={`${n} star${n === 1 ? "" : "s"}`}
-            className={`size-9 rounded-lg border text-lg leading-none disabled:opacity-50 ${
+            className={`size-11 rounded-[14px] border-2 text-lg leading-none disabled:opacity-50 ${
               n <= lit
-                ? "border-saffron bg-saffron-soft text-saffron-ink"
-                : "border-line-2 bg-white text-muted"
+                ? "border-butter bg-butter text-butter-ink"
+                : "border-line bg-white text-muted"
             }`}
           >
             ★
@@ -89,7 +89,12 @@ export function RateAgent({ path, agentName }: { path: string; agentName: string
         ) : mine?.record ? (
           <>
             On {agentName}&apos;s public record on Hedera ·{" "}
-            <a className="text-teal underline" href={mine.record} target="_blank" rel="noreferrer">
+            <a
+              className="font-bold text-violet underline"
+              href={mine.record}
+              target="_blank"
+              rel="noreferrer"
+            >
               see it on HashScan
             </a>
           </>

@@ -27,20 +27,20 @@ export function RunCard({ run }: { run: RunRef }) {
   const last = s.steps.at(-1);
   const tone =
     s.status === "succeeded"
-      ? "bg-ok-soft text-ok"
+      ? "bg-mint text-mint-ink"
       : s.status === "failed"
         ? "bg-bad-soft text-bad"
-        : "bg-saffron-soft text-saffron-ink";
+        : "bg-butter text-butter-ink";
 
   return (
     <section
       aria-label={`Task: ${run.title}`}
-      className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-4"
+      className="flex flex-col gap-3 rounded-[28px] bg-side p-4 sm:p-5"
     >
       <div className="flex items-center gap-3">
         <span
           aria-hidden
-          className={`flex size-8 flex-none items-center justify-center rounded-full ${tone}`}
+          className={`flex size-10 flex-none items-center justify-center rounded-[14px] ${tone}`}
         >
           {s.status === "succeeded" ? (
             <CheckIcon size={16} />
@@ -49,8 +49,8 @@ export function RunCard({ run }: { run: RunRef }) {
           )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[15px] font-semibold">{run.title}</span>
-          <span role="status" className="text-[13px] text-muted">
+          <span className="font-display truncate text-lg font-bold">{run.title}</span>
+          <span role="status" className="text-[13px] text-ink-3">
             {WORDS[s.status]}
             {!done && last ? `: ${last.label}` : ""}
           </span>
@@ -60,26 +60,26 @@ export function RunCard({ run }: { run: RunRef }) {
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
-            className="press flex min-h-11 flex-none items-center rounded-lg px-2 text-[13px] font-semibold text-teal"
+            className="press flex min-h-11 flex-none items-center rounded-[14px] bg-white px-3 text-[13px] font-bold text-violet"
           >
             {open ? "Hide steps" : `Steps (${s.steps.length})`}
           </button>
         )}
       </div>
       {open && s.steps.length > 0 && (
-        <ol className="flex flex-col gap-1.5 border-l-2 border-line pl-3.5 text-[13px] text-ink-3">
+        <ol className="flex list-decimal flex-col gap-1.5 rounded-[18px] bg-white py-3 pr-4 pl-8 text-[13px] text-ink-3">
           {s.steps.map((st) => (
             <li key={st.seq}>{st.label}</li>
           ))}
         </ol>
       )}
       {s.result && (
-        <div className="rounded-xl bg-teal-tint p-3.5">
+        <div className="rounded-[22px] bg-white p-4">
           <Markdown text={s.result} />
         </div>
       )}
       {s.error && (
-        <p role="alert" className="rounded-xl bg-bad-soft px-3.5 py-2.5 text-sm text-bad">
+        <p role="alert" className="rounded-[18px] bg-bad-soft px-4 py-3 text-sm text-bad">
           {s.error}
         </p>
       )}

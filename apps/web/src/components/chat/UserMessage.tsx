@@ -24,7 +24,7 @@ export const UserMessage = memo(function UserMessage({
   return (
     <li className="group relative flex max-w-[85%] flex-col items-end gap-1 self-end sm:max-w-[78%]">
       <div
-        className={`flex flex-col gap-2 rounded-[18px_18px_4px_18px] bg-bubble px-4 py-3 text-[15px] leading-relaxed whitespace-pre-wrap transition-opacity duration-300 [overflow-wrap:anywhere] ${waiting || unanswered ? "opacity-65" : ""}`}
+        className={`flex flex-col gap-2 rounded-[22px_22px_6px_22px] bg-ink px-[18px] py-3.5 text-base leading-[1.45] text-white whitespace-pre-wrap transition-opacity duration-300 [overflow-wrap:anywhere] ${waiting || unanswered ? "opacity-65" : ""}`}
       >
         {item.cards.map((c) =>
           c.type === "photos" ? (
@@ -35,7 +35,7 @@ export const UserMessage = memo(function UserMessage({
                   key={src.slice(-24)}
                   src={src}
                   alt={`Attachment ${i + 1}`}
-                  className="max-h-40 rounded-xl border border-line bg-white object-cover"
+                  className="max-h-40 rounded-[14px] bg-white object-cover"
                 />
               ))}
             </span>
@@ -44,7 +44,7 @@ export const UserMessage = memo(function UserMessage({
         {item.files?.map((name) => (
           <span
             key={name}
-            className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm"
+            className="flex min-w-0 items-center gap-2 rounded-[14px] bg-white px-3 py-2 text-sm text-ink"
           >
             <FileIcon size={16} className="flex-none text-ink-3" />
             <span className="truncate">{name}</span>
@@ -67,7 +67,7 @@ export const UserMessage = memo(function UserMessage({
               aria-label="Cancel this message"
               title="Cancel"
               onClick={() => onCancel(item.key as string)}
-              className="press -my-2 flex size-9 items-center justify-center rounded-full hover:bg-side hover:text-ink-2 max-md:size-11"
+              className="press -my-2 flex size-9 items-center justify-center rounded-[14px] hover:bg-side hover:text-ink-2 max-md:size-11"
             >
               <CloseIcon size={13} />
             </button>

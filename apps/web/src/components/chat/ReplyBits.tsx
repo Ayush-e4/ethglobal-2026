@@ -21,15 +21,15 @@ const fullTime = (iso: string) => new Date(iso).toLocaleString();
  */
 export function StatusChip({ label, detail }: { label: string; detail?: string }) {
   return (
-    <p className="flex max-w-full min-w-0 items-center gap-2 self-start rounded-full bg-side py-1.5 pr-3.5 pl-2.5 text-sm text-ink-3 transition-opacity duration-200 starting:opacity-0">
+    <p className="flex max-w-full min-w-0 items-center gap-2 self-start rounded-full bg-lavender py-1.5 pr-3.5 pl-2.5 text-sm text-lavender-ink transition-opacity duration-200 starting:opacity-0">
       <span
         aria-hidden
-        className="size-3.5 flex-none animate-spin rounded-full border-2 border-teal/25 border-t-teal motion-reduce:animate-none"
+        className="size-3.5 flex-none animate-spin rounded-full border-2 border-violet/25 border-t-violet motion-reduce:animate-none"
       />
-      <span className="flex-none font-medium text-ink-2">{label}</span>
+      <span className="flex-none font-bold">{label}</span>
       {detail && (
         <>
-          <span aria-hidden className="flex-none text-muted">
+          <span aria-hidden className="flex-none">
             ·
           </span>
           <span className="truncate">{detail}</span>
@@ -66,7 +66,7 @@ export function ReplyActions({ text, at, always }: { text: string; at?: string; 
         onClick={copy}
         aria-label={copied ? "Copied" : "Copy reply"}
         title={copied ? "Copied" : "Copy"}
-        className="press flex size-9 items-center justify-center rounded-lg hover:bg-side hover:text-ink-2 max-md:size-11"
+        className="press flex size-9 items-center justify-center rounded-[12px] hover:bg-side hover:text-ink-2 max-md:size-11"
       >
         {copied ? (
           <CheckIcon
@@ -100,7 +100,7 @@ export function Suggestions({ items, onPick }: { items: string[]; onPick: (s: st
           type="button"
           onClick={() => onPick(s)}
           style={{ transitionDelay: `${n * 50}ms` }}
-          className="press min-h-11 max-w-full rounded-full border border-line-2 bg-white px-4 py-2 text-left text-sm text-ink-2 transition-[opacity,translate] duration-300 ease-out hover:border-teal hover:text-ink starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none md:min-h-9 md:py-1.5"
+          className="press min-h-11 max-w-full rounded-full border-2 border-transparent bg-lavender px-4 py-2 text-left text-sm font-semibold text-lavender-ink transition-[opacity,translate] duration-300 ease-out hover:border-violet starting:translate-y-1 starting:opacity-0 motion-reduce:transition-none md:min-h-9 md:py-1.5"
         >
           {s}
         </button>
@@ -115,7 +115,7 @@ export function JumpToLatest({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      className="press absolute -top-12 left-1/2 flex h-10 -translate-x-1/2 items-center gap-1.5 rounded-full border border-line bg-white/95 px-4 text-sm font-medium whitespace-nowrap text-ink-2 shadow-[0_6px_20px_rgba(24,32,38,0.10)] backdrop-blur transition-[opacity,translate] duration-200 hover:text-ink starting:translate-y-2 starting:opacity-0 max-md:h-11"
+      className="press absolute -top-12 left-1/2 flex h-10 -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-bold whitespace-nowrap text-white transition-[opacity,translate] duration-200 hover:bg-ink-2 starting:translate-y-2 starting:opacity-0 max-md:h-11"
     >
       Jump to latest <ArrowDownIcon size={15} />
     </button>

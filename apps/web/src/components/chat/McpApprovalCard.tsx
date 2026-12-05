@@ -26,25 +26,25 @@ export function McpApprovalCard({ card, ctx }: { card: McpApprovalData; ctx: Car
   return (
     <section
       aria-label={`Approve ${card.tool} on ${card.server}`}
-      className="flex flex-col gap-3 rounded-2xl border border-warm-line bg-warm p-4 sm:p-[18px]"
+      className="flex flex-col gap-3 rounded-[28px] bg-butter p-4 sm:p-5"
     >
       <div className="flex items-center gap-2.5">
         <span
           aria-hidden
-          className="flex size-[30px] flex-none items-center justify-center rounded-full border border-warm-line bg-saffron-soft text-saffron-ink"
+          className="flex size-10 flex-none items-center justify-center rounded-[14px] bg-white text-butter-ink"
         >
           <ShieldIcon size={16} />
         </span>
-        <span className="text-[15px] font-bold [overflow-wrap:anywhere]">
+        <span className="font-display text-lg leading-snug font-bold [overflow-wrap:anywhere]">
           Run <span className="font-mono">{card.tool}</span> on {card.server}?
         </span>
       </div>
       {card.arguments && card.arguments !== "{}" && (
-        <pre className="max-h-40 overflow-auto rounded-lg border border-warm-line bg-white px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">
+        <pre className="max-h-40 overflow-auto rounded-[14px] bg-white px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">
           {card.arguments}
         </pre>
       )}
-      <p className="text-[13px] leading-relaxed text-[#5C3A00]">
+      <p className="text-[13px] leading-relaxed text-butter-ink">
         One of your connected tools. What it sends back is outside information: the assistant reads
         it, but won't pay anyone because of it.
       </p>
@@ -54,7 +54,7 @@ export function McpApprovalCard({ card, ctx }: { card: McpApprovalData; ctx: Car
             type="button"
             disabled={ctx.busy}
             onClick={() => answer(true)}
-            className="press flex min-h-11 items-center justify-center rounded-xl bg-teal px-4 text-sm font-semibold text-white disabled:opacity-50"
+            className="press flex min-h-11 items-center justify-center rounded-[14px] bg-violet px-5 text-[15px] font-bold text-white hover:bg-violet-dark disabled:opacity-50"
           >
             Approve
           </button>
@@ -62,13 +62,13 @@ export function McpApprovalCard({ card, ctx }: { card: McpApprovalData; ctx: Car
             type="button"
             disabled={ctx.busy}
             onClick={() => answer(false)}
-            className="press flex min-h-11 items-center justify-center rounded-xl border border-line-2 bg-white px-4 text-sm font-semibold disabled:opacity-50"
+            className="press flex min-h-11 items-center justify-center rounded-[14px] border-2 border-ink bg-white px-5 text-[15px] font-bold disabled:opacity-50"
           >
             Decline
           </button>
         </div>
       ) : (
-        <p role="status" className="text-sm text-muted">
+        <p role="status" className="text-sm text-butter-ink">
           {sent === true
             ? "Approved."
             : sent === false

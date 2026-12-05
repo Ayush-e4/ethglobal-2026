@@ -45,15 +45,15 @@ export function ReportProblem({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="self-start text-xs font-semibold text-ink-3 underline underline-offset-2"
+        className="flex min-h-11 items-center self-start px-1 text-[13px] font-semibold text-ink-3 underline underline-offset-2"
       >
         Something wrong? Report a problem (until {until})
       </button>
     );
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-bad/30 bg-bad-soft p-3 text-sm">
-      <span className="font-semibold">What's wrong?</span>
-      <span className="text-xs text-ink-3">
+    <div className="flex flex-col gap-2 rounded-[22px] bg-peach p-4 text-sm text-peach-ink">
+      <span className="font-display text-base font-bold text-ink">What's wrong?</span>
+      <span className="text-[13px]">
         The fee freezes on Hedera, so the agent isn't paid while it sorts this out. Your report goes
         on its public record.
       </span>
@@ -64,7 +64,7 @@ export function ReportProblem({
             type="button"
             disabled={busy}
             onClick={() => report(id)}
-            className="min-h-9 rounded-lg border border-line-2 bg-white px-3 text-xs font-semibold disabled:opacity-50"
+            className="min-h-11 rounded-[14px] border-2 border-transparent bg-white px-3.5 text-[13px] font-bold text-ink hover:border-peach-ink disabled:opacity-50"
           >
             {label}
           </button>
@@ -72,7 +72,7 @@ export function ReportProblem({
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="min-h-9 px-2 text-xs text-ink-3"
+          className="min-h-11 px-2 text-[13px] font-semibold"
         >
           Cancel
         </button>

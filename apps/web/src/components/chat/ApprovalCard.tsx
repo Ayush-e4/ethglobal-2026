@@ -79,12 +79,12 @@ export function ApprovalCard({
           <section
             key={a.id}
             aria-label={`${a.agentName} is waiting for your OK`}
-            className={`flex flex-col gap-2.5 rounded-xl border p-3.5 ${
-              open ? "border-saffron bg-saffron-soft" : "border-line bg-side"
+            className={`flex flex-col gap-2.5 rounded-[22px] p-4 ${
+              open ? "bg-butter" : "bg-white"
             }`}
           >
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <span className="text-sm font-bold">
+              <span className="font-display text-base font-bold">
                 {open
                   ? `${a.agentName} is waiting for your OK`
                   : {
@@ -95,7 +95,7 @@ export function ApprovalCard({
                     }[a.status]}
               </span>
               {open && secs !== null && (
-                <span className="font-mono text-xs font-semibold text-saffron-ink tabular-nums">
+                <span className="font-display text-sm font-bold text-butter-ink tabular-nums">
                   {clock(secs)} left, then it counts as no
                 </span>
               )}
@@ -105,8 +105,7 @@ export function ApprovalCard({
               {a.site && (
                 <>
                   {" "}
-                  <span className="text-muted">on</span>{" "}
-                  <span className="font-mono text-xs">{a.site}</span>
+                  <span>on</span> <span className="font-mono text-xs">{a.site}</span>
                 </>
               )}
             </p>
@@ -116,12 +115,12 @@ export function ApprovalCard({
                 src={`/api/chats/${chatId}/hires/${hireId}/approvals/${a.id}/shot`}
                 alt={`The page on ${a.site ?? "the site"} as the agent saw it`}
                 loading="lazy"
-                className="max-h-56 w-full rounded-lg border border-line object-cover object-top"
+                className="max-h-56 w-full rounded-[14px] bg-white object-cover object-top"
               />
             )}
             {open && (
               <>
-                <p className="text-xs text-ink-3">
+                <p className="text-xs text-ink-2">
                   It stops before anything is sent. Approve only if this is what you wanted.
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -129,7 +128,7 @@ export function ApprovalCard({
                     type="button"
                     disabled={busy === a.id}
                     onClick={() => answer(a, true)}
-                    className="min-h-11 rounded-xl bg-teal px-5 text-sm font-semibold text-white disabled:opacity-50"
+                    className="min-h-12 rounded-[14px] bg-violet px-5 text-[15px] font-bold text-white hover:bg-violet-dark disabled:opacity-50"
                   >
                     {busy === a.id ? "Sending…" : "Approve"}
                   </button>
@@ -137,7 +136,7 @@ export function ApprovalCard({
                     type="button"
                     disabled={busy === a.id}
                     onClick={() => answer(a, false)}
-                    className="min-h-11 rounded-xl border border-line-2 bg-white px-5 text-sm font-semibold text-bad disabled:opacity-50"
+                    className="min-h-12 rounded-[14px] border-2 border-bad bg-white px-5 text-[15px] font-bold text-bad disabled:opacity-50"
                   >
                     Decline
                   </button>

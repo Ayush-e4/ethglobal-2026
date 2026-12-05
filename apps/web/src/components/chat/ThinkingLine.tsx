@@ -7,7 +7,7 @@ import { Markdown } from "./Markdown";
 
 /** "Thinking" with a light passing over it (still, for anyone who prefers less motion). */
 const SHIMMER =
-  "bg-[linear-gradient(90deg,#5e676f_0%,#5e676f_35%,#182026_50%,#5e676f_65%,#5e676f_100%)] bg-[length:250%_100%] bg-clip-text text-transparent animate-[shimmer_1.8s_linear_infinite] motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-muted";
+  "bg-[linear-gradient(90deg,#5f5a78_0%,#5f5a78_35%,#1a1433_50%,#5f5a78_65%,#5f5a78_100%)] bg-[length:250%_100%] bg-clip-text text-transparent animate-[shimmer_1.8s_linear_infinite] motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-muted";
 
 /**
  * The model's thinking, in one calm line. While it thinks: "Thinking" and the heading of what it
@@ -28,7 +28,7 @@ export function ThinkingLine({ text, active, ms }: { text: string; active: boole
         aria-expanded={open}
         aria-controls={open ? panel : undefined}
         onClick={() => setOpen((o) => !o)}
-        className="flex min-h-9 max-w-full min-w-0 items-center gap-2 self-start rounded-lg text-left text-sm text-muted transition-opacity duration-300 hover:text-ink-2 starting:opacity-0 max-md:min-h-11"
+        className="flex min-h-9 max-w-full min-w-0 items-center gap-2 self-start rounded-[12px] text-left text-sm text-muted transition-opacity duration-300 hover:text-ink-2 starting:opacity-0 max-md:min-h-11"
       >
         <span className={`flex-none font-medium ${active ? SHIMMER : ""}`}>{label}</span>
         {active && headline && <span className="min-w-0 truncate text-ink-3">{headline}</span>}
@@ -40,7 +40,7 @@ export function ThinkingLine({ text, active, ms }: { text: string; active: boole
       {open && (
         <div
           id={panel}
-          className="border-l-2 border-line pl-3.5 text-muted transition-opacity duration-200 starting:opacity-0"
+          className="rounded-[18px] bg-side px-4 py-3 text-ink-3 transition-opacity duration-200 starting:opacity-0"
         >
           <Markdown text={text} streaming={active} className="text-[13.5px] leading-relaxed" />
         </div>

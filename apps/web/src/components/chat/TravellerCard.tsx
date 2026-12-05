@@ -58,10 +58,10 @@ export function TravellerCard({ card, ctx }: { card: TravellerCardData; ctx: Car
   return (
     <section
       aria-label="Who is this for?"
-      className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 sm:p-[18px]"
+      className="flex flex-col gap-3 rounded-[28px] bg-side p-4 sm:p-5"
     >
       <div className="flex flex-col gap-1">
-        <span className="text-[15px] font-bold">Who is this for?</span>
+        <span className="font-display text-lg font-bold">Who is this for?</span>
         <span className="text-sm text-ink-3">
           Their details go only to {card.agentName}, for this job, and only the parts it needs. They
           stay out of the chat.
@@ -83,7 +83,7 @@ export function TravellerCard({ card, ctx }: { card: TravellerCardData; ctx: Car
                   type="button"
                   disabled={ctx.busy}
                   onClick={() => choose(t)}
-                  className="flex min-h-10 items-center rounded-xl border border-line-2 bg-white px-4 text-sm font-semibold hover:border-teal disabled:opacity-50"
+                  className="flex min-h-11 items-center rounded-[14px] border-2 border-transparent bg-white px-4 text-sm font-bold hover:border-violet disabled:opacity-50"
                 >
                   {travellerLabel(t)}
                 </button>
@@ -92,7 +92,7 @@ export function TravellerCard({ card, ctx }: { card: TravellerCardData; ctx: Car
                 <button
                   type="button"
                   onClick={() => setAdding(true)}
-                  className="flex min-h-10 items-center rounded-xl border border-dashed border-line-2 px-4 text-sm font-semibold text-teal"
+                  className="flex min-h-11 items-center rounded-[14px] border-2 border-dashed border-line-2 px-4 text-sm font-bold text-violet"
                 >
                   + Someone else
                 </button>

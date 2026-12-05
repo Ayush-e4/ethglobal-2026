@@ -89,12 +89,12 @@ export function ChatThread({ chatId }: { chatId: string }) {
   return (
     <div className={liveOpen ? "lg:flex" : undefined}>
       <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-dvh lg:min-w-0 lg:flex-1">
-        <header className="sticky top-14 z-20 flex items-center justify-between gap-3 border-b border-[#F1EEE8] bg-white/95 px-4 py-2.5 backdrop-blur sm:px-6 md:top-0 md:py-3">
+        <header className="sticky top-14 z-20 flex items-center justify-between gap-3 border-b-2 border-[#eeebf6] bg-ground/95 px-4 py-2.5 backdrop-blur sm:px-7 md:top-0 md:py-4">
           <div className="flex min-w-0 items-center gap-2.5">
-            <h1 className="truncate text-base font-semibold">
+            <h1 className="truncate text-lg font-bold sm:text-xl">
               {chats.find((c) => c.id === chatId)?.title ?? t.chat?.title ?? "…"}
             </h1>
-            <span className="flex-none rounded-full bg-side px-2.5 py-0.5 text-xs font-medium text-ink-3">
+            <span className="flex-none rounded-full bg-lavender px-3 py-1 text-xs font-bold text-lavender-ink">
               Assistant
             </span>
           </div>
@@ -123,7 +123,7 @@ export function ChatThread({ chatId }: { chatId: string }) {
           ) : (
             // The conversation's shape while it loads: a question, then a reply.
             <div role="status" aria-label="Loading the chat" className="flex flex-col gap-7">
-              <Skeleton className="h-11 w-2/3 self-end rounded-[18px]" />
+              <Skeleton className="h-12 w-2/3 self-end rounded-[22px]" />
               <div className="flex flex-col gap-2">
                 <Skeleton className="h-3.5 w-24" />
                 <Skeleton className="h-3.5 w-full" />
@@ -133,7 +133,7 @@ export function ChatThread({ chatId }: { chatId: string }) {
             </div>
           )}
         </main>
-        <div className="sticky bottom-0 z-20 mx-auto w-full max-w-[800px] bg-gradient-to-t from-white from-60% to-white/0 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5">
+        <div className="sticky bottom-0 z-20 mx-auto w-full max-w-[800px] bg-ground px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5">
           <div className="relative">
             {away && <JumpToLatest onClick={() => toBottom(true)} />}
             {t.reconnecting && (
@@ -141,7 +141,7 @@ export function ChatThread({ chatId }: { chatId: string }) {
                 role="status"
                 className="mb-2 flex items-center justify-center gap-2 text-xs text-muted"
               >
-                <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-saffron" />
+                <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-violet" />
                 Reconnecting…
               </p>
             )}

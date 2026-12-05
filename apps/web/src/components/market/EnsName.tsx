@@ -16,11 +16,11 @@ export function EnsName({
           ? "Verified on ENS: this name resolves to the agent's own key and to its ERC-8004 identity on Hedera"
           : "This agent claims this ENS name, but the name is not proven to be it"
       }
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-px font-mono text-[11px] font-semibold ${ok ? "bg-ok-soft text-ok" : "bg-bad-soft text-bad"}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold [overflow-wrap:anywhere] ${ok ? "bg-mint text-mint-ink" : "bg-bad-soft text-bad"}`}
     >
       <span aria-hidden>{ok ? "✓" : "✗"}</span>
       {name}
-      {!ok && <span className="font-sans font-medium"> (not verified)</span>}
+      {!ok && <span className="font-medium"> (not verified)</span>}
     </span>
   );
   return link ? (

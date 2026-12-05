@@ -1,0 +1,11 @@
+/* The Bazaar, signed-in app: small overrides that live outside the theme tokens. */
+
+/* Placeholders shimmer in the market's lavender greys, not the old warm ones. */
+.skeleton {
+  background: linear-gradient(90deg, #eeebf6 0%, #f7f5fc 40%, #eeebf6 80%) 0 0 / 300% 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

@@ -65,25 +65,31 @@ export function LimitCard({ card, ctx }: { card: LimitCardData; ctx: CardCtx }) 
   return (
     <section
       aria-label="Approve a spending limit"
-      className="flex flex-col gap-3.5 rounded-2xl border border-warm-line bg-warm p-4 sm:p-[18px]"
+      className="flex flex-col gap-3.5 rounded-[28px] bg-butter p-4 sm:p-5"
     >
       <div className="flex items-center gap-2.5">
         <span
           aria-hidden
-          className="flex size-[30px] flex-none items-center justify-center rounded-full border border-warm-line bg-saffron-soft text-saffron-ink"
+          className="flex size-10 flex-none items-center justify-center rounded-[14px] bg-white text-butter-ink"
         >
           <ShieldIcon size={16} />
         </span>
-        <span className="text-[15px] font-bold">Let the concierge pay {card.agentName}</span>
+        <span className="font-display text-lg leading-snug font-bold">
+          Let the concierge pay {card.agentName}
+        </span>
       </div>
-      <p className="text-sm leading-relaxed text-[#5C3A00]">
-        Up to <strong className="font-mono">{usdc(card.budgetUnits)} USDC</strong> in fees from your
-        wallet, at most <span className="font-mono">{usdc(card.capUnits)}</span> a payment, only to{" "}
+      <p className="text-sm leading-relaxed text-butter-ink">
+        Up to{" "}
+        <strong className="font-display text-base font-extrabold">
+          {usdc(card.budgetUnits)} USDC
+        </strong>{" "}
+        in fees from your wallet, at most{" "}
+        <span className="font-display font-bold">{usdc(card.capUnits)}</span> a payment, only to{" "}
         <strong>{card.agentName}</strong>, for {card.hours} hours. Hedera enforces it: nobody can
         spend past it
         {card.standingOrderId ? "." : ", and you can still undo each payment during its window."}
       </p>
-      <p className="text-[13px] leading-relaxed text-[#5C3A00]">
+      <p className="text-[13px] leading-relaxed text-butter-ink">
         {card.standingOrderId
           ? `This is your standing order's budget. Approving starts it: each run pays ${card.agentName} its test USDC fee within this limit, and you can stop it any time.`
           : state === "done"
@@ -99,7 +105,7 @@ export function LimitCard({ card, ctx }: { card: LimitCardData; ctx: CardCtx }) 
           type="button"
           onClick={approve}
           disabled={state === "working" || ctx.busy}
-          className="flex min-h-11 items-center justify-center self-start rounded-xl bg-teal px-4 text-sm font-semibold text-white disabled:opacity-50"
+          className="flex min-h-11 items-center justify-center self-start rounded-[14px] bg-violet px-5 text-[15px] font-bold text-white hover:bg-violet-dark disabled:opacity-50"
         >
           {state === "working" ? "Waiting for Face ID…" : "Approve with Face ID"}
         </button>

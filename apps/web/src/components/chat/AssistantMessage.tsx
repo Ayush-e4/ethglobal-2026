@@ -43,10 +43,10 @@ export const AssistantMessage = memo(function AssistantMessage({
   const stoppedNote = item.stopped && !/\(stopped\)\s*$/i.test(item.text);
   return (
     <li className="group flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
-      <span className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-ink-3">
+      <span className="flex flex-wrap items-center gap-2 text-[13px] font-bold text-muted">
         Shikigami
         {item.proactive && (
-          <span className="rounded-full bg-saffron-soft px-2.5 py-0.5 text-xs font-medium text-saffron-ink">
+          <span className="rounded-full bg-butter px-2.5 py-0.5 text-xs font-bold text-butter-ink">
             Followed up on its own
           </span>
         )}
@@ -74,21 +74,21 @@ export const AssistantMessage = memo(function AssistantMessage({
       {streaming && <LiveLine item={item} />}
       {item.pendingSave && (
         <p role="status" className="flex items-center gap-2 text-sm text-muted">
-          <span aria-hidden className="size-2 animate-pulse rounded-full bg-saffron" />
+          <span aria-hidden className="size-2 animate-pulse rounded-full bg-violet" />
           Still working. The reply appears here once it's saved.
         </p>
       )}
       {item.error && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad"
+          className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[18px] bg-bad-soft px-4 py-3 text-sm text-bad"
         >
           <span>{item.error}</span>
           {item.retryable && item.key && (
             <button
               type="button"
               onClick={() => onRetry(item.key as string)}
-              className="press flex min-h-10 items-center rounded-lg border border-line-2 bg-white px-3.5 font-semibold text-ink max-md:min-h-11"
+              className="press flex min-h-11 items-center rounded-[14px] border-2 border-ink bg-white px-4 font-bold text-ink"
             >
               Try again
             </button>
@@ -116,7 +116,7 @@ function LiveLine({ item }: { item: ChatItem }) {
   if (item.text || item.thinking?.trim()) return null; // the caret, or the thinking line, says it
   return (
     <p className="flex items-center gap-2 text-sm text-muted">
-      <span aria-hidden className="size-2 animate-pulse rounded-full bg-saffron" />
+      <span aria-hidden className="size-2 animate-pulse rounded-full bg-violet" />
       Thinking
     </p>
   );

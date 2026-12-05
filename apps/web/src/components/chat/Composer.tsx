@@ -116,7 +116,7 @@ export function Composer({
     <form
       onSubmit={send}
       aria-label="Message Shikigami"
-      className="flex flex-col rounded-[22px] border border-line-2 bg-white shadow-[0_1px_2px_rgba(24,32,38,0.05),0_10px_30px_rgba(24,32,38,0.06)] transition-[border-color,box-shadow] focus-within:border-teal/50 focus-within:shadow-[0_0_0_3px_rgba(14,90,100,0.12),0_10px_30px_rgba(24,32,38,0.06)]"
+      className="flex flex-col rounded-[24px] border-2 border-ink bg-white transition-[border-color,box-shadow] focus-within:border-violet focus-within:shadow-[0_0_0_4px_var(--color-lavender)]"
     >
       {photos.length > 0 && (
         <div className="flex gap-2 px-3 pt-3">
@@ -126,7 +126,7 @@ export function Composer({
               <img
                 src={p.thumb}
                 alt={`Attachment ${i + 1}`}
-                className="size-16 rounded-xl border border-line object-cover"
+                className="size-16 rounded-[14px] bg-side object-cover"
               />
               <button
                 type="button"
@@ -142,10 +142,10 @@ export function Composer({
       )}
       {attachment && (
         <div className="flex px-3 pt-3">
-          <span className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-side py-1 pr-1 pl-3 text-sm">
-            <FileIcon size={16} className="flex-none text-ink-3" />
+          <span className="flex min-w-0 items-center gap-2 rounded-[14px] bg-sky py-1 pr-1 pl-3 text-sm text-sky-ink">
+            <FileIcon size={16} className="flex-none" />
             <span className="truncate">{attachment.file.name}</span>
-            <span className="flex-none text-xs text-muted">{sizeLine(attachment.size)}</span>
+            <span className="flex-none text-xs">{sizeLine(attachment.size)}</span>
             <button
               type="button"
               aria-label="Remove the file"
@@ -170,7 +170,7 @@ export function Composer({
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKey}
         placeholder={placeholder}
-        className="block max-h-[200px] min-h-12 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-base leading-6 outline-none placeholder:text-[#6B747C] focus-visible:outline-none"
+        className="block max-h-[200px] min-h-12 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-base leading-6 outline-none placeholder:text-muted focus-visible:outline-none"
       />
       <div className="flex items-center gap-2 px-2.5 pt-1 pb-2.5">
         <input
@@ -187,7 +187,7 @@ export function Composer({
           title="Add a photo"
           disabled={disabled || photos.length >= 3}
           onClick={() => picker.current?.click()}
-          className="flex size-9 max-md:size-11 flex-none items-center justify-center rounded-full text-ink-3 hover:bg-side disabled:opacity-35"
+          className="flex size-9 max-md:size-11 flex-none items-center justify-center rounded-[14px] text-ink-3 hover:bg-lavender hover:text-lavender-ink disabled:opacity-35"
         >
           <ImageIcon size={20} />
         </button>
@@ -204,7 +204,7 @@ export function Composer({
           title="Add a PDF or text file (up to 4 MB)"
           disabled={disabled || !!attachment}
           onClick={() => docPicker.current?.click()}
-          className="flex size-9 max-md:size-11 flex-none items-center justify-center rounded-full text-ink-3 hover:bg-side disabled:opacity-35"
+          className="flex size-9 max-md:size-11 flex-none items-center justify-center rounded-[14px] text-ink-3 hover:bg-lavender hover:text-lavender-ink disabled:opacity-35"
         >
           <FileIcon size={20} />
         </button>
@@ -217,7 +217,7 @@ export function Composer({
           aria-label={stopMode ? (stopping ? "Stopping the reply" : "Stop the reply") : "Send"}
           title={stopMode ? "Stop (Esc)" : undefined}
           disabled={stopMode ? stopping : disabled || empty}
-          className={`flex size-10 max-md:size-11 flex-none items-center justify-center rounded-full text-white transition-[opacity,background-color] duration-200 disabled:opacity-35 ${stopMode ? "bg-ink hover:bg-ink-2" : "bg-teal hover:bg-teal-dark"}`}
+          className={`flex h-11 min-w-11 flex-none items-center justify-center gap-1.5 rounded-2xl text-[15px] font-bold text-white transition-[opacity,background-color] duration-200 disabled:opacity-40 ${stopMode ? "bg-ink px-3 hover:bg-ink-2" : "bg-violet px-3 hover:bg-violet-dark sm:px-5"}`}
         >
           {stopMode ? (
             <StopIcon
@@ -225,7 +225,10 @@ export function Composer({
               className={stopping ? "animate-pulse motion-reduce:animate-none" : undefined}
             />
           ) : (
-            <SendIcon />
+            <>
+              <span className="max-sm:hidden">Send</span>
+              <SendIcon className="sm:hidden" />
+            </>
           )}
         </button>
       </div>

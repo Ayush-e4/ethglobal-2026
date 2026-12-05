@@ -18,7 +18,7 @@ import type { CardCtx } from "./Cards";
 
 const POLL_MS = 20_000;
 const btn =
-  "press flex min-h-11 items-center justify-center rounded-xl px-4 text-sm font-semibold disabled:opacity-50";
+  "press flex min-h-12 items-center justify-center rounded-[14px] px-5 text-[15px] font-bold disabled:opacity-50";
 
 /**
  * A standing order: which agent, how often, what a run costs, the most it can spend and until
@@ -76,28 +76,33 @@ export function StandingOrderCard({ card, ctx }: { card: CardData; ctx: CardCtx 
   return (
     <section
       aria-label={`Standing order: ${card.title}`}
-      className="flex flex-col gap-3 rounded-2xl border border-warm-line bg-warm p-4 sm:p-[18px]"
+      className="flex flex-col gap-3 rounded-[28px] bg-butter p-4 sm:p-5"
     >
       <div className="flex items-center gap-2.5">
         <span
           aria-hidden
-          className="flex size-[30px] flex-none items-center justify-center rounded-full border border-warm-line bg-saffron-soft text-saffron-ink"
+          className="flex size-10 flex-none items-center justify-center rounded-[14px] bg-white text-butter-ink"
         >
           <GaugeIcon size={16} />
         </span>
         <span className="flex min-w-0 flex-col">
-          <span className="text-[15px] font-bold [overflow-wrap:anywhere]">{card.title}</span>
-          <span className="text-xs text-[#5C3A00]">Standing order</span>
+          <span className="font-display text-lg leading-snug font-bold [overflow-wrap:anywhere]">
+            {card.title}
+          </span>
+          <span className="text-xs text-butter-ink">Standing order</span>
         </span>
       </div>
-      <p className="text-sm leading-relaxed text-[#5C3A00]">
+      <p className="text-sm leading-relaxed text-butter-ink">
         Asks <strong>{card.agentName}</strong> {card.schedule}. {card.condition}
       </p>
-      <p className="text-[13px] leading-relaxed text-[#5C3A00]">
+      <p className="text-[13px] leading-relaxed text-butter-ink">
         {standingTerms(card)} Each run is a paid lookup on Hedera, within these limits.
       </p>
       {view && view.status !== "proposed" && (
-        <div role="status" className="flex flex-col gap-1 rounded-xl bg-white px-3 py-2.5 text-sm">
+        <div
+          role="status"
+          className="flex flex-col gap-1 rounded-[18px] bg-white px-4 py-3 text-sm"
+        >
           <span className="font-semibold">{standingStatus(view)}</span>
           {view.why && <span className="text-ink-3">{view.why}</span>}
           <span className="text-xs text-muted">{standingSpend(view)}</span>
@@ -111,7 +116,7 @@ export function StandingOrderCard({ card, ctx }: { card: CardData; ctx: CardCtx 
                     href={hashscanTx(view.lastPayTx)}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="text-teal underline-offset-2 hover:underline"
+                    className="font-bold text-violet underline underline-offset-2"
                   >
                     payment on Hedera
                   </a>
@@ -123,13 +128,13 @@ export function StandingOrderCard({ card, ctx }: { card: CardData; ctx: CardCtx 
       )}
       {waiting ? (
         <div className="flex flex-col gap-2">
-          <p className="text-[13px] text-[#5C3A00]">Nothing runs until you tap Start.</p>
+          <p className="text-[13px] text-butter-ink">Nothing runs until you tap Start.</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={ctx.busy}
               onClick={() => answer(true)}
-              className={`${btn} bg-teal text-white`}
+              className={`${btn} bg-violet text-white hover:bg-violet-dark`}
             >
               Start
             </button>
@@ -137,14 +142,14 @@ export function StandingOrderCard({ card, ctx }: { card: CardData; ctx: CardCtx 
               type="button"
               disabled={ctx.busy}
               onClick={() => answer(false)}
-              className={`${btn} border border-line-2 bg-white`}
+              className={`${btn} border-2 border-ink bg-white`}
             >
               Not now
             </button>
           </div>
         </div>
       ) : status === "proposed" ? (
-        <p role="status" className="text-sm text-muted">
+        <p role="status" className="text-sm text-butter-ink">
           {sent === true ? "Starting…" : sent === false ? "Not started." : "Waiting for Start."}
         </p>
       ) : null}
@@ -155,7 +160,7 @@ export function StandingOrderCard({ card, ctx }: { card: CardData; ctx: CardCtx 
               type="button"
               disabled={busy}
               onClick={() => void act(resumeStanding)}
-              className={`${btn} bg-teal text-white`}
+              className={`${btn} bg-violet text-white hover:bg-violet-dark`}
             >
               Resume
             </button>
@@ -164,7 +169,7 @@ export function StandingOrderCard({ card, ctx }: { card: CardData; ctx: CardCtx 
             type="button"
             disabled={busy}
             onClick={() => void act(stopStanding)}
-            className={`${btn} border border-line-2 bg-white !text-bad`}
+            className={`${btn} border-2 border-bad bg-white !text-bad`}
           >
             Stop
           </button>

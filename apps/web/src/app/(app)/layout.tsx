@@ -1,3 +1,4 @@
+import "@/components/bazaar/bazaar.css";
 import { AppShell } from "@/components/shell/AppShell";
 import { TimezoneSync } from "@/components/shell/TimezoneSync";
 import { SessionProvider } from "@/lib/session";
