@@ -32,6 +32,22 @@ const submitted = (id: string, payload: unknown) =>
     metadata: { "x402.payment.status": "payment-submitted", "x402.payment.payload": payload },
   });
 
+describe("an escrow with terms other than offered", () => {
+  it("is refunded and the job is never scheduled", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    // deliverBy one second after startsAt: the buyer would reclaim the fee after the work
+    const { app, worker } = bookingAgent(fac.url, mem<TaskRecord>(), {
+      startsAt: BigInt(now),
+      deliverBy: BigInt(now + 1),
+    });
+    const first = (await rpc(app, "message/send", topic)).result as Task;
+    const payload = await signTerms(meta(first)["x402.payment.required"]);
+    await rpc(app, "message/send", submitted(first.id, payload));
+    expect(worker.refundRejected).toHaveBeenCalledTimes(1);
+    expect(worker.schedule).not.toHaveBeenCalled();
+  });
+});
+
 describe("a booking over A2A: payment-required, payment-submitted, working, completed", () => {
   it("quotes, asks for the escrow payment, settles it, runs the job and delivers", async () => {
     fac.settled.mockClear();

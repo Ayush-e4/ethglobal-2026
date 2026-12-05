@@ -2,6 +2,7 @@ import type { MandateClient } from "@app/mandates";
 import { answerHash } from "@app/x402";
 import type { Hex, LocalAccount } from "viem";
 import type { JsonStore } from "../store";
+import { termsProblem } from "./terms";
 
 /**
  * The terms a lookup agent offers when it is paid into escrow: no undo window (the answer is
@@ -49,10 +50,19 @@ export class EscrowedLookups {
     const escrow = await this.d.registry.getEscrow(escrowId);
     if (
       escrow.state !== "held" ||
-      escrow.payee.toLowerCase() !== this.d.agent.address.toLowerCase() ||
-      escrow.amount < this.d.feeUnits
+      escrow.payee.toLowerCase() !== this.d.agent.address.toLowerCase()
     )
-      return { ok: false as const };
+      return { ok: false as const, reason: "not held for this agent" };
+    // No undo window (or the buyer could take the answer, then cancel), and the offered review.
+    const problem =
+      escrow.amount < this.d.feeUnits
+        ? "less than the fee is held"
+        : termsProblem(escrow, LOOKUP_ESCROW_TERMS, { lookup: true });
+    if (problem) {
+      // Held for terms we did not offer: refund it, and the answer is not given.
+      const r = await this.d.registry.refund(this.d.agent, escrowId).catch(() => null);
+      return { ok: false as const, reason: problem, refundTx: r?.transactionHash };
+    }
     const job: EscrowedLookup = { escrowId, status: "held", answerHash: answerHash(answer) };
     this.d.jobs.set(escrowId, job);
     this.schedule(escrowId, 0);

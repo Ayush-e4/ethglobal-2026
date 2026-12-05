@@ -27,12 +27,18 @@ const mem = () => {
     all: () => [...m],
   } as unknown as JsonStore<EscrowedLookup>;
 };
-const escrowState = (over: object = {}) => ({
-  state: "held",
-  payee: agent.address,
-  amount: 1000n,
-  ...over,
-});
+const escrowState = (over: object = {}) => {
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    state: "held",
+    payee: agent.address,
+    amount: 1000n,
+    startsAt: BigInt(now),
+    deliverBy: BigInt(now + 600),
+    reviewSeconds: 300,
+    ...over,
+  };
+};
 function lookups(state: () => object) {
   const registry = {
     getEscrow: vi.fn(async () => state()),
@@ -65,6 +71,22 @@ describe("a lookup agent's escrowed answers", () => {
     ]) {
       const { l, jobs } = lookups(() => escrowState(bad));
       expect((await l.accept(ESCROW_ID, ANSWER)).ok).toBe(false);
+      expect(jobs.get(ESCROW_ID)).toBeUndefined();
+    }
+  });
+
+  it("refuses and refunds an escrow with terms other than the ones offered", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    for (const bad of [
+      { startsAt: BigInt(now + 3600), deliverBy: BigInt(now + 4200) }, // undo, then cancel
+      { deliverBy: BigInt(now + 1) },
+      { reviewSeconds: 0 },
+    ]) {
+      const { l, registry, jobs } = lookups(() => escrowState(bad));
+      const r = await l.accept(ESCROW_ID, ANSWER);
+      expect(r.ok).toBe(false);
+      expect(r).toHaveProperty("reason");
+      expect(registry.refund).toHaveBeenCalledWith(agent, ESCROW_ID);
       expect(jobs.get(ESCROW_ID)).toBeUndefined();
     }
   });

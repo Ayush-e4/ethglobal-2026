@@ -233,6 +233,21 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
     return { outcome: "cancelled" as const };
   }
 
+  /**
+   * The escrow holds a payment on terms this agent did not offer (and will not work to): the
+   * payee refunds it at once, so the buyer is not left waiting out a window it chose. Null if
+   * the refund could not be sent (the buyer can still cancel or reclaim it).
+   */
+  async refundRejected(escrowId: Hex): Promise<Hex | null> {
+    return this.d.registry
+      .refund(this.d.agent, escrowId)
+      .then((r) => r.transactionHash as Hex)
+      .catch((e) => {
+        console.error(`refund of rejected ${escrowId}: ${e}`);
+        return null;
+      });
+  }
+
   private async refund(job: PaidJob<W>, note: string): Promise<void> {
     const r = await this.d.registry.refund(this.d.agent, job.escrowId);
     // Its card is no longer needed: the price went back with the escrow.
