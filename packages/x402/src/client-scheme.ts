@@ -28,6 +28,23 @@ export interface SignedPayment {
   escrowId?: Hex;
 }
 
+/**
+ * The most an escrow's terms may tie up the buyer's money, whatever a 402 asks: the agent is a
+ * stranger, and the buyer signs these into the escrow, so a long deliver window locks the money.
+ */
+export interface TermBounds {
+  maxUndoSeconds: number;
+  maxDeliverWithinSeconds: number;
+  minReviewSeconds: number;
+  maxReviewSeconds: number;
+}
+export const DEFAULT_TERM_BOUNDS: TermBounds = {
+  maxUndoSeconds: 10 * 60,
+  maxDeliverWithinSeconds: 24 * 3600,
+  minReviewSeconds: 120,
+  maxReviewSeconds: 24 * 3600,
+};
+
 export interface MandateClientOptions {
   agent: LocalAccount; // signs; never needs HBAR
   mandateId: bigint;
@@ -42,6 +59,8 @@ export interface MandateClientOptions {
    * it must be held in escrow, and the shortest review window accepted.
    */
   expect?: { maxAmount: bigint; payee: Hex; escrowOnly?: boolean; minReviewSeconds?: number };
+  /** Bounds on the undo, deliver and review windows we'll sign (DEFAULT_TERM_BOUNDS). */
+  bounds?: Partial<TermBounds>;
   onSigned?: (p: SignedPayment) => void;
 }
 
@@ -89,6 +108,17 @@ export class MandateClientScheme implements SchemeNetworkClient {
       if (offer.undoSeconds < (this.o.minUndoSeconds ?? 0)) {
         throw new Error(`undo window ${offer.undoSeconds}s is shorter than allowed`);
       }
+      const b = { ...DEFAULT_TERM_BOUNDS, ...this.o.bounds };
+      if (offer.undoSeconds > b.maxUndoSeconds)
+        throw new UnexpectedTerms(`undo window ${offer.undoSeconds}s is longer than allowed`);
+      if (offer.deliverWithinSeconds > b.maxDeliverWithinSeconds)
+        throw new UnexpectedTerms(
+          `deliver window ${offer.deliverWithinSeconds}s is longer than allowed`,
+        );
+      if (offer.reviewSeconds < b.minReviewSeconds || offer.reviewSeconds > b.maxReviewSeconds)
+        throw new UnexpectedTerms(
+          `review window ${offer.reviewSeconds}s is outside what's allowed`,
+        );
       if (x && offer.payee.toLowerCase() !== x.payee.toLowerCase())
         throw new UnexpectedTerms("the escrow pays someone other than the agent we hired");
       if (x?.minReviewSeconds !== undefined && offer.reviewSeconds < x.minReviewSeconds)
