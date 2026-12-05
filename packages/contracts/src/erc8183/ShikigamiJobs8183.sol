@@ -107,8 +107,9 @@ contract ShikigamiJobs8183 is IERC8183 {
         if (e.state != IMandateRegistry.EscrowState.Held || block.timestamp <= e.deliverBy) {
             revert WrongStatus();
         }
-        _reclaim(id);
+        // Event first (checks-effects-interactions); a failed reclaim reverts it with the rest.
         emit JobExpired(jobId);
+        _reclaim(id);
     }
 
     function _reclaim(bytes32 id) internal {
