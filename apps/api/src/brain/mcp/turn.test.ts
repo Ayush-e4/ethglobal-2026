@@ -227,8 +227,10 @@ describe("the person's MCP servers on their turns", () => {
     ]);
     await addServer(t, "wiki");
     await turn(t, "what is the euro rate today");
-    const out = (second?.input ?? []).find((i) => i.call_id === "a1");
-    expect(out?.type).toBe("function_call_output");
+    const out = (second?.input ?? []).find(
+      (i) => i.type === "function_call_output" && i.call_id === "a1",
+    );
+    expect(out).toBeDefined();
     expect(String(out?.output)).not.toMatch(/^Not done/);
   });
 
