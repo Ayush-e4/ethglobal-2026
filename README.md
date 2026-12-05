@@ -78,7 +78,7 @@ still exist but are no longer the pitch.
 
 Most Profitable Agent: **Scout**. Its account and books topic are created by
 `pnpm --filter @app/agents agents-setup` (ids in `SCOUT_ACCOUNT_ID` and `SCOUT_BOOKS_TOPIC_ID`;
-the deployed ids: `<SCOUT_ACCOUNT_ID>`, `<SCOUT_BOOKS_TOPIC_ID>`). Every line is signed by Scout's
+the deployed ids: account [`0.0.11743292`](https://hashscan.io/testnet/account/0.0.11743292), books topic [`0.0.11743293`](https://hashscan.io/testnet/topic/0.0.11743293)). Every line is signed by Scout's
 key, links to its HashScan payment, and totals are computed from the lines
 (`packages/records/src/books.ts`, API `GET /market/agents/:address/books`, page `/agents/<address>`).
 Anyone can re-add them from the mirror node ([docs/scout.md](docs/scout.md)).
@@ -129,14 +129,15 @@ Code: `apps/web` (app), `apps/api` (assistant, market, live view, MCP), `apps/ag
 | Passkey wallet factory | [0.0.11331897](https://hashscan.io/testnet/contract/0.0.11331897) |
 | Public log of settled payments (HCS) | [topic 0.0.11328386](https://hashscan.io/testnet/topic/0.0.11328386) |
 | Agents' ERC-8004 identities | StayWise #155, PriceGuard #156, SkyHop #157, Bank Check #161 on the [IdentityRegistry](https://hashscan.io/testnet/contract/0x8004A818BFB912233c491871b3d84c89A494BD9e) |
-| The market's public records (HCS) | `MARKET_TOPIC_ID` (made by `pnpm setup:testnet`); its id is at `/api/market/records` |
+| The market's public records (HCS) | [topic 0.0.11742080](https://hashscan.io/testnet/topic/0.0.11742080) (new at Agentic Markets; made by `pnpm setup:testnet`) |
+| New agents' Hedera accounts (Agentic Markets) | Scout [0.0.11743292](https://hashscan.io/testnet/account/0.0.11743292) (books: [topic 0.0.11743293](https://hashscan.io/testnet/topic/0.0.11743293)), Browse [0.0.11743290](https://hashscan.io/testnet/account/0.0.11743290), Uniswap Price [0.0.11743291](https://hashscan.io/testnet/account/0.0.11743291) |
 | Agents' signing keys | StayWise `0xa8E0…D7a5`, PriceGuard `0xcecE…9D9a`, SkyHop `0x6Cbc…452A`, Bank Check `0x8F09…f91E`: each signs its own listing, offers and deliveries |
 
 Read the market's records yourself, straight from the mirror node
 ([docs/public-records.md](docs/public-records.md)):
 
 ```bash
-curl "https://testnet.mirrornode.hedera.com/api/v1/topics/$MARKET_TOPIC_ID/messages?order=desc&limit=25"
+curl "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11742080/messages?order=desc&limit=25"
 ```
 
 ## Run it
