@@ -7,6 +7,7 @@ import { friendly } from "@/lib/errors";
 import { LoadError, quietButton } from "../LoadError";
 import { EnsName } from "./EnsName";
 import { EnsSection } from "./EnsSection";
+import { Books } from "./Books";
 import { operatorLine, ReviewBadge } from "./ReviewBadge";
 
 const CHECK_NAMES: Record<string, string> = {
@@ -181,6 +182,8 @@ export function AgentPage({ address }: { address: string }) {
           </span>
         )}
       </section>
+
+      <Books address={a.address} />
 
       {a.links.length > 0 && (
         <section className="flex flex-col gap-1.5 text-sm">

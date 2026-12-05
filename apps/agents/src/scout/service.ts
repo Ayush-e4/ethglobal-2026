@@ -1,0 +1,126 @@
+import { MandateClient, registryAddress, tokenIdToEvmAddress } from "@app/mandates";
+import { marketClient } from "@app/records";
+import { parseUsdc } from "@app/shared";
+import { HederaIds } from "@app/x402";
+import { privateKeyToAccount } from "viem/accounts";
+import { agentIdentity } from "../identity";
+import type { PaidJob } from "../jobs/types";
+import { JobWorker } from "../jobs/worker";
+import { keepListed } from "../listing";
+import { JsonStore } from "../store";
+import { scoutApp } from "./app";
+import { SCOUT_FORM, type ScoutConfig } from "./config";
+import { openAiLuna } from "./inference";
+import { Ledger, type StoredLine } from "./ledger";
+import { ScoutPayer } from "./payer";
+import { Researcher } from "./research";
+import { type ScoutQuote, scoutSupplier } from "./supplier";
+import { hederaBooksTopic } from "./topic";
+import { marketRecord, verifyAgent } from "./trust";
+
+/**
+ * Wires Scout up: its signed listing sent to the market, its ERC-8004 identity, its books (signed
+ * lines on disk and on its own HCS topic), and the worker that does paid jobs and files each one's
+ * revenue (when delivered) and any refund.
+ */
+export async function startScout(config: ScoutConfig) {
+  const agent = privateKeyToAccount(config.key);
+  const market = marketClient({ url: config.marketUrl, account: agent });
+  const registry = new MandateClient(registryAddress());
+  const ids = new HederaIds(config.mirrorUrl);
+  const quotes = new JsonStore<ScoutQuote>(`${config.dataDir}/scout-quotes.json`);
+  const jobs = new JsonStore<PaidJob>(`${config.dataDir}/scout-jobs.json`);
+  const ledger = new Ledger({
+    store: new JsonStore<StoredLine>(`${config.dataDir}/scout-books.json`),
+    account: agent,
+    topic: config.booksTopicId
+      ? hederaBooksTopic({
+          network: config.network,
+          topicId: config.booksTopicId,
+          account: { id: config.accountId, key: config.key },
+        })
+      : null,
+  });
+  const payer = new ScoutPayer({
+    registry,
+    ids,
+    agent,
+    ownerAccount: config.accountId,
+    token: tokenIdToEvmAddress(config.usdcTokenId),
+    hires: config.hires,
+    saved: new JsonStore(`${config.dataDir}/scout-mandate.json`),
+  });
+  const researcher = new Researcher({
+    luna: openAiLuna(config.openAiKey),
+    ledger,
+    hires: config.hires,
+    pay: (h, input) => payer.pay(h, input),
+    verify: async (h) => {
+      const record = await marketRecord(config.marketUrl, await ids.evmAddress(h.accountId));
+      return record ? verifyAgent(record) : { ok: false, reason: "the market has no record of it" };
+    },
+  });
+
+  const worker = new JobWorker<ScoutQuote>({
+    registry,
+    agent,
+    market,
+    jobs,
+    quotes,
+    supplier: scoutSupplier(researcher),
+    // Revenue is booked when Hedera says the job is delivered, with who paid.
+    onDelivered: async (job) => {
+      const quote = quotes.get(job.quoteKey);
+      if (!quote) return;
+      const escrow = await registry.getEscrow(job.escrowId);
+      const owner = (await registry.getMandate(escrow.mandateId)).owner;
+      const account = await ids.idOf(owner).catch(() => undefined);
+      await ledger.add({
+        id: `rev-${job.escrowId.slice(2, 14)}`,
+        kind: "revenue",
+        category: "hire",
+        job: job.escrowId,
+        amountUnits: quote.feeUnits,
+        description: `Fee for a brief on "${quote.topic.slice(0, 120)}", held in escrow, paid out by Hedera after the review window`,
+        counterparty: { ...(account?.startsWith("0.0.") ? { account } : {}), address: owner },
+        ...(job.deliveredTx ? { tx: job.deliveredTx } : {}),
+      });
+    },
+    // A fee given back after it was booked as revenue is a cost, so the margin stays honest.
+    onRefunded: async (job) => {
+      const revenue = ledger.forJob(job.escrowId).find((l) => l.record.kind === "revenue");
+      if (!revenue) return;
+      await ledger.add({
+        id: `refund-${job.escrowId.slice(2, 14)}`,
+        kind: "cost",
+        category: "refund",
+        job: job.escrowId,
+        amountUnits: revenue.record.amountUnits,
+        description: `Fee refunded to the buyer: ${job.note ?? "refunded"}`.slice(0, 200),
+        ...(revenue.record.counterparty ? { counterparty: revenue.record.counterparty } : {}),
+        ...(job.refundTx ? { tx: job.refundTx } : {}),
+      });
+    },
+  });
+
+  void keepListed(market, {
+    name: config.name,
+    skill: config.skill,
+    title: config.title,
+    description: config.description,
+    endpoint: config.publicUrl,
+    hederaAccount: config.accountId,
+    feeUnits: parseUsdc(config.feeUsd.replace("$", "")).toString(),
+    form: SCOUT_FORM,
+    service: config.service,
+    // no `guest`: a brief is for nobody in particular, so there is no traveller step
+  });
+  worker.resume();
+  setInterval(() => void ledger.publishPending(), 60_000).unref(); // lines that missed the topic
+  void ledger.publishPending();
+  const identity = agentIdentity({ ...config, agent });
+  void identity.ensure(); // ERC-8004 on Hedera: once, in the background
+  const app = scoutApp({ config, registry, agent, quotes, jobs, worker, ledger });
+  identity.routes(app);
+  return { app, agent, ledger };
+}

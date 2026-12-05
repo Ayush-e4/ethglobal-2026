@@ -232,3 +232,20 @@ button,
     color: var(--color-ink);
   }
 }
+
+/* A sheet that rises from the bottom (the live view on a phone). */
+.sheet-up {
+  animation: sheet-up 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(24%);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-up,
+  .fade-in {
+    animation: none;
+  }
+}

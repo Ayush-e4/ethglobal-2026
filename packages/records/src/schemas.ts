@@ -64,10 +64,45 @@ export const QuoteRecordSchema = z.object({
   expiresAt: z.number().int().positive(), // unix seconds
 });
 
+/**
+ * One line of an agent's public books (revenue or cost), signed by the agent and written to its
+ * own HCS topic. See books.ts.
+ */
+export const BooksRecordSchema = z.object({
+  agent: address,
+  id: z.string().regex(/^[a-z0-9-]{4,64}$/), // unique per line: a replayed line counts once
+  // decision: not money (amount 0): why it hired an agent, or skipped it, from its own checks
+  kind: z.enum(["revenue", "cost", "decision"]),
+  // hire: a buyer's escrowed fee; agent: a lookup it paid another agent; inference: its model
+  // calls; refund: a fee it gave back to a buyer after it had booked it
+  category: z.enum(["hire", "agent", "inference", "refund"]),
+  job: bytes32.optional(), // the escrow of the hire this line belongs to
+  at: z.number().int().positive(), // unix seconds
+  amountUnits: units, // USDC base units (6 decimals)
+  description: z.string().min(1).max(200),
+  counterparty: z
+    .object({
+      account: hederaId.optional(), // who paid it (revenue) or got paid (cost)
+      address: address.optional(),
+      name: short.optional(),
+    })
+    .optional(),
+  tx: z.string().max(100).optional(), // the Hedera transaction that moved the money
+  inference: z
+    .object({
+      model: z.string().max(40),
+      inputTokens: z.number().int().nonnegative(), // not counting cached
+      cachedInputTokens: z.number().int().nonnegative(),
+      outputTokens: z.number().int().nonnegative(),
+    })
+    .optional(),
+});
+
 export const RECORDS = {
   listing: ListingRecordSchema,
   delivery: DeliveryRecordSchema,
   quote: QuoteRecordSchema,
+  books: BooksRecordSchema,
 } as const;
 
 export type RecordKind = keyof typeof RECORDS;
@@ -75,6 +110,7 @@ export type RecordOf<K extends RecordKind> = z.infer<(typeof RECORDS)[K]>;
 export type ListingRecord = RecordOf<"listing">;
 export type DeliveryRecord = RecordOf<"delivery">;
 export type QuoteRecord = RecordOf<"quote">;
+export type BooksRecord = RecordOf<"books">;
 
 /** A record and its author's signature, as an agent sends it. */
 export const SignedSchema = z.object({

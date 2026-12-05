@@ -27,6 +27,10 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
       jobs: JsonStore<PaidJob<W>>;
       quotes: JsonStore<Q>;
       watchFor?: (quote: Q) => W | undefined; // what a watching agent keeps doing afterwards
+      /** Called once a job is delivered on Hedera (an agent that keeps books records its revenue). */
+      onDelivered?: (job: PaidJob<W>) => void | Promise<void>;
+      /** Called once a job's fee went back to the buyer (a failed job, or a reported problem). */
+      onRefunded?: (job: PaidJob<W>) => void | Promise<void>;
     },
   ) {}
 
@@ -55,7 +59,7 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
       if (job.status === "booking" && !job.bookingId) {
         this.save(job, {
           status: "failed",
-          note: "restarted mid-booking: check LiteAPI before acting",
+          note: "restarted mid-booking: check the supplier before acting",
         });
       } else if (job.status === "booking") this.schedule(job);
     }
@@ -113,11 +117,12 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
         }
       }
       try {
-        const b = await this.d.supplier.book(quote, job.guest, escrowId.slice(0, 18));
+        const b = await this.d.supplier.book(quote, job.guest, escrowId.slice(0, 18), { escrowId });
         job = this.save(job, {
           bookingId: b.bookingId,
           confirmation: b.confirmation,
           ...(b.reference ? { reference: b.reference } : {}),
+          ...(b.result ? { result: b.result } : {}),
         });
       } catch (e) {
         return void (await this.refund(
@@ -145,6 +150,11 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
       ...(watch ? { watch } : {}), // a watching agent's work goes on
     });
     this.tellMarket(job, { status: "delivered", resultHash: keccak256(toHex(bookingId)) });
+    try {
+      await this.d.onDelivered?.(job);
+    } catch (e) {
+      console.error(`job ${job.escrowId}: onDelivered: ${e}`); // never undoes a delivery
+    }
   }
 
   /** Its own signed record of the job, for the market (best effort: never holds the job up). */
@@ -237,5 +247,10 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
       ...(job.card ? { card: { ...job.card, status: "voided" as const } } : {}),
     });
     this.tellMarket(job, { status: "refunded" });
+    try {
+      await this.d.onRefunded?.(this.d.jobs.get(job.escrowId) ?? job);
+    } catch (e) {
+      console.error(`job ${job.escrowId}: onRefunded: ${e}`);
+    }
   }
 }
