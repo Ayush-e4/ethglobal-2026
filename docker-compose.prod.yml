@@ -40,10 +40,10 @@ services:
       LOG_WRITER_ACCOUNT_ID: ${LOG_WRITER_ACCOUNT_ID:-}
       LOG_WRITER_PRIVATE_KEY: ${LOG_WRITER_PRIVATE_KEY:-}
       SPEND_LOG_TOPIC_ID: ${SPEND_LOG_TOPIC_ID:-}
+      # The market's public records on HCS (pnpm setup:testnet creates it; docs/public-records.md).
+      MARKET_TOPIC_ID: ${MARKET_TOPIC_ID:-}
       MANDATE_REGISTRY_ADDRESS: ${MANDATE_REGISTRY_ADDRESS:-}
       MANDATE_REGISTRY_ID: ${MANDATE_REGISTRY_ID:-}
-      ARKIV_WRITER_PRIVATE_KEY: ${ARKIV_WRITER_PRIVATE_KEY:-}
-      ARKIV_ACCESS_KEY: ${ARKIV_ACCESS_KEY:-}
       DUFFEL_ACCESS_TOKEN: ${DUFFEL_ACCESS_TOKEN:-}
       LITEAPI_KEY: ${LITEAPI_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -65,7 +65,6 @@ services:
       # A hire paying this much or more (fee + trip price) needs a fresh World ID approval. 0.10:
       # everyday hotels go through with Face ID alone; a big one still needs a real person.
       WORLD_CHECK_FEE_USDC: ${WORLD_CHECK_FEE_USDC:-0.10}
-      RATINGS_SECRET: ${RATINGS_SECRET:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       SKYHOP_PRIVATE_KEY: ${SKYHOP_PRIVATE_KEY:-}
       SKYHOP_ACCOUNT_ID: ${SKYHOP_ACCOUNT_ID:-}

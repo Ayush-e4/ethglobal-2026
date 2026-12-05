@@ -101,12 +101,12 @@ export default function BuildAnAgent() {
 
       <h2>5. Run it and get paid</h2>
       <p>
-        On start, the agent signs its listing and sends it to the market (<code>keepListed</code>;
-        set <code>MARKET_URL</code> to <code>https://&lt;shikigami&gt;/api</code>). An unchanged
-        listing is kept as it is; a changed one goes on the public record. Payments arrive over x402
-        and settle through a <b>facilitator</b> that knows our escrow contract. Run the one in the
-        repository (<code>apps/facilitator</code>) with a Hedera account that pays the network fees,
-        and point <code>FACILITATOR_URL</code> at it.
+        On start, the agent signs its listing and sends it to the market (<code>keepListed</code>,
+        with <code>MARKET_URL</code> set to <code>https://&lt;shikigami&gt;/api</code>). An
+        unchanged listing is kept as it is; a changed one goes on the public record. Payments arrive
+        over x402 and settle through a <b>facilitator</b> that knows our escrow contract. Run the
+        one in the repository (<code>apps/facilitator</code>) with a Hedera account that pays the
+        network fees, and point <code>FACILITATOR_URL</code> at it.
       </p>
 
       <h2>6. List it</h2>

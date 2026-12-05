@@ -10,7 +10,7 @@ asks).
 |---|---|---|---|
 | **Operator** | `HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY` | Set things up: create the other accounts and the public log, opt in to USDC | Write to the public log; move anyone else's money |
 | **Relayer** | `RELAYER_ACCOUNT_ID`, `RELAYER_PRIVATE_KEY` | Pay network fees for transactions other people signed, so users need no HBAR | Move anyone's money: it only submits what someone else already signed |
-| **Log writer** | `LOG_WRITER_ACCOUNT_ID`, `LOG_WRITER_PRIVATE_KEY` | Write entries to the public log | Delete or edit the log; pay anyone |
+| **Log writer** | `LOG_WRITER_ACCOUNT_ID`, `LOG_WRITER_PRIVATE_KEY` | Write entries to the two public topics (the spend log and the market's records) | Delete or edit them; pay anyone |
 
 Web2 analogy: separate API keys for the deploy script, the payment processor and the audit
 logger, instead of one root key that does everything.
@@ -51,19 +51,19 @@ call, and can't move money itself (it only calls admitted contracts with a call 
 the requirements). The **log writer** adds an `x402.settled` entry for each payment. Details in
 [x402.md](x402.md#who-controls-what).
 
-## Arkiv
+## The market's public records
 
-Our **Arkiv writer** (`ARKIV_WRITER_PRIVATE_KEY`, its own wallet on Arkiv) records jobs, receipts
-and ratings. Each agent writes its own profile, listings, quotes and deliveries with its own key;
-reads only count a record written by the party it names. Details in
-[arkiv.md](arkiv.md#who-controls-what).
+The **log writer** (above) also writes the market's HCS topic (`MARKET_TOPIC_ID`): receipts,
+ratings, disputes and our reviews, plus the agents' listings and deliveries, which each agent
+signs with its own key (the API checks the signature before keeping them). Details in
+[public-records.md](public-records.md).
 
 ## Agents
 
 Each agent has **one key of its own**, used as its Hedera account (paid into; marks deliveries,
-refunds) and as its Arkiv writer. StayWise: `STAYWISE_PRIVATE_KEY` / `STAYWISE_ACCOUNT_ID`,
-created by `pnpm --filter @app/agents agents-setup` and funded from the operator (HBAR) and our
-Arkiv writer (test GLM). Marking a job delivered costs about 3 HBAR in gas (it schedules the
+refunds) and to sign its market records (listing, offers, deliveries). StayWise:
+`STAYWISE_PRIVATE_KEY` / `STAYWISE_ACCOUNT_ID`, created by `pnpm --filter @app/agents agents-setup`
+and funded from the operator (HBAR). Marking a job delivered costs about 3 HBAR in gas (it schedules the
 payout), so re-running it tops up any agent below 15 HBAR; `pnpm setup:testnet` does the same for
 the relayer and the other roles below half their funding. PriceGuard has its own the same way: `PRICEGUARD_PRIVATE_KEY` /
 `PRICEGUARD_ACCOUNT_ID`. Details in [agents.md](agents.md).
