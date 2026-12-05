@@ -7,7 +7,7 @@ import { Hono } from "hono";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { JsonStore } from "../store";
-import { type EscrowedLookup, EscrowedLookups } from "./lookup-escrow";
+import { type EscrowedLookup, EscrowedLookups, LOOKUP_QUOTE } from "./lookup-escrow";
 import { lookupRoutes } from "./lookup-routes";
 
 const REGISTRY = "0x3287ee420479437d57fcace38368c3df98e32737";
@@ -39,7 +39,7 @@ const escrowState = (over: object = {}) => {
     ...over,
   };
 };
-function lookups(state: () => object) {
+function lookups(state: () => object, market?: { delivery: ReturnType<typeof vi.fn> }) {
   const registry = {
     getEscrow: vi.fn(async () => state()),
     markDelivered: vi.fn(async () => ({ transactionHash: "0xdel" })),
@@ -49,7 +49,14 @@ function lookups(state: () => object) {
   return {
     registry,
     jobs,
-    l: new EscrowedLookups({ registry: registry as never, agent, jobs, feeUnits: 1000n }),
+    l: new EscrowedLookups({
+      registry: registry as never,
+      agent,
+      jobs,
+      feeUnits: 1000n,
+      market: market as never,
+      task: "uniswap-price",
+    }),
   };
 }
 
@@ -61,6 +68,36 @@ describe("a lookup agent's escrowed answers", () => {
     await l.deliver(ESCROW_ID);
     expect(registry.markDelivered).toHaveBeenCalledWith(agent, ESCROW_ID, answerHash(ANSWER));
     expect(jobs.get(ESCROW_ID)).toMatchObject({ status: "delivered", deliveredTx: "0xdel" });
+  });
+
+  it("files a signed delivery record with the answer's hash, and a failing market never blocks", async () => {
+    const market = { delivery: vi.fn(async () => ({ ok: true })) };
+    const { l, jobs } = lookups(() => escrowState(), market);
+    await l.accept(ESCROW_ID, ANSWER);
+    await l.deliver(ESCROW_ID);
+    expect(market.delivery).toHaveBeenCalledWith({
+      job: ESCROW_ID,
+      task: "uniswap-price",
+      quote: LOOKUP_QUOTE,
+      status: "delivered",
+      resultHash: answerHash(ANSWER),
+    });
+    const down = { delivery: vi.fn(async () => Promise.reject(new Error("market down"))) };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    const b = lookups(() => escrowState(), down);
+    await b.l.accept(ESCROW_ID, ANSWER);
+    await b.l.deliver(ESCROW_ID);
+    expect(b.jobs.get(ESCROW_ID)?.status).toBe("delivered");
+    quiet.mockRestore();
+    expect(jobs.get(ESCROW_ID)?.status).toBe("delivered");
+  });
+
+  it("files nothing when the buyer already settled it", async () => {
+    const market = { delivery: vi.fn(async () => ({ ok: true })) };
+    const { l } = lookups(() => escrowState({ state: "released" }), market);
+    await l.accept(ESCROW_ID, ANSWER).catch(() => null);
+    await l.deliver(ESCROW_ID);
+    expect(market.delivery).not.toHaveBeenCalled();
   });
 
   it("refuses an escrow that isn't held for it, or holds less than its fee", async () => {

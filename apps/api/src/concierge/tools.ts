@@ -136,6 +136,7 @@ export async function runTool(
             model: a.service?.model,
             promise: a.service?.promise,
             afterwards: a.service?.afterwards,
+            // jobs delivered; for a lookup agent, paid answers delivered
             delivered: a.delivered,
             reportedProblems: a.disputes ?? 0,
             rating: rated(a.rating),

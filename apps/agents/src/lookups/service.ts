@@ -40,7 +40,8 @@ async function startLookupAgent(
   how: { form: Form; what: string; answer: (v: Record<string, unknown>) => Promise<Answer | null> },
 ) {
   const agent = privateKeyToAccount(config.key);
-  void keepListed(marketClient({ url: config.marketUrl, account: agent }), {
+  const market = marketClient({ url: config.marketUrl, account: agent });
+  void keepListed(market, {
     name: config.name,
     skill: config.skill,
     title: config.title,
@@ -65,6 +66,8 @@ async function startLookupAgent(
           agent,
           jobs: new JsonStore(`${config.dataDir}/${config.id}-escrows.json`),
           feeUnits: parseUsdc(config.feeUsd.replace("$", "")),
+          market,
+          task: config.skill,
         }),
       }
     : undefined;

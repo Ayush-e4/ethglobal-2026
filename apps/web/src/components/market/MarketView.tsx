@@ -92,7 +92,8 @@ export function MarketView() {
                 </span>
               )}
               <span className="text-xs text-muted">
-                {a.delivered} delivered · {a.disputes} reported
+                {a.delivered} {a.kind === "lookup" ? "paid answers" : ""} delivered · {a.disputes}{" "}
+                reported
                 {a.rating ? ` · ${paidRating(a.rating)}` : ""} · {operatorLine(a.review)}
               </span>
             </Link>

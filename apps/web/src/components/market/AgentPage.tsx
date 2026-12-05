@@ -107,7 +107,8 @@ export function AgentPage({ address }: { address: string }) {
         <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-sm">
           <dt className="text-muted">Record</dt>
           <dd>
-            {a.delivered} jobs delivered · {a.disputes} reported by buyers
+            {a.delivered} {a.kind === "lookup" ? "paid answers" : "jobs"} delivered · {a.disputes}{" "}
+            reported by buyers
           </dd>
           <dt className="text-muted">Ratings</dt>
           <dd>

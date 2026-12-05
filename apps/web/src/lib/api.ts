@@ -129,9 +129,10 @@ export interface MarketAgentView {
   description: string;
   feeUnits: string;
   service: { model: string; promise: string; afterwards?: string } | null;
-  delivered: number;
+  delivered: number; // jobs delivered, or for a lookup agent, paid answers delivered
   disputes: number;
   rating: { average: number; count: number } | null;
+  kind: "booking" | "lookup";
   guestFields: ("bornOn" | "gender")[]; // what it gets of a traveller, besides name, email, phone
   review: AgentReviewView | null;
   // Its ENS name, only when it could be checked now (no badge when ENS can't be reached).

@@ -1,9 +1,10 @@
 import { type ListingRecord, signRecord, verifyRecord } from "@app/records";
 import { eq } from "drizzle-orm";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { marketOf } from "../concierge/market";
 import type { Db } from "../db/client";
+import { lookups } from "../db/lookup-schema";
 import { chats, hires, marketAgents, marketReceipts, quotes, users } from "../db/schema";
 import { testDb } from "../test/db";
 import { fakeTopic } from "../test/topic";
@@ -29,10 +30,16 @@ const listing = (over: Partial<ListingRecord> = {}): ListingRecord => ({
   ...over,
 });
 
-async function setup() {
+async function setup(
+  escrowOf?: Parameters<typeof marketRecords>[2] extends infer H
+    ? H extends { escrowOf?: infer E }
+      ? E
+      : never
+    : never,
+) {
   const db: Db = await testDb();
   const t = fakeTopic();
-  const records = marketRecords(db, t.pub);
+  const records = marketRecords(db, t.pub, { escrowOf });
   const app = recordRoutes(records, t.pub);
   const send = async (path: string, body: unknown) => {
     const res = await app.request(`/market/records/${path}`, {
@@ -193,6 +200,72 @@ describe("an agent's signed delivery", () => {
       status: "refunded",
     });
     expect((await send("delivery", wrong)).status).toBe(409);
+  });
+});
+
+describe("a lookup agent's record", () => {
+  const RESULT = `0x${"77".repeat(32)}`;
+  const ZERO = `0x${"00".repeat(32)}`;
+  const delivery = {
+    agent: agent.address,
+    job: ESCROW,
+    task: "uniswap-price",
+    quote: ZERO,
+    status: "delivered" as const,
+    resultHash: RESULT,
+  };
+  const escrow = (over: object = {}) =>
+    vi.fn(async () => ({ payee: agent.address, state: "delivered", resultHash: RESULT, ...over }));
+
+  it("counts an escrowed lookup it delivered, checked on Hedera, and paid direct answers too", async () => {
+    const { db, send } = await setup(escrow());
+    await send("listing", await signRecord(agent, "listing", listing({ kind: "lookup" })));
+    const signed = await signRecord(agent, "delivery", delivery);
+    expect((await send("delivery", signed)).json).toEqual({ status: "recorded" });
+    expect((await send("delivery", signed)).json).toEqual({ status: "already" });
+    // Two direct paid answers (one more, unpaid or unanswered, doesn't count).
+    const [u] = await db.insert(users).values({}).returning();
+    const [c] = await db
+      .insert(chats)
+      .values({ userId: u?.id as string, title: "x" })
+      .returning();
+    const row = {
+      userId: u?.id as string,
+      chatId: c?.id as string,
+      agentName: "Uniswap Price",
+      agentAddress: AGENT,
+      skill: "uniswap-price",
+      feeUnits: 1000n,
+      input: {},
+    };
+    await db.insert(lookups).values([
+      { ...row, status: "answered", payTx: "0.0.1@1.1" },
+      { ...row, status: "answered", payTx: "0.0.1@1.2" },
+      { ...row, status: "failed" },
+      { ...row, status: "asked" },
+    ]);
+    expect((await marketReads(db).delivered()).get(AGENT)).toBe(3); // 1 escrowed + 2 direct
+  });
+
+  it("refuses what Hedera doesn't back, and a booking agent's escrow with no hire", async () => {
+    for (const over of [
+      { payee: `0x${"11".repeat(20)}` }, // paid to someone else
+      { state: "held" }, // not delivered
+      { state: "refunded" },
+      { resultHash: `0x${"88".repeat(32)}` }, // another answer
+    ]) {
+      const { send, db } = await setup(escrow(over));
+      await send("listing", await signRecord(agent, "listing", listing({ kind: "lookup" })));
+      expect((await send("delivery", await signRecord(agent, "delivery", delivery))).status).toBe(
+        404,
+      );
+      expect((await marketReads(db).delivered()).get(AGENT) ?? 0).toBe(0);
+    }
+    const { send } = await setup(escrow());
+    await send("listing", await signRecord(agent, "listing", listing())); // a booking agent
+    expect((await send("delivery", await signRecord(agent, "delivery", delivery))).status).toBe(
+      404,
+    );
   });
 });
 

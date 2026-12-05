@@ -42,6 +42,8 @@ const refuse = (code: 400 | 403 | 404 | 409, error: string, message: string): An
 });
 const sameListing = (a: Record<string, unknown>, b: Record<string, unknown>) =>
   canonical({ ...a, issuedAt: undefined }) === canonical({ ...b, issuedAt: undefined });
+/** A lookup has no quote (its fee is in its listing): its delivery record carries this instead. */
+export const LOOKUP_QUOTE = `0x${"00".repeat(32)}`;
 const receiptKind = (task: string) =>
   task.startsWith("lookup-") ? "lookup" : task.startsWith("shop-") ? "shop" : "hire";
 
@@ -53,8 +55,33 @@ const receiptKind = (task: string) =>
 export function marketRecords(
   db: Db,
   pub: RecordPublisher,
-  hooks: { onListed?: (agent: string) => void } = {}, // a new or changed listing: review it
+  hooks: {
+    onListed?: (agent: string) => void; // a new or changed listing: review it
+    // An escrow as Hedera has it: how a lookup agent's delivery is checked (no hire row for it).
+    escrowOf?: (id: `0x${string}`) => Promise<{ payee: string; state: string; resultHash: string }>;
+  } = {},
 ) {
+  /**
+   * A lookup agent's delivery of an escrowed lookup (Scout paid it straight into escrow, so there
+   * is no hire of ours): Hedera is the proof. The escrow is paid to this agent, it marked it
+   * delivered (or the buyer released it) with exactly this answer hash.
+   */
+  async function lookupEscrowed(agent: string, job: string, resultHash?: string) {
+    if (!hooks.escrowOf || !resultHash) return false;
+    const [a] = await db
+      .select({ kind: marketAgents.kind })
+      .from(marketAgents)
+      .where(eq(marketAgents.address, agent));
+    if (a?.kind !== "lookup") return false;
+    const e = await hooks.escrowOf(job as `0x${string}`).catch(() => null);
+    return (
+      !!e &&
+      e.payee.toLowerCase() === agent &&
+      (e.state === "delivered" || e.state === "released") &&
+      e.resultHash.toLowerCase() === resultHash.toLowerCase()
+    );
+  }
+
   /** A signed record from its body: the record and who signed it as this kind (lowercase). */
   async function signed(body: unknown, kind: "listing" | "delivery") {
     const b = SignedSchema.safeParse(body);
@@ -172,9 +199,15 @@ export function marketRecords(
         .from(hires)
         .innerJoin(quotes, eq(quotes.key, hires.quoteKey))
         .where(and(eq(hires.escrowId, d.job), eq(quotes.agentAddress, agent)));
-      if (!hire) return refuse(404, "no_such_job", "No hire of this agent with that escrow.");
-      if (hire.quoteKey !== d.quote)
-        return refuse(409, "wrong_quote", "That job was for another quote.");
+      if (hire) {
+        if (hire.quoteKey !== d.quote)
+          return refuse(409, "wrong_quote", "That job was for another quote.");
+      } else if (
+        d.status !== "delivered" ||
+        d.quote !== LOOKUP_QUOTE ||
+        !(await lookupEscrowed(agent, d.job, d.resultHash))
+      )
+        return refuse(404, "no_such_job", "No hire of this agent with that escrow.");
       const [row] = await db
         .insert(marketDeliveries)
         .values({
