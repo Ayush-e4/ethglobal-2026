@@ -65,13 +65,18 @@ export async function runBrowseJob(d: RunDeps): Promise<BrowseResult> {
   };
 
   /** The buyer's yes, before anything is sent. Throws a hand-back if it isn't given. */
-  const gate = async (what: string) => {
+  const gate = async (what: string, url: string) => {
     if (task.allowSubmit) {
       log.add({ type: "approval", id: "pre", decision: "pre-approved" });
       return;
     }
     const t = now();
-    const decision = await d.approvals.ask(d.jobId, what, limits.approvalSeconds, log);
+    // The page as it is now, so the buyer sees what they are agreeing to.
+    const shot = await session.screenshot().catch(() => undefined);
+    const decision = await d.approvals.ask(d.jobId, what, limits.approvalSeconds, log, {
+      url,
+      shot,
+    });
     waited += now() - t;
     if (decision !== "approved")
       throw new GuardStop({
@@ -128,7 +133,7 @@ export async function runBrowseJob(d: RunDeps): Promise<BrowseResult> {
       case "click": {
         const e = element(facts, a.ref);
         if (!e) return `there is no element ${a.ref} on this page`;
-        if (needsApproval(e)) await gate(`Press "${short(e.name)}" on ${facts.url}`);
+        if (needsApproval(e)) await gate(`Press "${short(e.name)}" on ${facts.url}`, facts.url);
         await session.click(a.ref);
         return "clicked";
       }
@@ -144,7 +149,7 @@ export async function runBrowseJob(d: RunDeps): Promise<BrowseResult> {
       }
       case "press": {
         if (a.key === "Enter" && (await session.focused())?.postForm)
-          await gate(`Submit the form on ${facts.url} (Enter)`);
+          await gate(`Submit the form on ${facts.url} (Enter)`, facts.url);
         await session.press(a.key);
         return "pressed";
       }
@@ -166,13 +171,13 @@ export async function runBrowseJob(d: RunDeps): Promise<BrowseResult> {
         if (p.type === "click" || p.type === "double_click") {
           const w = await session.where(p.x, p.y);
           if (w && needsApproval({ ...w, name: w.name }))
-            await gate(`Press "${short(w.name)}" on ${facts.url}`);
+            await gate(`Press "${short(w.name)}" on ${facts.url}`, facts.url);
         } else if (
           p.type === "keypress" &&
           p.keys.includes("Enter") &&
           (await session.focused())?.postForm
         ) {
-          await gate(`Submit the form on ${facts.url} (Enter)`);
+          await gate(`Submit the form on ${facts.url} (Enter)`, facts.url);
         }
         await session.pointer(p);
         return "done";
