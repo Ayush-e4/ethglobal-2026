@@ -21,6 +21,7 @@ const Job = z.object({
   bookingId: z.string().optional(),
   confirmation: z.string().optional(),
   reference: z.string().optional(), // what the guest quotes, when it isn't the booking id
+  result: z.string().max(1500).optional(), // a research agent's deliverable: its brief, as text
   note: z.string().optional(),
   // A watching agent's watch over the room's price, after delivery.
   watch: z
@@ -112,10 +113,13 @@ export function hireFollower(
           reviewUntil: escrow.deliveredAt > 0n ? new Date(reviewEnds * 1000) : null,
           ...(w ? { watching: w.active, watchNote: watchNote(w) } : {}),
         });
+        // A job whose deliverable is text (a research brief) shows it, as the agent's own words.
         await chats.add(
           hire.chatId,
           "assistant",
-          `Booked: ${hire.title}. Booking reference ${ref ?? "pending"}. ${hire.agentName} is paid automatically by Hedera when the review window ends.`,
+          job.data.result
+            ? `Delivered: ${hire.title}. ${hire.agentName} is paid automatically by Hedera when the review window ends. Its brief (the agent's own words):\n\n${job.data.result}`
+            : `Booked: ${hire.title}. Booking reference ${ref ?? "pending"}. ${hire.agentName} is paid automatically by Hedera when the review window ends.`,
         );
         if (ref) await tell("email", hooks.onBooked?.(hire, ref));
       }

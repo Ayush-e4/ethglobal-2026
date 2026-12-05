@@ -8,6 +8,7 @@ import { alertingChats } from "./alerts/routes";
 import { startTelegramBot, telegramAlerts } from "./alerts/telegram";
 import { telegramChat } from "./alerts/telegram-chat";
 import { createApp } from "./app";
+import { booksFromEnv } from "./books/setup";
 import { createBrain } from "./brain";
 import { pgRunBus } from "./brain/bus";
 import { openAiLuna } from "./brain/luna";
@@ -190,6 +191,7 @@ const app = createApp({
   alerts,
   tools,
   market: { market, reviews, erc8004, records, reads, ratings, pub },
+  books: booksFromEnv() ?? undefined,
   cards,
   deals,
   // An app (Claude) was connected: tell the account's own traveller ("me"), if it has one.

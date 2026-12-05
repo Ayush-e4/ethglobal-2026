@@ -1,0 +1,135 @@
+import { booksMessage, signBooksLine } from "@app/records";
+import { Hono } from "hono";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { describe, expect, it } from "vitest";
+import { booksReader } from "./reader";
+import { booksRoutes, type booksView } from "./routes";
+
+const scout = privateKeyToAccount(generatePrivateKey());
+const JOB = `0x${"11".repeat(32)}` as const;
+const base = { category: "hire" as const, job: JOB, at: 1_800_000_000, description: "d" };
+
+async function topicWith(extra: object[] = []) {
+  const lines = [
+    {
+      ...base,
+      id: "rev-1111",
+      kind: "revenue" as const,
+      amountUnits: "20000",
+      counterparty: { account: "0.0.777" },
+      tx: "0xabc",
+    },
+    {
+      ...base,
+      id: "rev-2222",
+      kind: "revenue" as const,
+      amountUnits: "20000",
+      counterparty: { account: "0.0.5" },
+      job: `0x${"22".repeat(32)}` as const,
+    },
+    {
+      ...base,
+      id: "inf-1111",
+      kind: "cost" as const,
+      category: "inference" as const,
+      amountUnits: "400",
+    },
+    {
+      ...base,
+      id: "dec-1111",
+      kind: "decision" as const,
+      category: "agent" as const,
+      amountUnits: "0",
+      description: "Hired X",
+    },
+  ];
+  const msgs = [];
+  for (const l of lines) {
+    const { record, signature } = await signBooksLine(scout, l);
+    msgs.push(booksMessage(record, signature));
+  }
+  msgs.push(...extra);
+  return msgs.map((m, i) => ({
+    sequence_number: i + 1,
+    consensus_timestamp: `1800000000.00000000${i}`,
+    message: Buffer.from(JSON.stringify(m)).toString("base64"),
+  }));
+}
+
+const fakeMirror = (messages: object[]) =>
+  (async () => Response.json({ messages, links: { next: null } })) as unknown as typeof fetch;
+
+function app(messages: object[]) {
+  const reader = booksReader({
+    mirrorUrl: "https://m",
+    topicId: "0.0.9",
+    fetchImpl: fakeMirror(messages),
+    ttlMs: 0,
+  });
+  const a = new Hono();
+  a.route(
+    "/",
+    booksRoutes({
+      reader,
+      hashscanUrl: "https://hashscan.io/testnet",
+      builderAccounts: new Set(["0.0.5"]),
+    }),
+  );
+  return a;
+}
+
+describe("GET /market/agents/:address/books", () => {
+  it("reads signed lines from the topic, totals them, reconciles, and links every line", async () => {
+    const forged = {
+      v: 1,
+      type: "books",
+      record: { ...JSON.parse("{}"), agent: scout.address },
+      sig: "0x00",
+    };
+    const res = await app(await topicWith([forged, "junk"] as object[])).request(
+      `/market/agents/${scout.address}/books`,
+    );
+    expect(res.status).toBe(200);
+    const b = (await res.json()) as ReturnType<typeof booksView>;
+    expect(b.totals).toMatchObject({
+      revenueUnits: "40000",
+      costUnits: "400",
+      marginUnits: "39600",
+      outsideRevenueUnits: "20000",
+    });
+    expect(b.reconciliation).toMatchObject({
+      lines: 4,
+      decisions: 1,
+      rejectedMessages: 2,
+      ok: true,
+    });
+    expect(b.revenueByPayer.find((p) => p.account === "0.0.5")?.builder).toBe(true);
+    expect(b.revenueByPayer.find((p) => p.account === "0.0.777")?.builder).toBe(false);
+    const rev = b.lines.find((l) => l.id === "rev-1111");
+    expect(rev?.payment?.hashscan).toBe("https://hashscan.io/testnet/transaction/0xabc");
+    expect(rev?.hcs.hashscan).toMatch(/transaction\/1800000000\./);
+  });
+
+  it("is 404 for an agent with no books, 400-ish for a bad address, 502 if Hedera can't be read", async () => {
+    const a = app(await topicWith());
+    expect(
+      (await a.request(`/market/agents/${privateKeyToAccount(generatePrivateKey()).address}/books`))
+        .status,
+    ).toBe(404);
+    expect((await a.request("/market/agents/nope/books")).status).toBe(404);
+    const down = new Hono();
+    down.route(
+      "/",
+      booksRoutes({
+        reader: booksReader({
+          mirrorUrl: "https://m",
+          topicId: "0.0.9",
+          fetchImpl: (async () => new Response("", { status: 500 })) as never,
+        }),
+        hashscanUrl: "h",
+        builderAccounts: new Set(),
+      }),
+    );
+    expect((await down.request(`/market/agents/${scout.address}/books`)).status).toBe(502);
+  });
+});
