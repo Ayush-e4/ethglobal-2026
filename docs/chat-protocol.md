@@ -45,7 +45,7 @@ Existing: `text {delta}`, `card {card}`, `status {label}`, `memory {...}`, `run 
 
 | Event | Shape | When |
 |---|---|---|
-| `turn` | `{ id, state, position? }` | First event of every stream, and on every state change. `position` = place in the queue (1 = next). |
+| `turn` | `{ id, state, position? }` | First event of every stream, and on every state change (and when a queued turn's place changes). `position` = place in the queue (1 = next). |
 | `thinking` | `{ delta }` | Reasoning-summary text as the model writes it (Responses `reasoning.summary`). The app shows a one-line "Thinking: …". |
 | `status` | `{ label, detail? }` | `detail` adds specifics, e.g. the web search query. |
 | `suggestions` | `{ items: string[] }` | ≤3 short follow-ups the person might send next (each ≤80 chars), right before `done`. |

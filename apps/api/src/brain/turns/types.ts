@@ -63,7 +63,10 @@ export const STOPPED = "(stopped)";
 export const SORRY = "Sorry, something went wrong. Please try again.";
 export const ERROR_MESSAGE = "Something went wrong. Please try again.";
 
-/** Bounds on what the API process keeps (docs/chat-protocol.md). */
+/**
+ * Bounds on what the API process keeps (docs/chat-protocol.md). A long reply streams a few
+ * thousand text deltas (six rounds of up to 1200 tokens), so a turn's log holds 10,000 events.
+ */
 export interface TurnLimits {
   logEvents: number; // per turn
   logBytes: number; // per turn
