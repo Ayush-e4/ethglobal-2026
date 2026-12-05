@@ -132,7 +132,7 @@ endsAt, createdAt`.
 
 ## Data
 
-Migration `0031_standing_orders` (`apps/api/src/db/standing-schema.ts`):
+Migration `0032_standing_orders` (`apps/api/src/db/standing-schema.ts`):
 
 - `standing_orders`: who and which chat, the agent (`skill`, `agent_name`, `agent_address`), its
   filled form (`input`), `fee_units` per run (fixed when proposed), `every_minutes` or `daily_at` +

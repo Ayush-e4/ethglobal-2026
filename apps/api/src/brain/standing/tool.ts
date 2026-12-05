@@ -1,6 +1,6 @@
 import { checkForm, formatUsdc, parseUsdc } from "@app/shared";
 import { z } from "zod";
-import { rankAgents } from "../../concierge/market";
+import { chooseLookup } from "../../concierge/lookup-pick";
 import type { BrainDeps, Turn } from "../deps";
 import { getSettings, zoneOf } from "../settings";
 import type { Outcome } from "../tools-run";
@@ -58,14 +58,15 @@ export async function standingTool(
   const a = p.data;
   if (a.ends_at && !hasOffset(a.ends_at))
     return { result: "invalid input: ends_at needs a UTC offset", isError: true };
-  const [agent] = rankAgents(
-    (await d.market.market.agents(a.skill)).filter((x) => x.kind === "lookup" && x.form),
-  );
-  if (!agent?.form)
+  // The same pick as ask_agent (fee per answer, record, trust); the order then stays with it.
+  const pick = await chooseLookup(d.market, a.skill);
+  if ("result" in pick)
     return {
-      result: `No lookup agent answers "${a.skill}". Standing orders work with lookup agents (find_agents shows kind "lookup").`,
+      result: `${pick.result} Standing orders work with lookup agents (find_agents shows kind "lookup").`,
       isError: true,
     };
+  const { agent } = pick;
+  if (!agent.form) return { result: `${agent.name} has no form to fill.`, isError: true };
   const filled = checkForm(agent.form, Object.fromEntries(a.input.map((f) => [f.name, f.value])), {
     coerce: true,
   });
