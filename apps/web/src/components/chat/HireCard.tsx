@@ -6,6 +6,7 @@ import { ApiError, api, type HireView, usdc } from "@/lib/api";
 import { celebrate } from "@/lib/native/celebrate";
 import { haptic } from "@/lib/native/haptics";
 import { CancelBooking } from "../trips/CancelBooking";
+import { ApprovalCard } from "./ApprovalCard";
 import type { CardCtx } from "./Cards";
 import { FINAL, hireExtras, hireSteps, type Status, type Step } from "./hire-steps";
 import { PaymentReceipt } from "./PaymentReceipt";
@@ -164,6 +165,9 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
       />
       <Timeline label="Progress" steps={steps} />
       {extras.length > 0 && <Timeline label="Along the way" steps={extras} />}
+      {status === "held" && !canUndo && !gone && (
+        <ApprovalCard chatId={ctx.chatId} hireId={card.hireId} active />
+      )}
       {canUndo && (
         <button
           type="button"

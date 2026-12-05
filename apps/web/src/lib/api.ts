@@ -68,6 +68,20 @@ export interface HireView {
   createdAt: string;
 }
 
+/** A browsing agent's question before it submits or sends, from GET /chats/:id/approvals. */
+export interface ApprovalView {
+  id: string;
+  hireId: string;
+  agentName: string;
+  what: string; // the agent's words: shown as text, never trusted
+  site: string | null; // the page's host
+  url: string | null;
+  status: "pending" | "approved" | "declined" | "expired";
+  askedAt: string;
+  expiresAt: string | null; // no answer by then counts as no
+  hasShot: boolean; // GET /chats/:id/hires/:hireId/approvals/:id/shot
+}
+
 /** GET /trips: a booking, with the chat it was made in. */
 export type Trip = HireView & { chatTitle: string };
 
