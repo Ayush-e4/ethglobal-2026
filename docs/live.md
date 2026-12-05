@@ -23,7 +23,7 @@ An event (`LiveEvent`, `packages/shared/src/live.ts`):
 | Field | |
 |---|---|
 | `id` | Stable. A step still to come (`state: "next"`) has the id of the real thing, so it is replaced in place |
-| `at`, `kind`, `state` | When; what (`asked`, `tool`, `quote`, `hire`, `escrow`, `undo_window`, `undone`, `delivered`, `review_window`, `payout_scheduled`, `payout_paid`, `refund`, `dispute`, `rating`, `lookup`, `subhire`, `run`); `done`, `now`, `next` or `bad` |
+| `at`, `kind`, `state` | When; what (`asked`, `tool`, `quote`, `hire`, `escrow`, `undo_window`, `undone`, `delivered`, `review_window`, `payout_scheduled`, `payout_paid`, `refund`, `dispute`, `rating`, `lookup`, `subhire`, `run`, `approval`); `done`, `now`, `next` or `bad` |
 | `actor`, `counterparty` | `{ kind: user / assistant / agent / hedera / market, name, address?, erc8004Id? }` |
 | `label`, `detail` | The words |
 | `amountUnits`, `direction` | USDC base units; `out` (held, paid) or `in` (a refund) |
@@ -34,8 +34,16 @@ An event (`LiveEvent`, `packages/shared/src/live.ts`):
 Sources (`apps/api/src/live/`), each an independent `LiveSource` returning events:
 `conversation.ts` (what you asked; web searches, memory and market tool calls from
 `message_items`), `market.ts` (signed quotes, paid lookups), `hires.ts` (the whole hire path),
-`subhires.ts` (agents hiring agents), `runs.ts` (background tasks and their steps).
+`subhires.ts` (agents hiring agents, from `subhire-` receipts), `scout-books.ts` (the same, from an
+agent's signed books), `approvals.ts` (a browsing agent asking for your OK), `runs.ts` (background tasks and their steps).
 `build.ts` merges them in time order; a source that throws leaves a gap, never a blank view.
+
+## A browsing agent's questions
+
+`approvals.ts` (passed as an `extra` source, since it asks the agent rather than the database) shows
+each question Browse asked: waiting (`now`, with a countdown to `endsAt`), then "You said yes" /
+"You said no" / "No answer in time". The person answers in the chat's hire card or in Telegram:
+see [browser.md](browser.md).
 
 ## Plugging in sub-hires and an agent's books
 
@@ -46,6 +54,16 @@ Sources (`apps/api/src/live/`), each an independent `LiveSource` returning event
   "Scout hired X for N USDC" under the hire's *delivered* step, with the transaction and the
   public record, and `/live` shows "An agent hired another agent". The other agent is named from
   its delivery record, or from `payTo` when that is its Hedera account. No other change needed.
+- **From the agent's own books (Scout today).** Scout pays other agents with x402 from its own
+  account and writes each payment and each "skipped" decision on its signed books (HCS, see
+  [scout.md](scout.md)), under the escrow of the hire they were for. `scout-books.ts` reads them
+  through the books reader (each line checked against the agent's signature) and nests, under the
+  hire's *delivered* step: "Scout hired Uniswap Price for 0.002 USDC" with the payment on HashScan
+  and the line in Scout's books (HashScan + the raw mirror message), and "Scout chose not to hire X"
+  with the reason. A payment also filed as a `subhire-` receipt is shown once (by the receipt).
+  Needs `SCOUT_BOOKS_TOPIC_ID` on the API. The public `/live` ticker lists the same payments
+  ("Scout hired X for N USDC", from its own signed books on Hedera). Scout's lookups are paid
+  directly, not through a sub-escrow, so a sub-hire is `done` once paid.
 - **Anything else** (Scout's books on HCS, a browser agent's steps): write a `LiveSource` and
   pass it to `liveRoutes(db, { extra })`, or add it to `CHAT_SOURCES`; for the public ticker, a
   `RecordSource` to `marketLiveRoutes(db, net, { extra })`. Return events with stable ids and the

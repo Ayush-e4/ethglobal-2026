@@ -12,7 +12,7 @@ import { AGENT, ctx, ESCROW, setup } from "../live/fixture";
 import { browseApprovals } from "./approvals";
 import type { HiringService } from "./service";
 
-const JOB = "http://localhost:8807/jobs/" + ESCROW;
+const JOB = `http://localhost:8807/jobs/${ESCROW}`;
 const concierge = privateKeyToAccount(generatePrivateKey());
 const ORIGIN = "http://localhost:3000";
 
