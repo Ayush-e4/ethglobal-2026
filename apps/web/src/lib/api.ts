@@ -267,7 +267,8 @@ export const rupeesOf = (units: string) => `₹${Number(units).toLocaleString("e
 /** "0.05"; a lookup's tiny fee keeps its digits: "0.001". */
 export const usdc = (units: string | bigint) => {
   const n = Number(units) / 1e6;
-  return n > 0 && n < 0.01 ? String(Number(n.toFixed(4))) : n.toFixed(2);
+  // Up to four decimals, at least two: 0.02, 0.025, 0.0137, 0.0015, 0.10.
+  return n > 0 && n < 0.01 ? String(Number(n.toFixed(4))) : n.toFixed(4).replace(/0{1,2}$/, "");
 };
 /** "★ 4.0 · 3 paid hires": an agent's ratings, one per delivered hire, by the buyer who paid. */
 export const paidRating = (r: { average: number; count: number }) =>

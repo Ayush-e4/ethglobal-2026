@@ -83,7 +83,12 @@ export function LiveFeed({
             <span className="min-w-0 flex-[1_1_260px] text-base font-medium">{f.text}</span>
             <span className="text-[13px] font-bold text-mint-ink">
               {f.proof}
-              {f.at ? <span className="font-medium"> · {ago(f.at, now)}</span> : null}
+              {f.at ? (
+                <span className="font-medium" suppressHydrationWarning>
+                  {" "}
+                  · {ago(f.at, now)}
+                </span>
+              ) : null}
             </span>
           </li>
         ))}

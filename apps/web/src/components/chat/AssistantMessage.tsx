@@ -41,6 +41,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   const text = useSmoothText(item.text, streaming);
   const writing = streaming && !!item.text;
   const stoppedNote = item.stopped && !/\(stopped\)\s*$/i.test(item.text);
+  const hasBids = item.cards.some((c) => c.type === "quotes");
   return (
     <li className="group flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
       <span className="flex flex-wrap items-center gap-2 text-[13px] font-bold text-muted">
@@ -59,6 +60,8 @@ export const AssistantMessage = memo(function AssistantMessage({
       <FreshTurn.Provider value={fresh}>
         {item.cards
           .map((card, n) => ({ card, id: `${item.uid}-card${n}` })) // a turn's cards never reorder
+          // Once the agents have bid, the bids say it all: the list of who was found is left out.
+          .filter(({ card }) => !(card.type === "agents" && hasBids))
           .map(({ card, id }) => (
             <div key={id} className={fresh ? ARRIVE : undefined}>
               <CardView card={card} ctx={{ ...ctx, onReply, busy, latest }} />
