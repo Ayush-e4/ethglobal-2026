@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { McpApprovalCardSchema, McpApprovalSchema } from "./mcp";
 
 /**
  * What the concierge streams to the app while it answers: text deltas, plus cards the app draws
@@ -208,6 +209,7 @@ export const CardSchema = z.discriminatedUnion("type", [
   AnswerCardSchema,
   FilesCardSchema,
   ScreenshotsCardSchema,
+  McpApprovalCardSchema, // the person's own tool needs their OK (./mcp.ts)
 ]);
 export type Card = z.infer<typeof CardSchema>;
 
@@ -286,8 +288,10 @@ export const SendMessageSchema = z
     thumbs: PhotosCardSchema.shape.thumbs.optional(),
     // The client's own id for this send: a retried POST attaches to the same turn, never a second.
     clientId: z.string().uuid().optional(),
+    // Approve or Decline on an `mcp_approval` card: the server writes the message's words.
+    mcpApproval: McpApprovalSchema.optional(),
   })
   .refine(
-    (m) => m.text.length > 0 || m.images.length > 0 || m.files.length > 0,
-    "a message, a photo or a file",
+    (m) => m.text.length > 0 || m.images.length > 0 || m.files.length > 0 || !!m.mcpApproval,
+    "a message, a photo, a file or an answer to an approval",
   );

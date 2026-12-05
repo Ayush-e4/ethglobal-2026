@@ -8,6 +8,8 @@ import { deviceLinks } from "./auth/device-links";
 import { type AuthConfig, authRoutes } from "./auth/routes";
 import { type BooksConfig, booksRoutes } from "./books/routes";
 import type { LoopStore } from "./brain/loops/store";
+import type { McpStore } from "./brain/mcp/store";
+import type { McpDeps } from "./brain/mcp/types";
 import type { MemoryStore } from "./brain/memory/store";
 import { brainRoutes } from "./brain/routes";
 import type { RunBus } from "./brain/routes/runs";
@@ -72,7 +74,8 @@ export type AppOptions = {
     bus?: RunBus;
     pollMs?: number;
     deps?: { luna: Pick<Luna, "containerFile"> }; // files the code interpreter made
-  }; // memories, settings, loops, runs, code files
+    mcp?: { store: McpStore; deps: McpDeps }; // the person's own MCP servers (Settings)
+  }; // memories, settings, loops, runs, code files, MCP servers
   hiring?: HiringService;
   wallets?: WalletService;
   walletChain?: WalletChain; // with `approvals`: Face ID approvals of spending limits

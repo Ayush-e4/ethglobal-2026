@@ -167,6 +167,7 @@ export function turnRunner(d: TurnRunnerDeps): TurnRunner {
           text: t.req.text,
           images: t.req.images,
           files: t.req.files,
+          ...(t.req.mcpApproval ? { mcpApproval: t.req.mcpApproval } : {}),
           messageId: t.messageId,
           // A turn the time limit gave up on may still emit: those events go nowhere.
           emit: (e) => {

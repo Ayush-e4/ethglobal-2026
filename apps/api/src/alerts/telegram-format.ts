@@ -224,6 +224,13 @@ export function cardMessages(card: Card, appLink: string | null): Send[] {
           web,
         ),
       ];
+    case "mcp_approval":
+      return [
+        msg(
+          `To go on, it needs your OK to run <b>${esc(card.tool)}</b> on ${esc(card.server)}. Approve or decline it in Shikigami.${web ? "" : `\n\n${esc(appLink ?? "")}`}`,
+          web,
+        ),
+      ];
     default:
       return []; // "hire": its live message; "traveller": asked by the chat
   }

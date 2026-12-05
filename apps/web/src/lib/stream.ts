@@ -1,4 +1,4 @@
-import { type ConciergeEvent, ConciergeEventSchema } from "@app/shared";
+import { type ConciergeEvent, ConciergeEventSchema, type McpApproval } from "@app/shared";
 import type { ChatFile, MemoryEvent, RunChatEvent } from "./brain";
 import { ApiError, noAnswer, SIGNED_OUT_EVENT, saying } from "./errors";
 import { type FilesCard, toFilesCard } from "./files-card";
@@ -115,6 +115,7 @@ export interface Outgoing {
   photos?: Photo[];
   files?: ChatFile[];
   clientId: string;
+  mcpApproval?: McpApproval; // an answer to a connected tool's approval card
 }
 
 /** Waits between tries of a POST that never reached the server (the same clientId each time). */
@@ -150,6 +151,7 @@ export async function* sendMessage(
     ...(photos.length ? { thumbs: photos.map((p) => p.thumb) } : {}),
     ...(msg.files?.length ? { files: msg.files } : {}),
     clientId: msg.clientId,
+    ...(msg.mcpApproval ? { mcpApproval: msg.mcpApproval } : {}),
   });
   let res: Response | null = null;
   for (const wait of [...waits, -1]) {

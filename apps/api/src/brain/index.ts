@@ -6,6 +6,8 @@ import type { BrainDeps } from "./deps";
 import { fireFollowup, type Notify } from "./loops/followups";
 import { loopStore } from "./loops/store";
 import { checkWatch } from "./loops/watch";
+import { mcpStore } from "./mcp/store";
+import { type McpDeps, mcpDeps } from "./mcp/types";
 import { extractMemories } from "./memory/extract";
 import { memoryStore } from "./memory/store";
 import { summarizeChat } from "./memory/summarize";
@@ -21,6 +23,7 @@ export interface BrainOptions {
   market: ToolDeps;
   notify?: Notify; // tells the person outside the app (Telegram)
   limits?: BrainLimits;
+  mcp?: Partial<McpDeps>; // the person's own MCP servers: MCP_SECRET_KEY by default
   log?: (line: string) => void;
   now?: () => Date;
 }
@@ -34,6 +37,8 @@ export function createBrain(o: BrainOptions) {
   const memories = memoryStore(db, luna);
   const loops = loopStore(db, queue, now);
   const runs = runService(db, queue);
+  const mcpConfig = mcpDeps(o.mcp);
+  const mcp = mcpStore(db, mcpConfig);
   const deps: BrainDeps = {
     db,
     luna,
@@ -43,6 +48,7 @@ export function createBrain(o: BrainOptions) {
     memories,
     loops,
     runs,
+    mcp,
     log,
     now,
   };
@@ -75,7 +81,15 @@ export function createBrain(o: BrainOptions) {
     await queue.work("watch.check", async (j) => void (await checkWatch(f, String(j.loopId))));
   }
 
-  return { assistant: lunaAssistant(deps), memories, loops, runs, deps, startWorkers };
+  return {
+    assistant: lunaAssistant(deps),
+    memories,
+    loops,
+    runs,
+    mcp: { store: mcp, deps: mcpConfig },
+    deps,
+    startWorkers,
+  };
 }
 
 export type Brain = ReturnType<typeof createBrain>;

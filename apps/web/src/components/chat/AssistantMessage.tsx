@@ -33,7 +33,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   latest: boolean; // the newest reply: its cards can be acted on, its actions always show
   busy: boolean;
   fresh: boolean; // arrived since the chat opened (not history)
-  ctx: Pick<CardCtx, "chatId" | "isDemo">;
+  ctx: Pick<CardCtx, "chatId" | "isDemo" | "onApproval">;
   onReply: (text: string) => void;
   onRetry: (key: string) => void;
 }) {
@@ -61,7 +61,7 @@ export const AssistantMessage = memo(function AssistantMessage({
           .map((card, n) => ({ card, id: `${item.uid}-card${n}` })) // a turn's cards never reorder
           .map(({ card, id }) => (
             <div key={id} className={fresh ? ARRIVE : undefined}>
-              <CardView card={card} ctx={{ ...ctx, onReply, busy }} />
+              <CardView card={card} ctx={{ ...ctx, onReply, busy, latest }} />
             </div>
           ))}
       </FreshTurn.Provider>

@@ -10,7 +10,11 @@ interface RawEvent {
   summary_index?: number;
   code?: string | null;
   message?: string;
-  item?: Item & { action?: { type?: string; query?: string; queries?: string[]; url?: string } };
+  item?: Item & {
+    action?: { type?: string; query?: string; queries?: string[]; url?: string };
+    server_label?: string;
+    name?: string;
+  };
   response?: LunaResponse & { error?: { code?: string; message?: string } | null };
 }
 
@@ -104,6 +108,15 @@ export function openAiLuna(client?: OpenAI): Luna {
             e.item?.type === "code_interpreter_call"
           )
             yield { type: "code" };
+          else if (
+            e.type === "response.output_item.added" &&
+            (e.item?.type === "mcp_call" || e.item?.type === "mcp_list_tools")
+          )
+            yield {
+              type: "mcp",
+              server: String(e.item.server_label ?? ""),
+              ...(e.item.type === "mcp_call" ? { tool: String(e.item.name ?? "") } : {}),
+            };
           else if (e.type === "response.completed" || e.type === "response.incomplete") {
             if (e.response) yield { type: "done", response: e.response };
           } else if (e.type === "response.failed") {

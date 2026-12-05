@@ -9,6 +9,7 @@ import { Devices } from "../wallet/Devices";
 import { EmailSettings } from "../wallet/EmailSettings";
 import { Travellers } from "../wallet/Travellers";
 import { AboutYou } from "./AboutYou";
+import { McpServers } from "./McpServers";
 import { NameField } from "./NameField";
 import { Reminders } from "./Reminders";
 
@@ -31,8 +32,9 @@ export function SettingsView() {
       <div className="flex flex-col gap-2">
         <h1 className="text-[28px] font-bold tracking-tight sm:text-[32px]">Settings</h1>
         <p className="text-[15px] leading-relaxed text-ink-3">
-          Your account, what it remembers about you, your reminders, where alerts go, and the apps
-          and devices that can use Shikigami for you. Money and spending limits are in{" "}
+          Your account, what it remembers about you, your reminders, the tools it can use for you,
+          where alerts go, and the apps and devices that can use Shikigami for you. Money and
+          spending limits are in{" "}
           <Link href="/wallet" className="font-semibold text-teal underline underline-offset-2">
             Wallet
           </Link>
@@ -81,6 +83,7 @@ export function SettingsView() {
 
       <AboutYou />
       <Reminders />
+      <McpServers />
       <Alerts />
       <EmailSettings />
       <Travellers />

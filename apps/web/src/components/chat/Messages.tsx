@@ -24,7 +24,7 @@ export function Messages({
 }: {
   items: ChatItem[];
   busy: boolean;
-  ctx: Pick<CardCtx, "chatId" | "isDemo">;
+  ctx: Pick<CardCtx, "chatId" | "isDemo" | "onApproval">;
   typing: boolean;
   onReply: (text: string) => void;
   onCancel: (key: string) => void;

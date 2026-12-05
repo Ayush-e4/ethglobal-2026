@@ -1,4 +1,4 @@
-import type { ChatFile, ChatImage, ConciergeEvent } from "@app/shared";
+import type { ChatFile, ChatImage, ConciergeEvent, McpApproval } from "@app/shared";
 import type { User } from "../../db/schema";
 import type { ConciergeReply } from "../types";
 import type { TurnLog } from "./log";
@@ -43,6 +43,7 @@ export interface TurnRequest {
   images?: ChatImage[];
   files?: ChatFile[];
   clientId?: string; // the client's id for this send: a retry attaches to the same turn
+  mcpApproval?: McpApproval; // an answer to an `mcp_approval` card (checked by the route)
   save: () => Promise<{ id: string }>;
 }
 

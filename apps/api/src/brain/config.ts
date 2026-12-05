@@ -12,6 +12,8 @@ export interface BrainLimits {
   codeSessionsPerUserDay: number; // hosted code interpreter containers one person may start a day
   codeSessionsPerDay: number; // and everyone together
   messagesPerUserDay: number; // chat messages one person may send a day
+  mcpCallsPerTurn: number; // tools run on the person's own MCP servers in one reply
+  mcpCallsPerUserDay: number; // and in a day
   maxOutputTokens: number; // one chat reply
   maxRounds: number; // model round-trips in one turn
   taskMaxRounds: number; // round-trips in one background task
@@ -31,6 +33,8 @@ export function brainLimits(env: Record<string, string | undefined> = process.en
     codeSessionsPerUserDay: num(env.BRAIN_CODE_SESSIONS_PER_USER_DAY, 5),
     codeSessionsPerDay: num(env.BRAIN_CODE_SESSIONS_PER_DAY, 40),
     messagesPerUserDay: num(env.BRAIN_MESSAGES_PER_USER_DAY, 60),
+    mcpCallsPerTurn: num(env.BRAIN_MCP_CALLS_PER_TURN, 4),
+    mcpCallsPerUserDay: num(env.BRAIN_MCP_CALLS_PER_USER_DAY, 30),
     maxOutputTokens: num(env.BRAIN_MAX_OUTPUT_TOKENS, 1200),
     maxRounds: Math.max(1, num(env.BRAIN_MAX_ROUNDS, 6)),
     taskMaxRounds: Math.max(1, num(env.BRAIN_TASK_MAX_ROUNDS, 3)),

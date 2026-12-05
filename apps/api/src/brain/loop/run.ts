@@ -1,12 +1,15 @@
 import { createHash } from "node:crypto";
-import type { Card } from "@app/shared";
+import type { Card, McpApprovalCard } from "@app/shared";
 import type { BrainDeps, Turn } from "../deps";
 import { INSTRUCTIONS } from "../instructions";
 import { citations, closeDanglingCalls, searchCount } from "../items";
+import { waitingNote } from "../mcp/items";
+import type { McpTool } from "../mcp/tools";
 import { ALL_TOOLS, maxHostedCalls, toolChoice } from "../tool-defs";
 import type { Item, LunaRequest } from "../types";
 import { recordCodeSessions, recordUsage } from "../usage";
 import { containersIn, filesCard, newContainers } from "./code";
+import { afterMcp } from "./mcp";
 import { modelRound } from "./round";
 import { runCalls } from "./tools";
 
@@ -17,6 +20,8 @@ export interface LoopInput {
   trivial: boolean; // a greeting: no reasoning on the first round
   searchesLeft: number;
   codeLeft: number;
+  mcpTools?: McpTool[]; // the person's own MCP servers, after the fixed tools (docs/mcp-tools.md)
+  mcpLeft?: number; // MCP tool runs left today
   signal?: AbortSignal;
   agentName?: (skill: string) => string | undefined;
   now: Date;
@@ -80,6 +85,11 @@ export async function runLoop(d: BrainDeps, o: LoopInput): Promise<LoopOutput> {
   let moneyRan = false;
   let suggestions: string[] = [];
   let ended: "stopped" | "error" | undefined;
+  const mcpTools = o.mcpTools ?? [];
+  const labels = mcpTools.map((t) => t.server_label);
+  const tools = mcpTools.length ? [...ALL_TOOLS, ...mcpTools] : ALL_TOOLS;
+  let mcpLeft = labels.length ? Math.min(o.mcpLeft ?? 0, limits.mcpCallsPerTurn) : 0;
+  let waiting: McpApprovalCard[] = []; // approval cards: the turn ends to wait for the person's answer
 
   for (let round = 0; round < limits.maxRounds; round++) {
     if (signal?.aborted) {
@@ -88,12 +98,17 @@ export async function runLoop(d: BrainDeps, o: LoopInput): Promise<LoopOutput> {
     }
     rounds++;
     const effort = o.trivial && round === 0 ? "none" : "low";
-    const hosted = maxHostedCalls(searchesLeft, codeLeft);
+    const hosted = maxHostedCalls(searchesLeft, codeLeft, mcpLeft);
     const req: LunaRequest = {
       instructions: INSTRUCTIONS,
       input: [...o.sent, ...produced],
-      tools: ALL_TOOLS,
-      tool_choice: toolChoice({ searchesLeft, codeLeft, last: round === limits.maxRounds - 1 }),
+      tools,
+      tool_choice: toolChoice({
+        searchesLeft,
+        codeLeft,
+        last: round === limits.maxRounds - 1,
+        mcp: { all: labels, usable: mcpLeft > 0 ? labels : [] },
+      }),
       parallel_tool_calls: true,
       reasoning: effort === "none" ? { effort } : { effort, summary: "auto" },
       text: { verbosity: "low" },
@@ -136,6 +151,14 @@ export async function runLoop(d: BrainDeps, o: LoopInput): Promise<LoopOutput> {
     if (response.output.some((i) => i.type === "code_interpreter_call")) turn.untrusted = true;
     produced.push(...response.output);
     for (const c of citations(response.output)) sources.set(c.url, c.title);
+    const mcp = await afterMcp(db, turn, response.output, { emit, cards });
+    mcpLeft = Math.max(0, mcpLeft - mcp.used);
+    // It asked to run a tool that needs the person's OK: the reply ends here, with the cards; the
+    // answer comes as the next turn. Calls beside the ask aren't run ("(not run)" below).
+    if (mcp.asks.length) {
+      waiting = mcp.asks;
+      break;
+    }
 
     const calls = response.output.filter((i) => i.type === "function_call");
     if (calls.length === 0 || response.status === "incomplete") break;
@@ -155,6 +178,10 @@ export async function runLoop(d: BrainDeps, o: LoopInput): Promise<LoopOutput> {
     }
   }
 
+  if (waiting.length && !ended && !reply.trim()) {
+    reply = waitingNote(waiting);
+    emit({ type: "text", delta: reply }); // shown and saved as the message, not as a model item
+  }
   if (ended) {
     const note = ended === "stopped" ? STOPPED : BROKE;
     const gap = gapBefore(reply);

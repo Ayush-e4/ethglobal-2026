@@ -41,7 +41,8 @@ export type Purpose =
   | "task"
   | "watch"
   | "embed"
-  | "code"; // one hosted code interpreter container (its tokens are in the chat rows)
+  | "code" // one hosted code interpreter container (its tokens are in the chat rows)
+  | "mcp"; // one tool run on the person's own MCP server (no fee; its tokens are in the chat rows)
 
 export interface UsageTag {
   userId?: string | null;
@@ -111,6 +112,27 @@ export async function recordCodeSessions(
   return sessions * PER_CODE_SESSION;
 }
 
+/** One row per tool run on a person's MCP server (model "mcp:<label>"): the daily cap counts them. */
+export async function recordMcpCalls(
+  db: Db,
+  tag: Omit<UsageTag, "purpose">,
+  calls: { server: string }[],
+): Promise<void> {
+  if (calls.length === 0) return;
+  await db
+    .insert(modelUsage)
+    .values(
+      calls.map((c) => ({
+        userId: tag.userId ?? null,
+        chatId: tag.chatId ?? null,
+        runId: tag.runId ?? null,
+        purpose: "mcp",
+        model: `mcp:${c.server}`.slice(0, 64),
+      })),
+    )
+    .catch(() => {});
+}
+
 const startOfUtcDay = (now: Date) =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
@@ -118,6 +140,7 @@ export interface CapState {
   messageCapHit: boolean; // today's message cap is used up
   searchesLeft: number; // web searches this person may still run (also bounded by the global cap)
   codeLeft: number; // code interpreter containers this person may still start today (same)
+  mcpLeft: number; // tools this person may still run on their own MCP servers today
 }
 
 /** The daily caps, checked before every turn. Messages count the one just sent. */
@@ -152,7 +175,18 @@ export async function capState(
     .select({ n: sql<number>`count(*)::int` })
     .from(modelUsage)
     .where(and(isCode, gte(modelUsage.createdAt, since)));
+  const [myMcp] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(modelUsage)
+    .where(
+      and(
+        eq(modelUsage.userId, userId),
+        eq(modelUsage.purpose, "mcp"),
+        gte(modelUsage.createdAt, since),
+      ),
+    );
   return {
+    mcpLeft: Math.max(0, limits.mcpCallsPerUserDay - (myMcp?.n ?? 0)),
     messageCapHit: (sent?.n ?? 0) > limits.messagesPerUserDay,
     searchesLeft: Math.max(
       0,

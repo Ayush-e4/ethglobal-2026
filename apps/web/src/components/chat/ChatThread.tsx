@@ -1,5 +1,6 @@
 "use client";
 
+import type { McpApproval } from "@app/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Attachment } from "@/lib/files";
 import type { Photo } from "@/lib/photos";
@@ -30,16 +31,24 @@ export function ChatThread({ chatId }: { chatId: string }) {
   const [liveOpen, setLiveOpen] = useLivePanel(); // the live view: escrow, signatures, payouts
   const main = useRef<HTMLElement>(null);
   const { away, toBottom } = useStickToBottom(main);
-  const ctx = useMemo(() => ({ chatId, isDemo: me?.isDemo ?? false }), [chatId, me?.isDemo]);
   const { send: sendNow, stop, canStop } = t;
 
   // Sending (a message, a suggestion, a card's choice) brings you to the bottom, to watch it go.
   const send = useCallback(
-    (text: string, photos: Photo[] = [], files: Attachment[] = []) => {
-      sendNow(text, photos, files);
+    (text: string, photos: Photo[] = [], files: Attachment[] = [], answer?: McpApproval) => {
+      sendNow(text, photos, files, answer);
       requestAnimationFrame(() => toBottom(true));
     },
     [sendNow, toBottom],
+  );
+  // A connected tool's Approve / Decline goes as a message carrying the answer.
+  const ctx = useMemo(
+    () => ({
+      chatId,
+      isDemo: me?.isDemo ?? false,
+      onApproval: (text: string, a: McpApproval) => send(text, [], [], a),
+    }),
+    [chatId, me?.isDemo, send],
   );
 
   // Esc stops the reply from anywhere on the page (unless a dialog or the drawer has it).
