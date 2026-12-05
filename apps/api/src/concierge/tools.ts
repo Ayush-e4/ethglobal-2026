@@ -121,7 +121,7 @@ export async function runTool(
     const lead = found.matched
       ? ""
       : "Nothing matched that need; here is the market, most reliable first. ";
-    return {
+    const out: ToolOutcome = {
       result:
         lead +
         JSON.stringify(
@@ -165,6 +165,8 @@ export async function runTool(
         })),
       },
     };
+    // Nothing matched what they asked for: the market goes to the model, not on screen as a card.
+    return found.matched || !p.data.need ? out : { result: out.result };
   }
   if (name === "agent_profile") return agentProfile(deps, input);
   if (name === "ask_agent") return askAgent(deps, ctx, input);
