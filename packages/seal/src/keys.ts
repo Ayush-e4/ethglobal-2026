@@ -46,6 +46,16 @@ export function deriveFromSecret(secret: Uint8Array) {
   };
 }
 
+/**
+ * One keypair per context from a secret the holder already has (a buyer's key per hire): the
+ * same context always gives the same pair, different contexts share nothing.
+ */
+export function deriveKeypair(secret: Uint8Array, context: string): SealKeypair {
+  if (secret.length < 32) throw new SealError("the secret is too short");
+  const salt = utf8ToBytes("shikigami/seal/v1/context");
+  return keypairFromSeed(hkdf(sha256, secret, salt, utf8ToBytes(context), SEED_LENGTH));
+}
+
 export const encodePublicKey = (pub: Uint8Array): string => b64(pub);
 
 /** A public key from its text form, checked for length. Throws SealError on anything else. */

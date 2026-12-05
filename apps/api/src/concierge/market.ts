@@ -1,7 +1,9 @@
 import { offerSigned } from "@app/records";
+import { sealedGet } from "@app/seal";
 import { checkForm, type Form, type Offer, QuoteReplySchema, type Service } from "@app/shared";
 import { agentFetcher } from "../net/agent-fetch";
 import type { MarketReads } from "../records/reads";
+import { listingSealKey, type SealKey, type SealKeys, type SealStatus } from "../seal/keys";
 
 export interface MarketAgent {
   name: string;
@@ -21,13 +23,19 @@ export interface MarketAgent {
   kind: "booking" | "lookup"; // a job with a quote and escrow, or an answer paid per lookup
   listingOnTopic?: { seq: number; tx: string }; // its signed listing on the market's HCS topic
   ens?: string; // the ENS name it claims in its signed listing (believed only once verified)
+  sealKey?: string; // its public sealing key, from its signed listing (docs/sealed-jobs.md)
 }
 
 /** At most this many agents are asked for one job: the best rated and most reliable first. */
 export const MAX_ASKED = 10;
 
 /** A firm offer, with the agent that made it (and signed its terms). */
-export type MarketOffer = Offer & { key: `0x${string}`; agent: MarketAgent };
+export type MarketOffer = Offer & {
+  key: `0x${string}`;
+  agent: MarketAgent;
+  /** Asked sealed: the key it was sealed to is verified by ENS, or only the listing's. */
+  sealed?: Exclude<SealStatus, "none" | "mismatch">;
+};
 
 /** Third-party endpoints: http(s) only, a time limit and a size cap. */
 async function getJson(url: URL, fetchImpl: typeof fetch): Promise<unknown> {
@@ -106,6 +114,7 @@ export function marketOf(
   reads: MarketReads,
   fetchImpl: typeof fetch = agentFetcher(),
   shown?: () => Promise<Set<string>>, // the agents our review let in (lowercase addresses)
+  sealKeys: SealKeys = listingSealKey, // the key to seal a quote request to, if the agent has one
 ) {
   /** The listed agents: only those our review let in, unless `all` (for the review itself). */
   async function agents(skill?: string, all = false): Promise<MarketAgent[]> {
@@ -142,6 +151,7 @@ export function marketOf(
         kind: a.kind,
         listingOnTopic: hcsSeq && hcsTx ? { seq: hcsSeq, tx: hcsTx } : undefined,
         ens: typeof payload?.ens === "string" ? payload.ens : undefined,
+        sealKey: typeof payload?.sealKey === "string" ? payload.sealKey : undefined,
       }));
   }
 
@@ -195,13 +205,51 @@ export function marketOf(
             problems.push(`${agent.name}: ${filled.problems.join("; ")}`);
             return [];
           }
+          // An agent that publishes a sealing key gets the form sealed to it: the request, and so
+          // the reply, are unreadable to anything between us (docs/sealed-jobs.md).
+          const seal: SealKey = await sealKeys(agent).catch(() => ({ status: "none" }));
+          if (seal.status === "mismatch") {
+            problems.push(
+              `${agent.name}: its sealing key is not the one its ENS name commits to, so it wasn't asked.`,
+            );
+            return [];
+          }
+          const call = seal.key
+            ? sealedGet({
+                purpose: "quote",
+                agent: agent.agent,
+                agentKey: seal.key,
+                task,
+                input: filled.values,
+              })
+            : null;
           const base = agent.endpoint.endsWith("/") ? agent.endpoint : `${agent.endpoint}/`;
           const url = new URL("quote", base);
           url.searchParams.set("task", task);
-          for (const [k, v] of Object.entries(filled.values)) url.searchParams.set(k, String(v));
-          const reply = QuoteReplySchema.safeParse(await getJson(url, fetchImpl).catch(() => null));
+          if (call) url.searchParams.set("sealed", call.param);
+          else
+            for (const [k, v] of Object.entries(filled.values)) url.searchParams.set(k, String(v));
+          const got = await getJson(url, fetchImpl).catch(() => null);
+          const body =
+            call && got
+              ? (() => {
+                  try {
+                    return call.open(got);
+                  } catch {
+                    return null;
+                  }
+                })()
+              : got;
+          const reply = QuoteReplySchema.safeParse(body);
           if (!reply.success) problems.push(`${agent.name} had nothing for that.`);
-          return reply.success ? reply.data.offers.map((o) => ({ ...o, agent })) : [];
+          const sealed: MarketOffer["sealed"] = call
+            ? seal.status === "verified"
+              ? "verified"
+              : "unverified"
+            : undefined;
+          return reply.success
+            ? reply.data.offers.map((o) => ({ ...o, agent, ...(sealed ? { sealed } : {}) }))
+            : [];
         }),
       );
       const offered = replies.flat();

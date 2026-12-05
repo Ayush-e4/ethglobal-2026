@@ -5,6 +5,7 @@ import {
   decodeEnvelope,
   decodePublicKey,
   deriveFromSecret,
+  deriveKeypair,
   digestOf,
   encodeEnvelope,
   encodePublicKey,
@@ -53,6 +54,17 @@ describe("keys", () => {
     expect(() => keypairFromSeed(new Uint8Array(10))).toThrow(SealError);
     const pub = encodePublicKey(generateKeypair().publicKey);
     expect(decodePublicKey(pub).length).toBe(PUBLIC_KEY_LENGTH);
+  });
+});
+
+describe("keys per context", () => {
+  it("gives the same keypair for the same secret and context, and none shared between contexts", () => {
+    const secret = new Uint8Array(32).fill(3);
+    const a = deriveKeypair(secret, "hire-1");
+    expect(deriveKeypair(secret, "hire-1").publicKey).toEqual(a.publicKey);
+    expect(deriveKeypair(secret, "hire-2").publicKey).not.toEqual(a.publicKey);
+    expect(deriveKeypair(new Uint8Array(32).fill(4), "hire-1").publicKey).not.toEqual(a.publicKey);
+    expect(() => deriveKeypair(new Uint8Array(8), "x")).toThrow(SealError);
   });
 });
 

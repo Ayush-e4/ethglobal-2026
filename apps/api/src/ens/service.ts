@@ -7,10 +7,13 @@ import {
   PAYMENT_KEY,
   parsePaymentPreference,
   SHIKIGAMI_KEYS,
+  sealKeyCheck,
   ttlCache,
   type Verification,
 } from "@app/ens";
+import { fingerprint } from "@app/seal";
 import type { Market, MarketAgent } from "../concierge/market";
+import { decideSealKey, type SealKey } from "../seal/keys";
 
 /** What the app shows next to an agent: its name, and whether the name is proven to be it. */
 export interface EnsBadge {
@@ -83,7 +86,29 @@ export function ensService(d: {
     });
   }
 
+  const sealCache = ttlCache<SealKey>(
+    (k) => (k.status === "verified" ? 5 * 60_000 : 60_000),
+    d.now,
+  );
+
   return {
+    /**
+     * The key to seal a job to for this agent: its listing's key, "verified" only when its ENS
+     * name is proven to be it and commits to that key, refused when its ENS record says another.
+     */
+    sealing(a: MarketAgent): Promise<SealKey> {
+      if (!a.sealKey) return Promise.resolve({ status: "none" });
+      const sealKey = a.sealKey;
+      return sealCache.get(`${a.agent.toLowerCase()}|${sealKey.slice(0, 24)}`, async () => {
+        if (!a.ens) return decideSealKey(a, false, "unset");
+        const [v, seal] = await Promise.all([
+          verification(a).catch(() => null),
+          sealKeyCheck(d.reads, a.ens, fingerprint(sealKey)).catch(() => null),
+        ]);
+        return decideSealKey(a, v?.status === "verified", seal?.state ?? "unreachable");
+      });
+    },
+
     /** Name badges for these agents (agents with no claim, or whose name can't be checked now, have none). */
     async badges(agents: MarketAgent[]): Promise<Map<string, EnsBadge>> {
       const out = new Map<string, EnsBadge>();

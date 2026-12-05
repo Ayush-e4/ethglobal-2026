@@ -10,6 +10,7 @@ export { ALG, type Envelope, open, seal } from "./envelope";
 export {
   decodePublicKey,
   deriveFromSecret,
+  deriveKeypair,
   encodePublicKey,
   fingerprint,
   generateKeypair,

@@ -223,6 +223,9 @@ export async function runTool(
           agentRating: rated(o.agent.rating),
           agentEns: names.get(o.agent.agent.toLowerCase())?.name,
           agentEnsVerified: names.get(o.agent.agent.toLowerCase())?.status === "verified",
+          sealed: o.sealed
+            ? `asked sealed (${o.sealed === "verified" ? "key confirmed by its ENS name" : "key from its listing, not confirmed by ENS"})`
+            : undefined,
         })),
       ),
       card: {
@@ -247,6 +250,7 @@ export async function runTool(
           model: o.agent.service?.model,
           promise: o.agent.service?.promise,
           agentRating: o.agent.rating,
+          ...(o.sealed ? { sealed: o.sealed } : {}),
           ...(() => {
             const b = names.get(o.agent.agent.toLowerCase());
             return b ? { agentEns: b.name, agentEnsStatus: b.status } : {};
@@ -271,6 +275,7 @@ export async function runTool(
           feeUnits: h.feeUnits.toString(),
           undoUntil: undo.toISOString(),
           payTx: h.payTx ?? "",
+          ...(h.sealed ? { sealed: h.sealed } : {}),
         },
       };
     } catch (err) {

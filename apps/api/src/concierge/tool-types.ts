@@ -18,6 +18,7 @@ export interface ToolDeps {
     priceUnits?: bigint | null; // the price of what it buys, in the same escrow
     undoUntil: Date | null;
     payTx: string | null;
+    sealed?: "verified" | "unverified"; // booked sealed to the agent's key
   }>;
   /** ENS names for agents: badges on cards, lookups by name, profiles (absent: ENS is off). */
   ens?: Pick<EnsService, "badges" | "find" | "profile" | "refusal">;
@@ -27,7 +28,12 @@ export interface ToolDeps {
     chatId: string,
     agent: MarketAgent,
     input: Record<string, unknown>,
-  ) => Promise<{ answer: Answer; payTx: string; feeUnits: bigint }>;
+  ) => Promise<{
+    answer: Answer;
+    payTx: string;
+    feeUnits: bigint;
+    sealed?: "verified" | "unverified"; // asked sealed to the agent's key
+  }>;
 }
 export interface ToolContext {
   user: User;

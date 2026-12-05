@@ -1,4 +1,5 @@
 import type { MandateClient } from "@app/mandates";
+import { sealedGet } from "@app/seal";
 import type { HederaIds } from "@app/x402";
 import { and, count, eq, gte } from "drizzle-orm";
 import { keccak256, type LocalAccount, toHex } from "viem";
@@ -6,6 +7,7 @@ import type { MarketAgent } from "../concierge/market";
 import type { Db } from "../db/client";
 import { lookups, type User } from "../db/schema";
 import type { Receipt } from "../records/store";
+import type { SealKey } from "../seal/keys";
 import { demoCapsAllow } from "./caps";
 import { HireError } from "./errors";
 import { demoLimitFor, LOOKUP_TERMS, liveLimit, NeedsLimit } from "./limits";
@@ -29,6 +31,7 @@ export function lookupAsker(d: {
     userId: string,
   ) => Promise<{ status: string; address: string; hederaId?: string | null } | null>;
   onPaid?: (receipt: Receipt) => void; // for the public record (HCS)
+  sealKey?: (agentAddress: string) => Promise<SealKey>; // the key to seal the question to, if any
 }) {
   // The shared demo wallet pays demo lookups: a daily count per account on top of the caps.
   const demoAsked = async (userId: string) => {
@@ -100,6 +103,16 @@ export function lookupAsker(d: {
           reply: `Limit approved. Ask ${agent.name} again: ${Object.values(input).join(", ")}`,
         });
     }
+    // An agent that publishes a sealing key gets the question sealed to it; the answer comes
+    // back sealed to a key made for this one call. If its ENS name commits to another key,
+    // nothing is sent.
+    const seal = (await d.sealKey?.(payee).catch(() => null)) ?? { status: "none" as const };
+    if (seal.status === "mismatch") {
+      await done({ status: "failed", title: "its sealing key doesn't match its ENS name" });
+      throw new HireError(
+        `${agent.name}'s sealing key is not the one its ENS name commits to, so nothing was sent. Nothing was charged.`,
+      );
+    }
     try {
       const r = await payForAnswer({
         registry: d.registry,
@@ -110,6 +123,16 @@ export function lookupAsker(d: {
         endpoint: agent.endpoint,
         input,
         expect: { maxAmount: fee, payee },
+        ...(seal.key
+          ? {
+              sealed: sealedGet({
+                purpose: "answer",
+                agent: payee,
+                agentKey: seal.key,
+                input,
+              }),
+            }
+          : {}),
       });
       await done({ status: "answered", title: r.answer.title, payTx: r.payTx });
       d.onPaid?.({
@@ -121,7 +144,13 @@ export function lookupAsker(d: {
         amountUnits: fee.toString(),
         hederaTx: r.payTx,
       });
-      return { ...r, feeUnits: fee };
+      return {
+        ...r,
+        feeUnits: fee,
+        ...(seal.key
+          ? { sealed: seal.status === "verified" ? ("verified" as const) : ("unverified" as const) }
+          : {}),
+      };
     } catch (err) {
       await done({
         status: "failed",
