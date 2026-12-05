@@ -253,8 +253,8 @@ items are saved and replayed as-is (so tools aren't re-listed each turn). An
 `mcp_approval_request` ends the turn with an `mcp_approval` card; Approve / Decline posts a
 message carrying `mcpApproval`, and that turn's only new input is the `mcp_approval_response`
 item, right after the replayed request. An unanswered request gets a derived decline after it in
-later replays. A response that read a server's output (or its tool list) makes the turn untrusted
-and blocks `hire` / `ask_agent`, like the web. MCP calls are capped per turn
+later replays. A response that read a tool's output (`mcp_call`) makes the turn untrusted and
+blocks `hire` / `ask_agent`, like the web. MCP calls are capped per turn
 (`BRAIN_MCP_CALLS_PER_TURN`, 4) and per person per day (`BRAIN_MCP_CALLS_PER_USER_DAY`, 30), via
 `tool_choice` and `max_tool_calls`; each call is a `model_usage` row (`purpose "mcp"`, $0).
 Status: "Connecting to <label>", "Using <label>" + the tool.

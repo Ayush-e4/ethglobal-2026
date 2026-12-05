@@ -216,6 +216,22 @@ describe("the person's MCP servers on their turns", () => {
     );
   });
 
+  it("a tool list alone (a new chat's first round) doesn't block a lookup agent", async () => {
+    let second: LunaRequest | undefined;
+    const { t } = await setupMcp([
+      reply([listed, call("ask_agent", { skill: "fx-rate", input: {} }, "a1")]),
+      (r) => {
+        second = r;
+        return reply([say("ok")]);
+      },
+    ]);
+    await addServer(t, "wiki");
+    await turn(t, "what is the euro rate today");
+    const out = (second?.input ?? []).find((i) => i.call_id === "a1");
+    expect(out?.type).toBe("function_call_output");
+    expect(String(out?.output)).not.toMatch(/^Not done/);
+  });
+
   it("caps: per turn (then the servers drop out of tool_choice) and per day; the list stays", async () => {
     const { t } = await setupMcp(
       [

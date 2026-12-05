@@ -100,7 +100,8 @@ export async function listServerTools(
       clientInfo: { name: "shikigami", version: "1.0.0" },
     });
     version = typeof init.protocolVersion === "string" ? init.protocolVersion : PROTOCOL;
-    await post({ method: "notifications/initialized" });
+    // A server that refuses the notification may still list its tools: carry on.
+    await post({ method: "notifications/initialized" }).catch(() => {});
     const tools: McpToolInfo[] = [];
     let cursor: string | undefined;
     for (let page = 0; page < MAX_PAGES && tools.length < MAX_TOOLS; page++) {

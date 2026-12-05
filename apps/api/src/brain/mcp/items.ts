@@ -44,12 +44,12 @@ export const mcpCalls = (output: Item[]) =>
     .map((i) => ({ server: String(i.server_label ?? ""), tool: String(i.name ?? "") }));
 
 /**
- * The response read something a connected server wrote: a tool's output, or its tool list (names
- * and descriptions are the server's words). Like the web: untrusted, and nothing may be paid for
- * in that reply.
+ * The response read what a connected server's tool returned. Like the web: untrusted, and nothing
+ * may be paid for in that reply. (Its tool list is the server's words too, but it is listed in
+ * every new chat's first turn and replayed in all the later ones, so blocking only that turn
+ * would protect nothing and stop every first-turn lookup; the instructions cover it.)
  */
-export const readMcp = (output: Item[]) =>
-  output.some((i) => i.type === "mcp_call" || i.type === "mcp_list_tools");
+export const readMcp = (output: Item[]) => output.some((i) => i.type === "mcp_call");
 
 const DECLINED = "The person didn't answer this request before moving on; treat it as declined.";
 

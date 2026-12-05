@@ -7,8 +7,8 @@ import { recordMcpCalls } from "../usage";
 
 /**
  * What one response did with the person's own MCP servers (docs/mcp-tools.md): the tools that
- * ran are recorded (the caps count them); anything a server wrote marks the turn untrusted, and
- * no payment may follow in it (like a web page); approval requests become cards, and the turn
+ * ran are recorded (the caps count them); a tool's output marks the turn untrusted, and no
+ * payment may follow in it (like a web page); approval requests become cards, and the turn
  * then ends to wait for the person's answer. Returns how many calls ran and the cards made.
  */
 export async function afterMcp(

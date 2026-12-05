@@ -115,11 +115,13 @@ next turn doesn't list tools again; the request → answer pair works statelessl
 
 ### Safety
 
-- A response with an `mcp_call` **or** an `mcp_list_tools` item (a server's tool names and
-  descriptions are its own words) marks the turn `untrusted` and `readWeb`: `hire` / `ask_agent`
+- A response with an `mcp_call` marks the turn `untrusted` and `readWeb`: `hire` / `ask_agent`
   answer "Not done: this reply read the web, a file or a connected tool…", and `memory_save`
-  saves as pending. The instructions add connected tools to the untrusted list and say never to
-  hire in a reply that used one.
+  saves as pending. The instructions add connected tools (their output, names and descriptions)
+  to the untrusted list and say never to hire in a reply that used one. An `mcp_list_tools` item
+  alone doesn't mark the turn: every new chat lists its servers' tools in its first round and
+  replays the list after, so marking only that turn would block every first-turn lookup agent
+  while protecting nothing the later turns don't also read.
 - Tool names/descriptions in Settings and arguments in the card are rendered as plain text.
 
 ### Caps and usage
