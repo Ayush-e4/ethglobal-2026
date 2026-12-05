@@ -7,6 +7,8 @@ export const EXPECTED_AGENTS = [
   "Uniswap Price",
   "Bank Check",
   "Uniswap Swap",
+  "Quill",
+  "Uniswap TWAP",
   "StayWise",
   "SkyHop",
   "PriceGuard",
