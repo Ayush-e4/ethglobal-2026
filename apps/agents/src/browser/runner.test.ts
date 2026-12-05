@@ -223,11 +223,14 @@ describe.skipIf(!haveBrowser)("the browsing loop", () => {
     expect(r.stoppedFor?.reason).toMatch(/did not answer/);
   });
 
-  it("never types a card number", async () => {
+  it("never types a card number, nor writes one in its log", async () => {
     const { model } = scripted([
       (p) => call("type", { ref: refOf(p, "Search books"), text: "4242 4242 4242 4242" }),
     ]);
     expect((await run({}, domDriver(model))).stoppedFor?.kind).toBe("payment");
+    const log = JSON.stringify(logs.get(`0x${n.toString(16).padStart(64, "0")}`)?.read());
+    expect(log).toContain('Type into \\"Search books\\"'); // the label, without the text
+    expect(log).not.toContain("4242");
   });
 
   it("stops at the step limit and at the token budget", async () => {

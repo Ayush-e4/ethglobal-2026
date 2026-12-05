@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  hideTyped,
   hostAllowed,
   isPrivateHost,
   looksLikeCardNumber,
@@ -91,6 +92,17 @@ describe("typing and sending", () => {
     expect(typeProblem(el(), "4242 4242 4242 4242")).not.toBeNull();
     expect(looksLikeCardNumber("4111111111111112")).toBe(false);
     expect(typeProblem(el(), "tomorrow at 9, 2 people")).toBeNull();
+  });
+
+  it("keeps secrets, card and account numbers out of the step labels", () => {
+    expect(hideTyped(el({ sensitive: true, name: "Password" }), "hunter2")).toBe(true);
+    expect(hideTyped(el({ name: "Notes" }), "4242 4242 4242 4242")).toBe(true); // a card number
+    expect(hideTyped(el({ name: "PIN" }), "1234")).toBe(true);
+    expect(hideTyped(el({ name: "Verification code" }), "839201")).toBe(true);
+    expect(hideTyped(el({ name: "Account" }), "acct 0012-3456-789")).toBe(true); // 9+ digits
+    expect(hideTyped(null, "anything")).toBe(true); // a field it can't see: say nothing
+    expect(hideTyped(el({ name: "Search" }), "mystery books")).toBe(false);
+    expect(hideTyped(el({ name: "Date" }), "2026-12-20")).toBe(false);
   });
 
   it("asks before anything that sends, not before a search", () => {

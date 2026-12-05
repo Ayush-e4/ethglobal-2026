@@ -158,6 +158,23 @@ export function typeProblem(
   return null;
 }
 
+const SECRET_NAME =
+  /pass(word|code|phrase)?|\bpin\b|otp|one[- ]time|\bcode\b|cvv|cvc|security|card|iban|account (number|no)|ssn|social security|secret|token|api key/i;
+
+/**
+ * Whether what is typed stays out of the step's label (the log the buyer watches, and the
+ * screenshots' captions in the chat): anything refused above, any field whose name or type sounds
+ * secret, and any text with a card- or account-like run of digits (9 or more).
+ */
+export function hideTyped(
+  el: Pick<PageElement, "sensitive" | "name" | "type"> | null,
+  text: string,
+): boolean {
+  if (!el || typeProblem(el, text)) return true;
+  if (SECRET_NAME.test(`${el.name} ${el.type ?? ""}`)) return true;
+  return /\d(?:[\s.-]?\d){8,}/.test(text);
+}
+
 // ── What needs the buyer's yes ─────────────────────────────────────────────────────────────
 
 const SENDS =
