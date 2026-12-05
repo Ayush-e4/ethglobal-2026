@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { type MandateClient, tokenIdToEvmAddress } from "@app/mandates";
+import { openResult, type SealKeypair, sealedBook } from "@app/seal";
 import { type HederaIds, MandateClientScheme, NETWORK } from "@app/x402";
 import { decodePaymentResponseHeader, wrapFetchWithPayment, x402Client } from "@x402/fetch";
 import type { Address, LocalAccount } from "viem";
@@ -75,6 +76,8 @@ export async function payAndBook(d: {
   quoteKey: string;
   feeUnits: bigint;
   payee: Address;
+  /** Seal the booking to the agent; the job's result then comes back sealed to `replyKey`. */
+  sealed?: { agent: string; agentKey: string; replyKey: SealKeypair };
   fetchImpl?: typeof fetch;
 }) {
   let escrowId: string | undefined;
@@ -100,12 +103,17 @@ export async function payAndBook(d: {
     // Scout needs nobody's details: a placeholder buyer is fine.
     body: JSON.stringify({
       quote: d.quoteKey,
-      guest: {
-        firstName: "Outside",
-        lastName: "Agent",
-        email: "agent@example.com",
-        phone: "+10000000000",
-      },
+      ...(d.sealed
+        ? {
+            sealed: sealedBook({
+              agent: d.sealed.agent,
+              agentKey: d.sealed.agentKey,
+              quote: d.quoteKey,
+              guest: PLACEHOLDER,
+              replyKey: d.sealed.replyKey,
+            }),
+          }
+        : { guest: PLACEHOLDER }),
     }),
     signal: AbortSignal.timeout(120_000),
   });
@@ -123,9 +131,21 @@ export async function payAndBook(d: {
   };
 }
 
+const PLACEHOLDER = {
+  firstName: "Outside",
+  lastName: "Agent",
+  email: "agent@example.com",
+  phone: "+10000000000",
+};
+
+/** What a sealed job delivered, opened with the key it was sealed to (the escrow binds it). */
+export const openJobResult = (k: SealKeypair, agent: string, escrowId: string, sealed: unknown) =>
+  openResult<{ result?: string }>(k, agent, escrowId, sealed);
+
 export interface Job {
   status: "held" | "booking" | "delivered" | "refunded" | "cancelled" | "failed";
   result?: string;
+  sealed?: unknown; // the result, sealed to the key you booked with
   deliveredTx?: string;
   note?: string;
 }

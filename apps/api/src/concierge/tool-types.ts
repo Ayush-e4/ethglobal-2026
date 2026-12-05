@@ -21,7 +21,7 @@ export interface ToolDeps {
     sealed?: "verified" | "unverified"; // booked sealed to the agent's key
   }>;
   /** ENS names for agents: badges on cards, lookups by name, profiles (absent: ENS is off). */
-  ens?: Pick<EnsService, "badges" | "find" | "profile" | "refusal">;
+  ens?: Pick<EnsService, "badges" | "find" | "profile" | "refusal" | "sealing">;
   /** Pays a lookup agent its small fee from the chat's lookup limit, and gets its answer. */
   ask?: (
     user: User,

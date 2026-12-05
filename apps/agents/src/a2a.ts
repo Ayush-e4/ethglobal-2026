@@ -103,6 +103,7 @@ export function a2aCard(f: CardFacts) {
             params: {
               alg: "x25519+mlkem768/hkdf-sha256/aes-256-gcm",
               version: 1,
+              address: f.address,
               key: f.sealKey,
               fingerprint: f.sealFingerprint,
               ...(f.ens ? { ens: f.ens, ensRecord: "com.shikigami.seal-key" } : {}),

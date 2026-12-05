@@ -1,6 +1,7 @@
 import { createPublicClient, http } from "viem";
 import { sepolia } from "viem/chains";
 import { DEFAULTS } from "./defaults";
+import { sealFromCard } from "./sealed";
 
 /** The parts of the agent's A2A card this script uses (a2a-protocol.org AgentCard). */
 export interface Card {
@@ -37,5 +38,13 @@ export async function discover(baseUrl: string, fetchImpl: typeof fetch = fetch)
   const bookUrl = str("bookUrl");
   const payee = str("payee"); // the agent's Hedera account
   if (!quoteUrl || !bookUrl || !payee) throw new Error("the card has no quote/book/payee");
-  return { card, cardUrl: url, quoteUrl, bookUrl, payee, feeUnits: str("feeUnits") };
+  return {
+    card,
+    cardUrl: url,
+    quoteUrl,
+    bookUrl,
+    payee,
+    feeUnits: str("feeUnits"),
+    seal: sealFromCard(card),
+  };
 }

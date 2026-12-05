@@ -416,6 +416,9 @@ importers:
       '@app/mandates':
         specifier: workspace:*
         version: link:../../packages/mandates
+      '@app/seal':
+        specifier: workspace:*
+        version: link:../../packages/seal
       '@app/shared':
         specifier: workspace:*
         version: link:../../packages/shared

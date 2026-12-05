@@ -1,3 +1,13 @@
+import {
+  aadFor,
+  decodeEnvelope,
+  digestOf,
+  encodePublicKey,
+  fingerprint,
+  generateKeypair,
+  openJson,
+  sealJson,
+} from "@app/seal";
 import { describe, expect, it } from "vitest";
 import { discover } from "./discover";
 import { waitForJob } from "./pay";
@@ -68,5 +78,66 @@ describe("hiring Scout from outside", () => {
     });
     expect(job.result).toBe("brief");
     expect(seen).toEqual(["held", "booking", "delivered"]);
+  });
+});
+
+describe("hiring Scout sealed", () => {
+  const agentKeys = generateKeypair();
+  const agentKey = encodePublicKey(agentKeys.publicKey);
+  const sealedCard = {
+    ...card,
+    capabilities: {
+      extensions: [
+        ...card.capabilities.extensions,
+        {
+          uri: "https://x.example/docs/sealed-jobs",
+          params: {
+            address: "0xAbC0000000000000000000000000000000000001",
+            key: agentKey,
+            fingerprint: "sha256:lies", // never trusted: recomputed from the key
+            ens: "scout.shikigami.eth",
+          },
+        },
+      ],
+    },
+  };
+
+  it("reads the key from the card and recomputes its fingerprint", async () => {
+    const found = await discover("https://x.example/a/scout/", json(sealedCard));
+    expect(found.seal).toMatchObject({ key: agentKey, ens: "scout.shikigami.eth" });
+    expect(found.seal?.fingerprint).toBe(fingerprint(agentKey));
+    expect((await discover("https://x.example/a/scout/", json(card))).seal).toBeNull();
+  });
+
+  it("sends the topic sealed, never in the URL, and opens the sealed offer", async () => {
+    const seen: URL[] = [];
+    const agent = "0xAbC0000000000000000000000000000000000001";
+    const fetchImpl = (async (u: URL) => {
+      seen.push(u);
+      const raw = u.searchParams.get("sealed") as string;
+      const asked = openJson<{ input: { topic: string }; replyTo: string }>(
+        agentKeys.secretKey,
+        decodeEnvelope(raw),
+        aadFor("quote", agent, "research"),
+      );
+      const offer = { key: "0xk", feeUnits: "20000", summary: asked.input.topic, expiresAt: 1 };
+      return Response.json({
+        sealed: sealJson(
+          asked.replyTo,
+          { offers: [offer] },
+          aadFor("quote-reply", agent, "research", digestOf(raw)),
+        ),
+      });
+    }) as unknown as typeof fetch;
+    const offer = await getQuote(
+      "https://x.example/a/scout/quote",
+      { task: "research", topic: "a private topic" },
+      1_000_000n,
+      fetchImpl,
+      { address: agent, key: agentKey, fingerprint: fingerprint(agentKey) },
+    );
+    expect(offer.summary).toBe("a private topic");
+    expect(seen[0]?.search).not.toContain("private");
+    expect(seen[0]?.searchParams.get("topic")).toBeNull();
   });
 });

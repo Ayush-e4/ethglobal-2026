@@ -10,8 +10,9 @@ import { privateKeyToAccount } from "viem/accounts";
 import { DEFAULTS } from "./defaults";
 import { discover, endpointFromEns } from "./discover";
 import { a2aUrl, hireOverA2A } from "./hire-a2a";
-import { ensureMandate, payAndBook, waitForJob } from "./pay";
+import { ensureMandate, openJobResult, payAndBook, waitForJob } from "./pay";
 import { getQuote } from "./quote";
+import { checkSealKey, newReplyKey } from "./sealed";
 
 const args = process.argv.slice(2).filter((a) => a !== "--");
 const opt = (n: string) => {
@@ -70,11 +71,26 @@ if (args.includes("--a2a")) {
   process.exit(0);
 }
 
-// 2. Quote (free).
+// 2. Quote (free). With --sealed the topic goes to Scout encrypted to its key (docs/sealed-jobs.md):
+// only Scout can read it, and its offer comes back sealed to a key made for this hire.
+const sealed = args.includes("--sealed");
+const seal = sealed ? agent.seal : null;
+if (sealed && !seal) throw new Error("this agent publishes no sealing key: run without --sealed");
+if (seal) {
+  const how = await checkSealKey(seal);
+  if (how === "refused")
+    throw new Error("its ENS name commits to another sealing key: not sending");
+  log(
+    `   sealing to ${seal.fingerprint.slice(0, 22)}… (${how === "verified" ? `matches ${seal.ens}'s ENS record` : "key not confirmed by ENS: it is the card's word only"})`,
+  );
+}
+const replyKey = newReplyKey();
 const offer = await getQuote(
   agent.quoteUrl,
   { task: agent.card.skills[0]?.id ?? "research", topic },
   maxUnits,
+  fetch,
+  seal ?? undefined,
 );
 log(
   `2. quote: "${offer.summary ?? offer.title}" for ${formatUsdc(BigInt(offer.feeUnits))} USDC, valid until ${new Date(offer.expiresAt * 1000).toISOString()}`,
@@ -127,6 +143,7 @@ const booked = await payAndBook({
   quoteKey: offer.key,
   feeUnits: BigInt(offer.feeUnits),
   payee,
+  ...(seal ? { sealed: { agent: seal.address, agentKey: seal.key, replyKey } } : {}),
 });
 log(
   `4. paid ${formatUsdc(BigInt(offer.feeUnits))} USDC into escrow: ${hashscan}/transaction/${booked.payTx}`,
@@ -136,9 +153,13 @@ log(`   escrow ${booked.escrowId}   job: ${booked.jobUrl}`);
 // 5. Wait for the brief.
 const job = await waitForJob(booked.jobUrl, { onStatus: (s) => log(`5. job: ${s}`) });
 if (job.deliveredTx) log(`   delivered on Hedera: ${hashscan}/transaction/${job.deliveredTx}`);
+const result =
+  seal && job.sealed
+    ? openJobResult(replyKey, seal.address, booked.escrowId, job.sealed).result
+    : job.result;
 log(
   job.status === "delivered"
-    ? `\n${job.result}\n`
+    ? `\n${result}\n`
     : `ended as ${job.status}${job.note ? `: ${job.note}` : ""} (the escrow refunds you)`,
 );
 log(`Your payment is a revenue line on Scout's public books: ${hashscan}/topic/0.0.11743293`);

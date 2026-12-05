@@ -88,6 +88,8 @@ describe("the market's public ticker", () => {
     expect(hireRec?.label).toBe("StayWise was hired: 0.02 USDC held in escrow");
     expect(hireRec?.proofs.length).toBeGreaterThan(1);
     expect(JSON.stringify(m)).not.toContain("0.0.4242"); // the buyer's account stays out of it
+    // what the job was for (the hire's title, the quote's summary) never reaches the public ticker
+    expect(JSON.stringify(m)).not.toMatch(/Park Inn|2 nights/);
     expect(m.topic?.hashscan).toBe("https://hashscan.io/testnet/topic/0.0.7777");
   });
 });
