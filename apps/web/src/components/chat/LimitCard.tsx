@@ -72,6 +72,11 @@ export function LimitCard({ card, ctx }: { card: LimitCardData; ctx: CardCtx }) 
         <strong>{card.agentName}</strong>, for {card.hours} hours. Hedera enforces it: nobody can
         spend past it, and you can still undo each payment during its window.
       </p>
+      <p className="text-[13px] leading-relaxed text-[#5C3A00]">
+        {state === "done"
+          ? `Nothing moves yet: each job's fee goes into escrow first, and ${card.agentName} is paid only after the work is done.`
+          : "Approving only sets the ceiling; no money moves until you choose a job. It takes one Face ID check."}
+      </p>
       {state === "done" ? (
         <p role="status" className="flex items-center gap-2 text-sm font-semibold text-ok">
           <CheckIcon size={16} /> Limit set on Hedera

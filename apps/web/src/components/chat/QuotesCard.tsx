@@ -133,6 +133,9 @@ function Offer({ q, first, ctx }: { q: Quote; first: boolean; ctx: CardCtx }) {
               <span className="font-mono">{usdc(q.feeUnits)} USDC</span>
               {q.priceUnits ? ", held in escrow" : ", on delivery"}
             </span>
+            <span className="text-xs text-muted">
+              Nothing is paid out until the work is done; you can undo at first.
+            </span>
           </span>
           <button
             type="button"

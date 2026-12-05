@@ -16,6 +16,7 @@ import {
   TasksIcon,
   WalletIcon,
 } from "../icons";
+import { MarketDot } from "./MarketDot";
 import { InstallApp } from "./Pwa";
 
 const MAIN = [
@@ -113,6 +114,7 @@ export function Sidebar({
                 className={`${navItem} ${pathname === href ? "border border-line bg-white font-semibold" : "font-medium text-ink-2 hover:bg-white/60"}`}
               >
                 <Icon /> {label}
+                {href === "/agents" && <MarketDot />}
               </Link>
             </li>
           ))}

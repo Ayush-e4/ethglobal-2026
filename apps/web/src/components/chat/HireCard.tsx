@@ -162,6 +162,7 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
         payTx={payTx}
         status={status}
         name={name}
+        undo={canUndo}
       />
       <Timeline label="Progress" steps={steps} />
       {extras.length > 0 && <Timeline label="Along the way" steps={extras} />}
