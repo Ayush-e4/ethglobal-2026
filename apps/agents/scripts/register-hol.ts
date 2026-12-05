@@ -85,6 +85,7 @@ const sdk = (await import(sdkName).catch(() => {
     ): Promise<{ status: string; uaid?: string }>;
   };
 } & Parameters<typeof registrationPayload>[2];
+const hashgraphSdk = "@hashgraph/sdk"; // installed with the HOL SDK, by name like it
 const client = new sdk.RegistryBrokerClient(key ? { apiKey: key } : {});
 if (!key) {
   await client.authenticateWithLedgerCredentials({
@@ -92,9 +93,11 @@ if (!key) {
     network: `hedera:${process.env.HEDERA_NETWORK || "testnet"}`,
     // Our agents' keys are ECDSA, as raw hex; the SDK's PrivateKey.fromString would read raw hex
     // as ED25519 ("public key does not match"), so hand it over DER-encoded, which names the type.
-    hederaPrivateKey: (await import("@hashgraph/sdk")).PrivateKey.fromStringECDSA(
-      (ledger.privateKey as string).replace(/^0x/, ""),
-    ).toStringDer(),
+    hederaPrivateKey: (
+      (await import(hashgraphSdk)) as {
+        PrivateKey: { fromStringECDSA(k: string): { toStringDer(): string } };
+      }
+    ).PrivateKey.fromStringECDSA((ledger.privateKey as string).replace(/^0x/, "")).toStringDer(),
     expiresInMinutes: 30,
     label: `shikigami ${agent}`,
   });
