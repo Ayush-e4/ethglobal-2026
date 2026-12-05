@@ -5,6 +5,7 @@ import { parseUsdc } from "@app/shared";
 import { HederaIds } from "@app/x402";
 import type { Address, Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { ensNameOf } from "../ens";
 import { agentIdentity } from "../identity";
 import type { PaidJob } from "../jobs/types";
 import { JobWorker } from "../jobs/worker";
@@ -135,6 +136,7 @@ export async function startScout(config: ScoutConfig) {
 
   void keepListed(market, {
     name: config.name,
+    ens: ensNameOf(config.name), // its ENS name: the market verifies it, and the seal key it commits to
     sealKey: sealing.publicKey,
     skill: config.skill,
     title: config.title,
