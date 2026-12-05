@@ -3,6 +3,7 @@ import { Erc8004Client } from "@app/erc8004";
 import { serve } from "@hono/node-server";
 import { privateKeyToAccount } from "viem/accounts";
 import { accountEmailOf } from "./account/email";
+import { approvalAlerts } from "./alerts/approval-alerts";
 import { statusText } from "./alerts/commands";
 import { liveHires } from "./alerts/live-hires";
 import { alertingChats } from "./alerts/routes";
@@ -117,6 +118,13 @@ const live = liveHires({
   },
   ratings,
 });
+// A browsing agent's question before it submits or sends: Approve / Decline on the phone too.
+const approvalsTg = approvalAlerts({
+  db,
+  t: alerts,
+  approvals: hiring.approvals,
+  appOrigin: config.appOrigin,
+});
 // Emails (Resend; off without RESEND_API_KEY): the guest's confirmations, and account notices.
 const accountEmail = accountEmailOf(db);
 const confirm = confirmations(
@@ -192,7 +200,11 @@ const tgChat = telegramChat({
 startTelegramBot(alerts, (line) => console.error(line), {
   // Book, choices and the offers carousel go to the chat; Undo and ratings to the hire's message.
   onCallback: (cq) =>
-    /^([boc]:|tv:|n$)/.test(cq.data ?? "") ? tgChat.onCallback(cq) : live.onCallback(cq),
+    /^([boc]:|tv:|n$)/.test(cq.data ?? "")
+      ? tgChat.onCallback(cq)
+      : cq.data?.startsWith("ap:")
+        ? approvalsTg.onCallback(cq)
+        : live.onCallback(cq),
   status: (chatId) => statusText(db, chatId),
   onText: tgChat.turn,
   onNew: tgChat.fresh,
@@ -249,7 +261,7 @@ await hireFollower(
   alertingChats(db, chatStore(db), alerts, config.appOrigin),
   5000,
   {
-    onChange: live.show,
+    onChange: (id) => Promise.all([live.show(id), approvalsTg.show(id)]),
     onBooked: confirm.booked,
     onRebooked: confirm.rebooked,
     async onRefunded(h, why) {

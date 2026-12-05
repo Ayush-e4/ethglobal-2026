@@ -177,6 +177,25 @@ describe("Browse: watching a job and answering its question", () => {
     expect(await asked).toBe("approved");
     expect((await post(buyer, true)).status).toBe(409); // already answered
   });
+
+  it("shows what is waiting: the question, the page, when it lapses, and its screenshot", async () => {
+    const t = setup();
+    const log = t.logs.create(ESCROW);
+    const asked = t.approvals.ask(ESCROW, "Press Send", 30, log, {
+      url: "https://books.toscrape.com/contact",
+      shot: Buffer.from("jpeg"),
+    });
+    const j = (await (await t.app.request(`/jobs/${ESCROW}/steps`)).json()) as {
+      waiting: { id: string; what: string; url: string; expiresAt: number; shot: string }[];
+    };
+    const w = j.waiting[0];
+    expect(w).toMatchObject({ what: "Press Send", url: "https://books.toscrape.com/contact" });
+    expect(w?.expiresAt).toBeGreaterThan(Date.now());
+    expect(w?.shot).toMatch(new RegExp(`^/jobs/${ESCROW}/steps/\\d+/shot$`));
+    expect((await t.app.request(w?.shot as string)).status).toBe(200);
+    t.approvals.answer(ESCROW, w?.id as string, false);
+    expect(await asked).toBe("declined");
+  });
 });
 
 describe("Browse: the paid job", () => {

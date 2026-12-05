@@ -8,6 +8,7 @@ import { type Hire, hires, type Limit, quotes, type User } from "../db/schema";
 import { inPersonPayer } from "../inperson/pay";
 import type { Receipt } from "../records/store";
 import { type Guest, type GuestGate, guestFor } from "../travellers/service";
+import { browseApprovals } from "./approvals";
 import { cancelBooking } from "./cancel-booking";
 import { demoCapsAllow } from "./caps";
 import type { HiringConfig } from "./config";
@@ -240,6 +241,9 @@ export function hiringService(
         hireId,
         reason,
       ),
+
+    /** What a browsing agent asks before it submits or sends, and the user's answers (approvals.ts). */
+    approvals: browseApprovals({ db, concierge }),
 
     list: (chatId: string) => db.select().from(hires).where(eq(hires.chatId, chatId)),
 

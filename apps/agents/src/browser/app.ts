@@ -62,7 +62,13 @@ export function browseApp(d: {
       ...e,
       ...(e.shot && log.shotPath(e.seq) ? { shot: `${base}/${e.seq}/shot` } : { shot: undefined }),
     });
-    const waiting = d.approvals.waiting(c.req.param("id").toLowerCase());
+    const waiting = d.approvals.waiting(c.req.param("id").toLowerCase()).map((w) => ({
+      id: w.id,
+      what: w.what,
+      url: w.url,
+      expiresAt: w.expiresAt,
+      shot: log.shotPath(w.seq) ? `${base}/${w.seq}/shot` : undefined,
+    }));
     if (
       !(c.req.header("accept") ?? "").includes("text/event-stream") &&
       c.req.query("stream") !== "1"

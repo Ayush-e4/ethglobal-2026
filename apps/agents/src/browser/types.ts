@@ -71,7 +71,7 @@ export type StepEvent =
   | { type: "step"; label: string; url?: string; shot?: boolean }
   | { type: "extract"; label: string; value: string }
   | { type: "blocked"; reason: string; kind: BlockKind }
-  | { type: "approval_request"; id: string; what: string }
+  | { type: "approval_request"; id: string; what: string; url?: string; expiresAt?: number }
   | { type: "approval"; id: string; decision: "approved" | "declined" | "expired" | "pre-approved" }
   | { type: "result"; success: boolean; text: string }
   | { type: "error"; message: string };

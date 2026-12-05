@@ -88,10 +88,37 @@ Through the web app: `/a/browse/jobs/<id>/...`.
   its run.
 - `GET /jobs/:id/steps/:seq/shot` → the JPEG, or 404 once swept.
 - `GET /jobs/:id/result` → the result record (answer, findings, steps, tokens, `resultHash`).
+- `GET /jobs/:id/steps` also lists what is `waiting`: `{id, what, url, expiresAt, shot}` (the page's
+  address, when no answer counts as no, and the screenshot taken when it asked).
 - `POST /jobs/:id/approvals/:approvalId` `{approve, signature}`: the signature is over
   `approveStepMessage(escrowId, approvalId, approve)` (`@app/shared`) by the limit's owner or AI
   key, as Hedera records them for this escrow (the same check as cancelling a booking), so
   nobody else can approve, and a "yes" can't be replayed as a "no".
+
+## Approvals reach the user
+
+When a hired Browse job stops before a submit/send, the question goes to the person who hired it:
+
+1. The agent logs `approval_request` (what, the page's address, a screenshot, `expiresAt`) and
+   lists it under `waiting` on `GET /jobs/:id/steps`.
+2. The API (`apps/api/src/hiring/approvals.ts`) reads those steps from the hire's `jobUrl`, only for
+   hires of an agent whose skill is `browse` (a look is kept 1.5 s, so the chat, the live view and
+   Telegram together do not hammer the agent). Text from the agent is shown as text only; the page
+   address must be http(s).
+3. Where the user sees it:
+   - **Chat**: the hire card shows an approval card (what it wants to do, the site, the screenshot
+     through `GET /chats/:id/hires/:hireId/approvals/:approvalId/shot`, a countdown) with Approve and
+     Decline. `GET /chats/:id/approvals` lists the questions; the web card polls it every 2 s while
+     the hire is `held` and past its undo window.
+   - **Live view**: an `approval` event ("Browse is waiting for your OK", then "You said yes/no" or
+     "No answer in time").
+   - **Telegram** (`alerts/approval-alerts.ts`): one message per question with Approve / Decline
+     buttons (`ap:<hire>:<question>:y|n`), edited when answered anywhere.
+4. The answer is `POST /chats/:id/hires/:hireId/approvals/:approvalId` `{approve}` (or the Telegram
+   button). The API signs `approveStepMessage(escrowId, approvalId, approve)` with the concierge's
+   key, the AI key on the user's limit, exactly as it signs a booking cancel, and posts it to the
+   agent's `/jobs/:id/approvals/:approvalId`, which checks the signer against the escrow's limit.
+   The chat gets a line saying what was decided.
 
 ## Deploy
 
@@ -143,9 +170,8 @@ stop with `login` without calling the model.
   is not caught by the hook. Run the container without access to the VM's private network.
 - **Bot walls**: many sites block headless Chromium; Browse hands back at a CAPTCHA, it never
   tries to get around one.
-- **Approvals through the app**: the endpoint exists and is signature-checked; the web and
-  Telegram surfaces do not yet show "Browse asks: press Send?" and sign the answer. Until they do,
-  buyers pre-approve with `allowSubmit`, or the job times out and refunds.
+- **Approvals are answered by the user, not only pre-approved**: see the next section. Unanswered
+  questions still count as no after `BROWSER_APPROVAL_SECONDS`, the job is handed back and refunded.
 - **Prompt injection** is contained, not cured: a page can still make the model *ask* for a
   click on the allowed sites. What it cannot do is leave them, type secrets, or send anything
   without the buyer's yes (or `allowSubmit`).
