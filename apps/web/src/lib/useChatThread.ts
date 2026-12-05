@@ -56,6 +56,7 @@ export function useChatThread(
   const held = useRef<string[]>([]); // sent during a reply, waiting here (a server with no queue)
   const saved = useRef(0); // messages the server has, as of the last load
   const reconcile = useRef(false); // load the saved conversation once nothing is running
+  const failed = useRef(new Set<string>()); // turns that ended in an error: their box stays as is
 
   // Events reach React once per frame, grouped by turn: one render however fast they stream.
   const batcher = useMemo(
@@ -148,7 +149,8 @@ export function useChatThread(
         void ctl.recover();
       } else if (o.how === "failed")
         act({ type: "failed", key, message: o.error.message, retryable: o.error.status !== 401 });
-      if (o.how === "done" || o.how === "settled") reconcile.current = true;
+      if ((o.how === "done" && !failed.current.delete(key)) || o.how === "settled")
+        reconcile.current = true;
       setReconnecting((r) => r.filter((k) => k !== key));
       ctl.drain();
       if (busyNow()) return;
@@ -232,7 +234,10 @@ export function useChatThread(
         backoff: (n) => backoff(n),
       },
       {
-        frame: (key, f) => batcher.push({ key, event: f.event, at: Date.now() }),
+        frame: (key, f) => {
+          if (f.event.type === "error") failed.current.add(key);
+          batcher.push({ key, event: f.event, at: Date.now() });
+        },
         ended: (key, o) => live.current.ended(key, o),
         reconnecting: (key, on) =>
           setReconnecting((r) =>

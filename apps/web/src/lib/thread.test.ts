@@ -215,3 +215,58 @@ describe("resume and saved messages", () => {
     expect(items[0].send?.state).toBe("error");
   });
 });
+
+describe("reloading the saved conversation", () => {
+  it("keeps each reply under the message it answered, even when the server lists queued messages first", () => {
+    const items = run([
+      sent("a"),
+      sent("b", "server"),
+      ev("a", { type: "done", messageId: "ra" }),
+      ev("b", { type: "turn", id: "tb", state: "running" }, { type: "done", messageId: "rb" }),
+      {
+        type: "loaded",
+        messages: [
+          saved("ma", "user", "ask a"),
+          saved("mb", "user", "ask b"),
+          saved("ra", "assistant", "A"),
+          saved("rb", "assistant", "B"),
+        ],
+      },
+    ]);
+    expect(items.map((i) => i.id)).toEqual(["ma", "ra", "mb", "rb"]);
+    expect(items.map((i) => i.uid)).toEqual(["u-a", "r-a", "u-b", "r-b"]);
+  });
+
+  it("puts a new saved message after the one it followed, and keeps a 'not answered' mark", () => {
+    const items = run([
+      { type: "loaded", messages: [saved("m1", "user", "hi"), saved("m2", "assistant", "yo")] },
+      sent("x", "server"),
+      ev("x", { type: "turn", id: "tx", state: "stopped" }),
+      {
+        type: "loaded",
+        messages: [
+          saved("m1", "user", "hi"),
+          saved("m2", "assistant", "yo"),
+          saved("mx", "user", "ask x"),
+          saved("m3", "assistant", "A reminder, on its own"),
+        ],
+      },
+    ]);
+    expect(items.map((i) => i.id)).toEqual(["m1", "m2", "mx", "m3"]);
+    expect(items[2].send?.state).toBe("stopped");
+  });
+});
+
+describe("a failed reply through a reload", () => {
+  it("keeps its error and Try again when the saved conversation has no reply for it", () => {
+    const items = run([
+      sent("a"),
+      ev("a", { type: "error", message: "It broke." }),
+      { type: "loaded", messages: [saved("ma", "user", "ask a")] },
+    ]);
+    expect(items.map((i) => [i.id, i.error])).toEqual([
+      ["ma", undefined],
+      ["r-a", "It broke."],
+    ]);
+  });
+});

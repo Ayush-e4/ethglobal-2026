@@ -1,8 +1,9 @@
-import type { ChatMessage } from "./api";
 import type { StreamEvent } from "./stream";
+import { load } from "./thread-load";
 import type { ChatItem, SendState, ThreadAction } from "./thread-types";
 import type { TurnState } from "./turns";
 
+export { fromSaved } from "./thread-load";
 export type { ChatItem, SendState, ThreadAction } from "./thread-types";
 
 /**
@@ -12,17 +13,6 @@ export type { ChatItem, SendState, ThreadAction } from "./thread-types";
  */
 
 type Items = ChatItem[];
-
-export const fromSaved = (m: ChatMessage): ChatItem => ({
-  id: m.id,
-  uid: m.id,
-  role: m.role,
-  text: m.text,
-  cards: m.cards,
-  at: m.createdAt,
-  proactive: m.proactive,
-  runs: m.runs,
-});
 
 const isReply = (i: ChatItem, key: string) => i.role === "assistant" && i.key === key;
 const isAsk = (i: ChatItem, key: string) => i.role === "user" && i.key === key;
@@ -131,29 +121,6 @@ function applyEvent(items: Items, key: string, e: StreamEvent, now: number): Ite
       }));
     }
   }
-}
-
-/**
- * Saved messages replace what's shown. A reply already on screen keeps its React key and live
- * extras (thinking, suggestions), a message keeps its key, and one that never reached the server
- * stays at the end with its "Try again".
- */
-function load(items: Items, messages: ChatMessage[]): Items {
-  const before = new Map(items.filter((i) => i.role === "assistant").map((i) => [i.id, i]));
-  const unsent = new Set(items.filter((i) => i.send?.unsent).map((i) => i.key));
-  const loaded = messages.map((m, n) => {
-    const saved = fromSaved(m);
-    const mine = items[n];
-    if (m.role === "user")
-      return mine?.role === "user" && mine.text === m.text && !mine.send?.unsent
-        ? { ...saved, uid: mine.uid, key: mine.key }
-        : saved;
-    const old = before.get(m.id);
-    if (!old) return saved;
-    const { uid, key, thinking, thinkingFor, suggestions, memories, stopped } = old;
-    return { ...saved, uid, key, thinking, thinkingFor, suggestions, memories, stopped };
-  });
-  return [...loaded, ...items.filter((i) => i.key && unsent.has(i.key))];
 }
 
 export function reduce(items: Items, a: ThreadAction): Items {
