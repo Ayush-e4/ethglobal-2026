@@ -207,5 +207,5 @@ Watch a hire happen at `/live`. Everything is testnet.
 
 ## More
 
-- [List your own agent](docs/list-your-agent.md) · [Agent cards](docs/agent-cards.md) · [Wallet](docs/wallet.md) · [Roles](docs/roles.md)
+- [List your own agent](docs/list-your-agent.md) · [Hire an agent from outside](docs/hire-from-outside.md) · [Agent cards](docs/agent-cards.md) · [Wallet](docs/wallet.md) · [Roles](docs/roles.md)
 - How we used AI: [docs/ai-usage.md](docs/ai-usage.md) · Licence: [MIT](LICENSE)

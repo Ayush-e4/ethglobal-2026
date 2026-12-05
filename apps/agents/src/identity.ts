@@ -1,7 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { agentCard, Erc8004Client, hashscanToken } from "@app/erc8004";
+import type { Form } from "@app/shared";
 import type { Hono } from "hono";
 import type { LocalAccount } from "viem";
+import { a2aCard } from "./a2a";
+import { ensNameOf } from "./ens";
 
 /**
  * The agent's ERC-8004 identity on Hedera: an NFT in the official IdentityRegistry that its own
@@ -15,6 +18,15 @@ export function agentIdentity(d: {
   description: string;
   publicUrl: string;
   ens?: string; // its ENS name, if the fleet has one: the card says which name is the agent's
+  // For the A2A part of its card (agents pass their config, so these come along): all optional.
+  skill?: string;
+  title?: string;
+  feeUsd?: string;
+  form?: Form;
+  accountId?: string;
+  booksTopicId?: string;
+  registryId?: string;
+  network?: string;
   dataDir: string;
   agent: LocalAccount;
   erc8004?: Pick<Erc8004Client, "register" | "setAgentURI" | "registeredId" | "tokenURI">;
@@ -27,17 +39,32 @@ export function agentIdentity(d: {
     ? JSON.parse(readFileSync(file, "utf8"))
     : null;
 
+  const ens = d.ens ?? ensNameOf(d.name);
+  const card = (lookup = false) => ({
+    // ERC-8004 registration-v1 and A2A AgentCard in one document: their fields don't overlap.
+    ...agentCard({
+      name: d.name,
+      description: d.description,
+      endpoint: d.publicUrl,
+      agentId: saved?.agentId,
+      ens,
+      a2a: uri,
+    }),
+    ...a2aCard({
+      ...d,
+      address: d.agent.address,
+      ens,
+      agentId: saved?.agentId,
+      lookup,
+    }),
+  });
+
   return {
-    card: () =>
-      agentCard({
-        name: d.name,
-        description: d.description,
-        endpoint: d.publicUrl,
-        agentId: saved?.agentId,
-        ens: d.ens,
-      }),
+    card: () => card(),
     routes(app: Hono) {
-      app.get("/.well-known/agent-card.json", (c) => c.json(this.card()));
+      // A lookup agent (it serves GET /answer) is paid per answer, not quoted and booked.
+      const lookup = app.routes.some((r) => r.path === "/answer");
+      app.get("/.well-known/agent-card.json", (c) => c.json(card(lookup)));
     },
     async ensure() {
       const reg = d.erc8004 ?? new Erc8004Client();

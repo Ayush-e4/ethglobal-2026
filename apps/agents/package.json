@@ -17,6 +17,7 @@
     "browse": "tsx --env-file-if-exists=../../.env src/browser/main.ts",
     "browse-smoke": "tsx --env-file-if-exists=../../.env scripts/browse-smoke.ts",
     "uniswap-price": "tsx --env-file-if-exists=../../.env src/lookups/uniswap-main.ts",
+    "register-hol": "tsx --env-file-if-exists=../../.env scripts/register-hol.ts",
     "scout": "tsx --env-file-if-exists=../../.env src/scout/main.ts"
   },
   "dependencies": {
