@@ -69,6 +69,11 @@ export function agentIdentity(d: {
       const lookup = app.routes.some((r) => r.path === "/answer");
       app.get("/.well-known/agent-card.json", (c) => c.json(card(lookup)));
       // The A2A JSON-RPC endpoint, paid with the a2a-x402 extension. It calls the routes above.
+      // Without the agent's form it would strip every field of the input: then no A2A at all.
+      if (!d.form) {
+        console.error(`${d.name}: no form given to its identity, so no A2A endpoint`);
+        return;
+      }
       a2aRoutes(app, {
         tasks: new JsonStore<TaskRecord>(`${d.dataDir}/${d.id}-a2a-tasks.json`, {
           // Unpaid or finished tasks go after a day; paid ones (an escrow) stay; never past 5000.
@@ -76,7 +81,7 @@ export function agentIdentity(d: {
             !r.escrowId && Date.parse(r.task.status.timestamp) + 86_400_000 < Date.now(),
           max: 5000,
         }),
-        form: d.form ?? { type: "object", properties: {}, required: [] },
+        form: d.form,
         skill: d.skill ?? d.id,
         publicUrl: d.publicUrl,
         network: d.network,

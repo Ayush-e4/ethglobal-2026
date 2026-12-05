@@ -43,7 +43,7 @@ export function startSwap(config: SwapConfig) {
     // no `guest`: a swap is for an address, not a person (an empty list would ask for one)
   });
   worker.resume();
-  const identity = agentIdentity({ ...config, agent });
+  const identity = agentIdentity({ ...config, agent, form: SWAP_FORM });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   const app = swapApp({ config, registry, agent, chain, quotes, jobs, results, worker });
   identity.routes(app);
