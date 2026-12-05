@@ -1,4 +1,5 @@
 import type { Card } from "@app/shared";
+import { bidsMessage } from "./telegram-bids";
 
 export const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -171,6 +172,8 @@ export function cardMessages(card: Card, appLink: string | null): Send[] {
     : undefined;
   switch (card.type) {
     case "quotes": {
+      const bids = bidsMessage(card, quoteButton); // an auction: ranked bids, a Hire button each
+      if (bids) return [msg(bids.text, bids.rows)];
       const first = slide(card, 0, 0);
       const markup = { inline_keyboard: first.rows };
       return [
