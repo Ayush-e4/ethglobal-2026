@@ -9,6 +9,7 @@ import type { Photo } from "./photos";
 import { frameBatcher } from "./smooth";
 import { type Outgoing, type StreamEvent, sendMessage, sleep } from "./stream";
 import { isBusy, reduce, replyingNow, type ThreadAction, turnIdOf } from "./thread";
+import type { Payload, Saved } from "./thread-types";
 import { type Outcome, TurnRunner } from "./turn-runner";
 import {
   backoff,
@@ -23,12 +24,6 @@ import { usePollAndResume } from "./usePollAndResume";
 
 export const NOT_HERE = "not here"; // the chat was removed, or isn't this account's
 
-export interface Payload {
-  text: string;
-  photos: Photo[];
-  files: Attachment[];
-}
-export type Saved = ChatSummary & { messages: ChatMessage[] };
 const now = () => new Date().toISOString();
 
 /**
@@ -55,6 +50,7 @@ export function useChatThread(
   const payloads = useRef(new Map<string, Payload>());
   const held = useRef<string[]>([]); // sent during a reply, waiting here (a server with no queue)
   const saved = useRef(0); // messages the server has, as of the last load
+  const shown = useRef(""); // and their signature: a poll that finds the same changes nothing
   const reconcile = useRef(false); // load the saved conversation once nothing is running
   const failed = useRef(new Set<string>()); // turns that ended in an error: their box stays as is
 
@@ -86,12 +82,14 @@ export function useChatThread(
     const p = payloads.current.get(key) ?? { text: "", photos: [], files: [] };
     return { text: p.text, photos: p.photos, files: p.files.map((f) => f.file), clientId: key };
   };
-  /** Saved messages on screen now, or once nothing is running. */
-  const show = (got: Saved) => {
+  /** Saved messages on screen now, or once nothing is running (unless they're what's shown). */
+  const show = (got: Saved, force = true) => {
+    if (!force && sig(got.messages) === shown.current) return;
     if (busyNow()) reconcile.current = true;
     else {
       act({ type: "loaded", messages: got.messages });
       saved.current = got.messages.length;
+      shown.current = sig(got.messages);
     }
   };
 
@@ -101,9 +99,9 @@ export function useChatThread(
     takePending,
     busyNow,
     knownIds: () => new Set(itemsRef.current.map((i) => i.id)),
-    async load(): Promise<Saved | null> {
+    async load(force = true): Promise<Saved | null> {
       const got = await api<Saved>(`/chats/${chatId}`).catch(() => null);
-      if (got) show(got);
+      if (got) show(got, force);
       return got;
     },
     /** Follows the chat's open turns we don't follow yet (after a reload, from another device). */
@@ -257,6 +255,7 @@ export function useChatThread(
         setChat(summary);
         act({ type: "loaded", messages });
         saved.current = messages.length;
+        shown.current = sig(messages);
         if (turns) live.current.adopt(turns, ids(got), false);
         const pending = live.current.takePending(chatId);
         if (pending) live.current.send(pending.text, pending.photos, pending.files);
@@ -295,3 +294,4 @@ export function useChatThread(
 }
 
 const ids = (got: Saved) => new Set(got.messages.map((m) => m.id));
+const sig = (m: ChatMessage[]) => `${m.length}|${m.at(-1)?.id ?? ""}|${m.at(-1)?.text.length ?? 0}`;

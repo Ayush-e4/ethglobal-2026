@@ -6,7 +6,7 @@ import { listTurns, type TurnInfo } from "./turns";
 
 interface Live {
   busyNow: () => boolean;
-  load: () => Promise<{ messages: { id: string }[] } | null>;
+  load: (force?: boolean) => Promise<{ messages: { id: string }[] } | null>;
   adopt: (turns: TurnInfo[], known: Set<string>) => void;
   knownIds: () => Set<string>;
 }
@@ -28,7 +28,7 @@ export function usePollAndResume(
       const r = runner.current;
       if (!r || document.hidden) return;
       if (!busy.current()) {
-        const got = await live.current.load();
+        const got = await live.current.load(false);
         if (!got || r.mode !== "turns") return;
         const turns = await listTurns(chatId).catch(() => null);
         if (turns) live.current.adopt(turns, new Set(got.messages.map((m) => m.id)));

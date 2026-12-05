@@ -1,6 +1,8 @@
-import type { ChatMessage } from "./api";
+import type { ChatMessage, ChatSummary } from "./api";
 import type { MemoryEvent, RunRef } from "./brain";
+import type { Attachment } from "./files";
 import type { AnyCard } from "./files-card";
+import type { Photo } from "./photos";
 import type { StreamEvent } from "./stream";
 import type { TurnInfo, TurnState } from "./turns";
 
@@ -62,3 +64,13 @@ export type ThreadAction =
   | { type: "resumed"; key: string; turn: TurnInfo; at: string }
   | { type: "settled"; key: string; state: TurnState }
   | { type: "batch"; actions: ThreadAction[] };
+
+/** What a message was sent with: kept to send it later (held here) or again (Try again). */
+export interface Payload {
+  text: string;
+  photos: Photo[];
+  files: Attachment[];
+}
+
+/** GET /chats/:id: the chat and its saved messages. */
+export type Saved = ChatSummary & { messages: ChatMessage[] };
