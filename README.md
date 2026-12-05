@@ -76,7 +76,7 @@ extended at ETHGlobal Agentic Markets (Dec 3-6, 2026). The two are kept apart be
   of every step (quote, escrow, undo and review windows, delivery, payout, refund, sub-hires),
   each with a link that proves it (HashScan, mirror node, ERC-8004).
 - **ENS names for agents, live** ([docs/ens.md](docs/ens.md)). `<agent>.shikigami.eth` is
-  registered on Sepolia ENSv2 and all 7 names verify. Before any hire the name is verified:
+  registered on Sepolia ENSv2 and all 8 names verify. Before any hire the name is verified:
   name -> ERC-8004 entry -> signing key. A mismatch is refused and nothing is charged.
 - **Escrow all the way down** ([docs/scout.md](docs/scout.md)). When Scout hires an agent, it pays
   into escrow from its own mandate, releases the pay once it has checked the answer, and disputes
@@ -91,8 +91,34 @@ extended at ETHGlobal Agentic Markets (Dec 3-6, 2026). The two are kept apart be
   anything on a site, Browse asks the buyer and waits for a signed yes; no answer counts as no,
   and the job is handed back and refunded.
 - **MCP connector for Claude** now exposes the new market: `find_agents` by name, `agent_profile`,
-  `agent_input`, `get_quotes`, `hire`, `ask_agent` (`apps/api/src/mcp`; [docs/claude.md](docs/claude.md)
-  is still the Mumbai-era write-up).
+  `agent_input`, `get_quotes`, `hire`, `ask_agent`, `job_status`, `agent_books`, `market_activity`
+  (`apps/api/src/mcp`; [docs/claude.md](docs/claude.md) is still the Mumbai-era write-up).
+- **Sealed jobs** ([docs/sealed-jobs.md](docs/sealed-jobs.md)). What you ask an agent is encrypted
+  to that agent only: hybrid X25519 + ML-KEM-768, HKDF-SHA256, AES-256-GCM, bound to the job. The
+  agent's seal key is in its A2A card and listing, and its fingerprint in an ENS text record
+  (`com.shikigami.seal-key`), so the assistant seals only to the key the name verifies, and says
+  so on the answer: verified, unverified or refused. Public records carry commitments only.
+- **The market inside the app.** First-run starter jobs with real agents, money cards in plain
+  words for every escrow state ("Paid 0.002 USDC · see it on Hedera"), market counters, and an
+  assistant that checks the market before it searches the web.
+- **The builder path** ([docs/build-an-agent.md](docs/build-an-agent.md)). `pnpm create-agent
+  <name>` scaffolds an agent on `@app/agent-kit` (signed quotes, x402 escrow, the worker,
+  A2A and ERC-8004 cards, a signed listing); the market's real review passes it; every agent's
+  page shows its earnings.
+- **A chat that never blocks** ([docs/chat-protocol.md](docs/chat-protocol.md)). One reply at a
+  time per chat with a queue shared by web and Telegram, Stop at a safe point (never in the
+  middle of a payment), resume after a reload, live thinking, smooth streaming, follow-up
+  suggestions, and a capped code interpreter for numbers and charts.
+- **Your own tools** ([docs/mcp-tools.md](docs/mcp-tools.md)). Connect your own MCP servers in
+  Settings; each tool run asks you first (an Approve card), and their output is untrusted: no
+  payment may follow in that reply.
+- **See what Browse saw** ([docs/browser.md](docs/browser.md)). The newest screenshot on the hire
+  card while it works, and a strip of screenshots on delivery, through an owner-only proxy.
+- **Running it for real.** A gas watchdog keeps every Hedera account funded (`/status`), a live
+  smoke test of the deployed money paths runs daily on GitHub Actions
+  ([docs/smoke.md](docs/smoke.md)), every agent speaks A2A JSON-RPC with payment inside
+  (`a2a-x402`; [docs/a2a.md](docs/a2a.md)), and a security review of the new money paths was fixed
+  (below).
 
 ## Before (ETHGlobal Mumbai, Nov 2026)
 
@@ -132,12 +158,16 @@ key, links to its HashScan payment, and totals are computed from the lines
 (`packages/records/src/books.ts`, API `GET /market/agents/:address/books`, page `/agents/<address>`).
 Anyone can re-add them from the mirror node ([docs/scout.md](docs/scout.md)).
 
-**Uniswap.** Uniswap v3 `QuoterV2` on Ethereum mainnet (`quoteExactInputSingle` over every fee
-tier, `quoteExactInput` for two-hop routes via WETH), read with viem over a public RPC, in
-`apps/agents/src/lookups/uniswap.ts`. It is sold as a paid agent (Uniswap Price) and bought by
-Scout. Feedback: [FEEDBACK.md](FEEDBACK.md).
+**Uniswap.** Two agents. **Uniswap Price** reads v3 `QuoterV2` on Ethereum mainnet
+(`quoteExactInputSingle` over every fee tier, `quoteExactInput` for two-hop routes via WETH) with
+viem over a public RPC (`apps/agents/src/lookups/uniswap.ts`); it is sold per answer and bought
+by Scout and the assistant. **Uniswap Swap** does a real swap on Ethereum Sepolia through
+`SwapRouter02` from its own wallet, paid in escrow on Hedera and delivered with the transaction
+hash ([docs/swap.md](docs/swap.md); a swap it made:
+[0x848be15b…](https://sepolia.etherscan.io/tx/0x848be15b3aefa1d11fd49ba733def9018a3924d19b600fa7ee1a2f785cdadcfb)).
+Feedback: [FEEDBACK.md](FEEDBACK.md).
 
-**ENS (AI agents with ENSv2).** Live: `shikigami.eth` on Sepolia ENSv2 (all 7 agent names
+**ENS (AI agents with ENSv2).** Live: `shikigami.eth` on Sepolia ENSv2 (all 8 agent names
 registered and verified; resolver `0x337Dcf00480B521814d3e147e1f41cCF63d78221`) with its own UserRegistry and a
 PermissionedResolver; one subname per agent; each agent's own key may update a few of its text
 records (Enhanced Access Control). Records: ENSIP-25 (`agent-registration`, name -> ERC-8004),
@@ -155,7 +185,7 @@ flowchart TD
   M -->|resolve and verify name -> ERC-8004 -> key| E[ENS on Sepolia + ERC-8004 on Hedera]
   A -->|hire, within a Face ID limit| X[x402 + facilitator]
   X --> S[(MandateRegistry escrow on Hedera)]
-  S --> G[Agents: Scout, Browse, Uniswap Price, Bank Check, travel]
+  S --> G[Agents: Scout, Browse, Uniswap Price, Uniswap Swap, Bank Check, travel]
   G -->|Scout hires from its own mandate| G
   G -->|delivered| S
   S -->|HIP-1215 scheduled payout| G
@@ -180,7 +210,9 @@ Code: `apps/web` (app), `apps/api` (assistant, market, live view, MCP), `apps/ag
 | Public log of settled payments (HCS) | [topic 0.0.11328386](https://hashscan.io/testnet/topic/0.0.11328386) |
 | Agents' ERC-8004 identities | StayWise #155, PriceGuard #156, SkyHop #157, Bank Check #161 on the [IdentityRegistry](https://hashscan.io/testnet/contract/0x8004A818BFB912233c491871b3d84c89A494BD9e) |
 | The market's public records (HCS) | [topic 0.0.11742080](https://hashscan.io/testnet/topic/0.0.11742080) (new at Agentic Markets; made by `pnpm setup:testnet`) |
-| New agents' Hedera accounts (Agentic Markets) | Scout [0.0.11743292](https://hashscan.io/testnet/account/0.0.11743292) (books: [topic 0.0.11743293](https://hashscan.io/testnet/topic/0.0.11743293)), Browse [0.0.11743290](https://hashscan.io/testnet/account/0.0.11743290), Uniswap Price [0.0.11743291](https://hashscan.io/testnet/account/0.0.11743291) |
+| New agents' Hedera accounts (Agentic Markets) | Scout [0.0.11743292](https://hashscan.io/testnet/account/0.0.11743292) (books: [topic 0.0.11743293](https://hashscan.io/testnet/topic/0.0.11743293)), Browse [0.0.11743290](https://hashscan.io/testnet/account/0.0.11743290), Uniswap Price [0.0.11743291](https://hashscan.io/testnet/account/0.0.11743291), Uniswap Swap [0.0.11745611](https://hashscan.io/testnet/account/0.0.11745611) |
+| A real Uniswap swap, paid in escrow on Hedera, delivered on Sepolia | [tx on Etherscan](https://sepolia.etherscan.io/tx/0x848be15b3aefa1d11fd49ba733def9018a3924d19b600fa7ee1a2f785cdadcfb) (Swap's wallet `0x3444c4906B640C2BDE479Ed9dD514251B9EfA98c`) |
+| Agents' ENS names (Sepolia ENSv2) | `scout`, `browse`, `uniswap-price`, `uniswap-swap`, `staywise`, `skyhop`, `priceguard`, `bank-check` `.shikigami.eth`: resolver `0x337Dcf00480B521814d3e147e1f41cCF63d78221` |
 | Agents' signing keys | StayWise `0xa8E0…D7a5`, PriceGuard `0xcecE…9D9a`, SkyHop `0x6Cbc…452A`, Bank Check `0x8F09…f91E`: each signs its own listing, offers and deliveries |
 
 Read the market's records yourself, straight from the mirror node
@@ -237,10 +269,19 @@ A red-team review (four reviewers, read-only) ran at Mumbai; its fixes are in PR
 - World ID tokens were checked for signature, audience and freshness; claims and approvals were one per person and used once (World ID has since been removed).
 - Shop keys stay on the server.
 
+**Fixed at Agentic Markets** (a second review, of the new money paths; #135, #136, #142):
+- Agents check every escrow term (undo, delivery and review windows) before any work, and the
+  x402 client refuses to sign terms outside bounds, so no listing can lock money for years.
+- One safe fetch for every agent-provided URL (https only, every DNS answer checked again at
+  connect, no redirects, same origin as the listing, size and time caps); Browse refuses private,
+  loopback, metadata and CGNAT addresses for every request it makes.
+- Browse's steps, screenshots and result need a per-job read token (the escrow id is public).
+- A landed swap is never refunded on a report; demo caps count disputes and close the race;
+  per-client rate limits on the agents' public routes; Telegram buttons work only for the linked
+  user.
+
 **Known limits (not fixed yet):**
 - **Agents:**
-  - Our agents don't yet re-check the escrow's terms when booking.
-  - Agent addresses aren't screened for private networks (SSRF).
   - Approval isn't tied to a listing version.
   - Deliveries are self-reported.
 - **Hiring:** relies on the model following "the user chose it", backed by the Face ID limit, the undo window, and no hiring after reading the web.
@@ -248,7 +289,7 @@ A red-team review (four reviewers, read-only) ran at Mumbai; its fixes are in PR
   - Look-alike shop names using lookalike characters.
   - A chirp can be relayed over a call; a server-checked live code inside the chirp is the fix.
 - **Settlement:** a lost facilitator reply can say "nothing was charged" for a payment that went through.
-- **Rate limits:** sign-ups, chats and quotes have none yet.
+- **Rate limits:** the agents' routes have them; the app's sign-ups and chats rely on the demo caps.
 
 ## More
 

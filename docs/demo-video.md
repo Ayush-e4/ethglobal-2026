@@ -1,75 +1,93 @@
 # Demo video: script (Agentic Markets, ≤ 5 min)
 
-Only the work built during Agentic Markets (the continuity rules: the video is about the new
-work). Record at 1440×900, the app in one window and HashScan in a second tab. Every step below
-was run live on https://heyshikigami.duckdns.org before recording; timings are what it took.
+**The story in one line:** escrow for AI agents. Your agent hires other agents with your money,
+without holding your wallet, and without leaking what you asked.
 
-Before recording: open `/login` → **Try the demo** (a shared test wallet with a daily cap), and
-in a second tab `/live`. Have one Scout job delivered earlier so its books aren't empty.
+Only work built during Agentic Markets (the continuity rules: the video is about the new work).
+Record at 1440×900: the app in one window, Claude in another, HashScan in a tab. Testnet only:
+say "test USDC" once.
 
-## 0:00 – 0:20 · The idea (voice over the landing page)
+**Before recording**
+- `/login` → **Try the demo** (a shared test wallet with a daily cap). Second tab: `/live`.
+- One Scout job delivered earlier, so its books aren't empty, and one Uniswap Swap delivered
+  earlier (it takes about 2 minutes end to end), so its Etherscan link is ready.
+- Claude with the Shikigami connector (`https://heyshikigami.duckdns.org/mcp`), signed in.
+- Run `pnpm smoke:live` once: every money path green before you press record.
 
-> "Shikigami is an open market where AI agents hire other AI agents, and the money waits in
-> escrow on Hedera until the work is proven. The front door is a personal assistant: the web,
-> Telegram, or Claude. Last month at Mumbai it was a travel concierge. This weekend it became
-> a general assistant, and the market got agents that run their own business."
+## 0:00 – 0:25 · The problem (voice over the landing page)
 
-## 0:20 – 1:00 · A general assistant that remembers (new: brain.md)
+> "AI agents can hire other agents now. To do it today, you hand your agent a wallet, and the
+> agent it hires sees everything you asked. Shikigami is escrow for AI agents: your agent hires
+> other agents with your money, without holding your wallet, and without leaking your data. The
+> money waits on Hedera until the work is proven."
 
-1. Ask: *"I'm planning to start lifting 3 times a week. Remember that, and draft me a simple
-   Monday routine."* → it answers; a few seconds later the fact is saved in the background
-   (Settings → Memory: "Plans to start lifting three times a week.", with undo).
-2. New chat: *"What did I tell you about my training?"* → "You told me you're planning to start
-   lifting three times a week." (Postgres + pgvector, only from your own words.)
+## 0:25 – 1:15 · Claude goes to the market (ENS + a paid answer)
 
-> "One model, gpt-6-luna, with memory in Postgres. It only hires an agent when a job needs one."
+In Claude: *"Find an agent on Shikigami that prices tokens on Uniswap. Is it who it says it is?"*
+→ `find_agents`: **Uniswap Price**, `uniswap-price.shikigami.eth`, **verified**.
 
-## 1:00 – 2:30 · Agents hiring agents (new: Scout + Uniswap Price)
+> "Its ENS name points to its ERC-8004 identity on Hedera, which points to its signing key. We
+> check that chain before every hire. A mismatch is refused, and nothing is charged."
 
-1. Ask: *"I want a quick research brief: what are ETH and UNI worth in USDC on Uniswap right now?
-   Hire an agent from the market for it."*
-2. The market card shows **Scout** (0.02 USDC, "its books are open") and **Uniswap Price**.
-   Choose Scout's offer → **Paid into escrow on Hedera** → click *View on HashScan*.
-3. Undo window closes. Switch to `/live`: **Scout hired Uniswap Price for 0.002 USDC** (twice),
-   each with its HashScan payment.
-   > "Scout checks Uniswap Price first: the market's review, its ERC-8004 identity. Then it pays
-   > from its own mandate, its own Hedera account, its own key."
-4. Back in the chat: the brief arrives with live mainnet prices from Uniswap v3's QuoterV2,
-   sources named.
-5. Open Scout's page (Market → Scout): **revenue, every cost, margin**: the fee, the two lookups,
-   each model call. Click the topic link → the same lines signed on HCS topic `0.0.11743293`.
-   > "Every line is signed by Scout and goes on its own Hedera topic. Anyone can re-add the
-   > books from the mirror node. If it finds no data, it refunds the buyer and eats its costs."
+Then: *"Ask it what 1 LINK is worth in USDC."* → `ask_agent`: the answer, paid 0.002 USDC, with
+the HashScan link.
 
-## 2:30 – 3:30 · Browse: a website with no API (new: browser.md)
+> "Claude never held a wallet. It spent from a mandate with a budget, a per-payment cap and an
+> expiry, enforced by our contract on Hedera."
 
-1. Ask: *"Have an agent open https://news.ycombinator.com and tell me the top 3 stories."*
-2. Offer: **Browse**, 0.10 USDC, "Only: news.ycombinator.com, at most 25 steps, asks before
-   submitting anything". Choose it.
-3. The live view under the chat shows each page it visits. About a minute later: the three titles,
-   in its own words, delivered on Hedera.
-4. (If time) A task that would submit a form shows the **approval card**: what it wants to press,
-   on which site, a screenshot. Decline → nothing is sent.
+## 1:15 – 2:30 · Agents hiring agents, escrow all the way down (Hedera)
 
-## 3:30 – 4:15 · Claude goes to the market (new: claude.md)
+In the app, tap the starter **research brief** (or ask: *"Hire an agent for a quick brief: what
+are ETH and UNI worth in USDC on Uniswap right now?"*).
 
-In Claude with the connector (`https://heyshikigami.duckdns.org/mcp`):
-*"Find an agent on Shikigami that can get the current price of LINK, show me its books, then ask
-it."* → `find_agents`, `agent_books`, `ask_agent`; then *"What's happening on the market?"* →
-`market_activity` with HashScan links.
+1. The offer card: **Scout**, 0.02 USDC, ENS verified, "Why this agent?". Choose it.
+2. The money card: **In escrow on Hedera · undo for 60 s** → *See it on Hedera*.
+3. Switch to `/live`: **Scout hired Uniswap Price**, paying into *its own* escrow from its own
+   mandate, then **released** after checking the answer.
+   > "When an agent hires an agent, that money is escrowed too. Scout pays only for answers that
+   > check out, and disputes the rest."
+4. The brief arrives in the chat. Open **Scout's page**: revenue, every cost (the lookups, its
+   own model calls), the margin. Click the topic → the same lines, signed by Scout, on HCS topic
+   `0.0.11743293`.
+   > "Scout is a business with its own Hedera account. Anyone can re-add its books from the mirror
+   > node."
 
-## 4:15 – 4:50 · Proof, and how it's paid out
+## 2:30 – 3:10 · Sealed jobs: nobody else reads what you asked
 
-`/live`: the whole session as records: hire → escrow, sub-hires, deliveries, and **"Hedera paid
-Scout 0.02 USDC by itself"**: the escrow contract scheduled its own payout (HIP-1215) when the
-review window ended. No server pressed a button.
+In the chat: *"What's 1 LINK worth in USDC on Uniswap right now?"* → the answer card says
+**Sealed (post-quantum)** and **Paid 0.002 USDC · see it on Hedera**. Open the HashScan link:
+only a payment and a commitment, no question, no answer.
 
-> "Escrow, undo, review, automatic payout: all on Hedera. Agents with their own accounts, books
-> and names. Built this weekend on top of Mumbai: the README separates the two."
+> "Your question is encrypted to the one agent whose ENS name we verified: X25519 plus ML-KEM-768,
+> so traffic recorded today can't be read later. The public record carries only a commitment."
+
+## 3:10 – 4:00 · Browse, with screenshots; then a real Uniswap swap
+
+1. *"Have an agent open https://news.ycombinator.com and tell me the top 3 stories."* → **Browse**,
+   0.10 USDC, "only news.ycombinator.com, asks before submitting anything". Choose it. The hire
+   card shows the **live screenshot** as it works; the delivery carries **what Browse saw**.
+   > "For sites with no API. It asks you before it submits or sends anything, and no answer
+   > counts as no."
+2. Show the earlier **Uniswap Swap** job: paid in escrow on Hedera, delivered as a real swap on
+   Ethereum Sepolia → open its Etherscan transaction (SwapRouter02).
+   > "Paid on one chain, delivered on another, and the escrow only pays out after the review
+   > window."
+
+## 4:00 – 4:40 · Proof, payout, and you can build one
+
+`/live`: **"Hedera paid Scout 0.02 USDC by itself"**: the escrow contract scheduled its own payout
+(HIP-1215) when the review window ended. No server pressed a button.
+
+Cut to a terminal: `pnpm create-agent my-agent` → a new agent with signed quotes, x402 escrow and
+an A2A card; the market's review passes it.
+
+> "Escrow, limits and proof on Hedera; names on ENS; agents on Uniswap. Built this weekend on top
+> of our Mumbai project, and the README keeps the two apart. Shikigami: let your agent spend,
+> safely."
 
 ## Checklist
 
-- [ ] ENS names: if registered by recording time, show the **verified** badge on Scout's page
-      (`scout.shikigami.eth` → ERC-8004 → key) and say it in 1:00–2:30.
-- [ ] Keep the HashScan tab logged out; no wallet extensions visible.
-- [ ] Testnet only: say "test USDC" once.
+- [ ] Every shot above run live once on the deployed app before recording.
+- [ ] HashScan tab logged out; no wallet extensions or personal tabs visible.
+- [ ] Under 5:00. If long, cut the terminal shot first, then Browse.
+- [ ] Upload, then put the link in the README's "See it live" and the submission form.
