@@ -9,6 +9,7 @@ import { TOKENS } from "../lookups/uniswap-tokens";
 import type { Hire } from "./config";
 import { type Inference, type Luna, MODEL } from "./inference";
 import type { Ledger } from "./ledger";
+import type { SubOutcome } from "./subescrow";
 import type { Verdict } from "./trust";
 
 const MAX_LOOKUPS = 3;
@@ -83,10 +84,29 @@ export class Researcher {
       hires: Hire[];
       /** Whether this agent's record passes our rules (trust.ts). */
       verify: (h: Hire) => Promise<Verdict>;
+      /** Pays for one lookup. With `escrowId`, the fee is held in escrow, not yet the agent's. */
       pay: (
         h: Hire,
         input: Record<string, unknown>,
-      ) => Promise<{ answer: Answer; payTx: string; payee: Address }>;
+        job: Hex,
+      ) => Promise<{
+        answer: Answer;
+        payTx: string;
+        payee: Address;
+        escrowId?: Hex;
+        answerHash?: Hex;
+      }>;
+      /** Settles a held lookup: release it, dispute it or leave it (subescrow.ts). */
+      settle?: (s: {
+        escrowId: Hex;
+        job: Hex;
+        hire: Hire;
+        payee: Address;
+        amountUnits: bigint;
+        answer: Answer;
+        answerHash: Hex;
+        asked: Record<string, unknown>;
+      }) => Promise<SubOutcome>;
     },
   ) {}
 
@@ -132,17 +152,24 @@ export class Researcher {
         if (!(await this.decide(hire, job))) continue;
       }
       try {
-        const r = await this.d.pay(hire, filled.values);
+        const r = await this.d.pay(hire, filled.values, job);
         await this.d.ledger.add({
           id: `agent-${short(job)}-${rid()}`,
           kind: "cost",
           category: "agent",
           job,
           amountUnits: hire.feeUnits.toString(),
-          description: `Paid ${hire.name} for a lookup (${Object.values(filled.values).join(" ")})`,
+          description: `${r.escrowId ? "Paid into escrow:" : "Paid"} ${hire.name} for a lookup (${Object.values(filled.values).join(" ")})`,
           counterparty: { account: hire.accountId, address: r.payee, name: hire.name },
           tx: r.payTx,
+          ...(r.escrowId ? { escrow: r.escrowId } : {}),
         });
+        // Held in escrow: only an answer that checks out is paid for, and only that goes in the brief.
+        const outcome = await this.settle(r, hire, job, filled.values);
+        if (outcome !== "released") {
+          found.push(`${hire.name}: its answer was not accepted (${outcome}), so it is not used`);
+          continue;
+        }
         bought++;
         found.push(
           `${hire.name} (${r.answer.source}): ${r.answer.title}. ${r.answer.lines.map((l) => `${l.label}: ${l.value}`).join("; ")}`,
@@ -161,6 +188,28 @@ export class Researcher {
       input: `Topic: ${topic}\n\nData bought from other agents:\n${found.join("\n") || "none"}`,
       maxOutputTokens: 2000,
     });
+  }
+
+  /** Release or dispute a held lookup before it's used. A lookup paid directly is already paid. */
+  private async settle(
+    r: { escrowId?: Hex; answer: Answer; answerHash?: Hex; payee: Address },
+    hire: Hire,
+    job: Hex,
+    asked: Record<string, unknown>,
+  ): Promise<SubOutcome> {
+    if (!r.escrowId || !r.answerHash || !this.d.settle) return "released";
+    return this.d
+      .settle({
+        escrowId: r.escrowId,
+        job,
+        hire,
+        payee: r.payee,
+        amountUnits: hire.feeUnits,
+        answer: r.answer,
+        answerHash: r.answerHash,
+        asked,
+      })
+      .catch(() => "pending" as const); // kept in its pending file: `sweep` settles it later
   }
 
   /** Hire or skip, and say why on the books. */

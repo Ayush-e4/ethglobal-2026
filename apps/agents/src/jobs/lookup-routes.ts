@@ -55,7 +55,12 @@ export function lookupRoutes(
     found.set(c.req.raw, ok);
     await next();
   });
-  const direct = { scheme: "exact", network: NETWORK, price: d.feeUsd, payTo: d.accountId };
+  const direct = {
+    scheme: "exact",
+    network: NETWORK,
+    price: d.feeUsd,
+    payTo: d.accountId,
+  } as const;
   const held = d.escrow && {
     ...direct,
     payTo: d.escrow.registryId,

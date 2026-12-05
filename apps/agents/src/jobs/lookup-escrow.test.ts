@@ -98,7 +98,7 @@ describe("a lookup agent's escrowed answers", () => {
 describe("GET /answer: two ways to pay", () => {
   let server: ReturnType<typeof serve>;
   let facilitator: string;
-  const settled = vi.fn(async () => ({
+  const settled = vi.fn(async (_payload: unknown, _req: unknown) => ({
     success: true as const,
     transaction: "0.0.5@9.9",
     network: "hedera:testnet" as const,

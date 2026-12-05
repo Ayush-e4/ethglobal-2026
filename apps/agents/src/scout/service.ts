@@ -2,6 +2,7 @@ import { MandateClient, registryAddress, tokenIdToEvmAddress } from "@app/mandat
 import { marketClient } from "@app/records";
 import { parseUsdc } from "@app/shared";
 import { HederaIds } from "@app/x402";
+import type { Address, Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { agentIdentity } from "../identity";
 import type { PaidJob } from "../jobs/types";
@@ -14,6 +15,7 @@ import { openAiLuna } from "./inference";
 import { Ledger, type StoredLine } from "./ledger";
 import { ScoutPayer } from "./payer";
 import { Researcher } from "./research";
+import { type PendingSub, SubEscrows } from "./subescrow";
 import { type ScoutQuote, scoutSupplier } from "./supplier";
 import { hederaBooksTopic } from "./topic";
 import { marketRecord, verifyAgent } from "./trust";
@@ -50,11 +52,28 @@ export async function startScout(config: ScoutConfig) {
     hires: config.hires,
     saved: new JsonStore(`${config.dataDir}/scout-mandate.json`),
   });
+  // Lookups paid into escrow are settled here: released when the answer checks out, else disputed.
+  const subs = new SubEscrows({
+    registry,
+    agent,
+    ledger,
+    pending: new JsonStore<PendingSub>(`${config.dataDir}/scout-subhires.json`),
+  });
   const researcher = new Researcher({
     luna: openAiLuna(config.openAiKey),
     ledger,
     hires: config.hires,
-    pay: (h, input) => payer.pay(h, input),
+    pay: config.escrowSubhires
+      ? async (h, input, job) =>
+          payer
+            .payEscrowed(h, input)
+            .catch(async (e: Error & { escrowId?: Hex; payee?: Address }) => {
+              if (e.escrowId && e.payee)
+                await subs.adopt(e.escrowId, job, h, e.payee, h.feeUnits).catch(() => null);
+              throw e;
+            })
+      : (h, input) => payer.pay(h, input),
+    settle: config.escrowSubhires ? (s) => subs.settle(s) : undefined,
     verify: async (h) => {
       const record = await marketRecord(config.marketUrl, await ids.evmAddress(h.accountId));
       return record ? verifyAgent(record) : { ok: false, reason: "the market has no record of it" };
@@ -117,6 +136,8 @@ export async function startScout(config: ScoutConfig) {
   });
   worker.resume();
   setInterval(() => void ledger.publishPending(), 60_000).unref(); // lines that missed the topic
+  setInterval(() => void subs.sweep(), 60_000).unref(); // late deliveries, refunds, reclaims
+  void subs.sweep();
   void ledger.publishPending();
   const identity = agentIdentity({ ...config, agent });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
