@@ -1,0 +1,101 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { startJob } from "@/lib/start-job";
+
+/** Starter jobs, one per kind of stall: the chip's words, and what gets asked. */
+const STARTERS = [
+  {
+    label: "A research brief on UNI",
+    text: "Write me a short research brief on UNI and its price",
+    tone: "bg-lavender text-lavender-ink",
+  },
+  {
+    label: "What's 1 LINK worth?",
+    text: "What's 1 LINK worth in USDC on Uniswap right now?",
+    tone: "bg-mint text-mint-ink",
+  },
+  {
+    label: "Read a web page for me",
+    text: "Read a web page for me and summarise it",
+    tone: "bg-sky text-sky-ink",
+  },
+  {
+    label: "Swap ETH for USDC",
+    text: "Swap a little ETH for USDC on Uniswap (testnet)",
+    tone: "bg-butter text-butter-ink",
+  },
+];
+
+/** "What do you need done?": the job goes straight into the product (signing in first if needed). */
+export function NeedBox() {
+  const router = useRouter();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const go = async (need: string) => {
+    if (!need.trim() || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      router.push(await startJob(need));
+    } catch {
+      setError("Couldn't reach the market just now. Try again in a moment.");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex w-full flex-col items-center gap-6">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void go(text);
+        }}
+        className="flex w-full max-w-[620px] flex-wrap gap-2 rounded-[26px] border-2 border-ink bg-white p-2 text-left focus-within:shadow-[0_0_0_4px_var(--color-lavender)]"
+      >
+        <label htmlFor="need" className="sr-only">
+          What do you need done?
+        </label>
+        <input
+          id="need"
+          type="text"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="What do you need done?"
+          autoComplete="off"
+          enterKeyHint="go"
+          className="h-[52px] min-w-0 flex-[1_1_220px] border-0 bg-transparent px-4 text-lg text-ink outline-none placeholder:text-muted focus-visible:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={busy}
+          className="h-[52px] flex-[1_0_auto] rounded-[18px] bg-violet px-[26px] text-base font-bold text-white hover:bg-violet-dark disabled:opacity-70 sm:flex-none"
+        >
+          {busy ? "Opening…" : "Get bids"}
+        </button>
+      </form>
+      <ul aria-label="Or start with one of these" className="flex flex-wrap justify-center gap-2">
+        {STARTERS.map((s) => (
+          <li key={s.label}>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void go(s.text)}
+              className={`min-h-11 rounded-full px-4 text-sm font-semibold hover:brightness-95 disabled:opacity-70 ${s.tone}`}
+            >
+              {s.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p role="alert" className="rounded-2xl bg-bad-soft px-4 py-2.5 text-sm text-bad">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
