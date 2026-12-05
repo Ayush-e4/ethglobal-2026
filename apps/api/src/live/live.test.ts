@@ -71,9 +71,7 @@ async function setup(status: "held" | "delivered" | "released" | "cancelled" = "
         type: "quotes",
         skill: "hotels",
         reason: "cheapest",
-        quotes: [
-          { key: "0xq1", title: "Park Inn", note: "", feeUnits: "20000", reply: "Book it" },
-        ],
+        quotes: [{ key: "0xq1", title: "Park Inn", note: "", feeUnits: "20000", reply: "Book it" }],
       },
     ],
   });
@@ -116,7 +114,8 @@ async function setup(status: "held" | "delivered" | "released" | "cancelled" = "
       escrowId: ESCROW,
       payTx: "0.0.5@1793920154.081520830",
       undoUntil: status === "held" ? minutes(1) : minutes(-1),
-      reviewUntil: status === "delivered" ? minutes(30) : status === "released" ? minutes(-1) : null,
+      reviewUntil:
+        status === "delivered" ? minutes(30) : status === "released" ? minutes(-1) : null,
       bookingRef: status === "held" ? null : "BK-1",
     })
     .returning();
@@ -143,7 +142,9 @@ describe("a chat's live events", () => {
     expect(escrow?.proofs.map((p) => p.url)).toContain(
       "https://hashscan.io/testnet/transaction/0.0.5@1793920154.081520830",
     );
-    expect(escrow?.proofs.some((p) => p.url.includes("/api/v1/transactions/0.0.5-1793920154-081520830"))).toBe(true);
+    expect(
+      escrow?.proofs.some((p) => p.url.includes("/api/v1/transactions/0.0.5-1793920154-081520830")),
+    ).toBe(true);
     expect(by(`undo:${hire.id}`)).toMatchObject({ state: "now", kind: "undo_window" });
     expect(by(`delivered:${hire.id}`)?.state).toBe("next");
     expect(by(`payout_paid:${hire.id}`)?.state).toBe("next");
@@ -156,7 +157,10 @@ describe("a chat's live events", () => {
     const tools = ev.filter((e) => e.kind === "tool").map((e) => e.label);
     expect(tools).toEqual(["Searched the web", "Asked agents for live, signed quotes"]); // not `hire`
     const quote = ev.find((e) => e.kind === "quote");
-    expect(quote).toMatchObject({ actor: { name: "StayWise", erc8004Id: "42" }, amountUnits: "20000" });
+    expect(quote).toMatchObject({
+      actor: { name: "StayWise", erc8004Id: "42" },
+      amountUnits: "20000",
+    });
     expect(quote?.detail).toContain("Signed");
   });
 
@@ -177,7 +181,9 @@ describe("a chat's live events", () => {
     expect(delivered).toMatchObject({ state: "done", detail: "Booking reference BK-1" });
     expect(delivered?.proofs[0]).toMatchObject({ kind: "topic", label: "Signed delivery #7" });
     expect(ev.find((e) => e.id === `review:${hire.id}`)?.state).toBe("now");
-    expect(ev.find((e) => e.id === `payout_scheduled:${hire.id}`)?.proofs[0]?.url).toContain("/contract/0xregistry");
+    expect(ev.find((e) => e.id === `payout_scheduled:${hire.id}`)?.proofs[0]?.url).toContain(
+      "/contract/0xregistry",
+    );
   });
 
   it("pays out, takes a rating, and shows a refund on an undone hire", async () => {
@@ -222,14 +228,27 @@ describe("a chat's live events", () => {
     });
     const [run] = await db
       .insert(agentRuns)
-      .values({ userId: user.id, chatId: chat.id, kind: "task", title: "Compare beaches", status: "running" })
+      .values({
+        userId: user.id,
+        chatId: chat.id,
+        kind: "task",
+        title: "Compare beaches",
+        status: "running",
+      })
       .returning();
     if (run)
-      await db.insert(runEvents).values({ runId: run.id, seq: 1, type: "step", payload: { label: "Researching" } });
+      await db
+        .insert(runEvents)
+        .values({ runId: run.id, seq: 1, type: "step", payload: { label: "Researching" } });
     const ev = await chatLive(ctx(db, chat.id));
-    expect(ev.find((e) => e.kind === "lookup")?.label).toBe("Paid Bank Check 0.001 USDC for an answer");
+    expect(ev.find((e) => e.kind === "lookup")?.label).toBe(
+      "Paid Bank Check 0.001 USDC for an answer",
+    );
     expect(ev.find((e) => e.id === `run:${run?.id}`)?.state).toBe("now");
-    expect(ev.find((e) => e.id === `run:${run?.id}:1`)).toMatchObject({ label: "Researching", parent: `run:${run?.id}` });
+    expect(ev.find((e) => e.id === `run:${run?.id}:1`)).toMatchObject({
+      label: "Researching",
+      parent: `run:${run?.id}`,
+    });
   });
 
   it("puts an agent's own sub-hire under the hire that caused it", async () => {
@@ -267,7 +286,15 @@ describe("a chat's live events", () => {
           throw new Error("boom");
         },
         async () => [
-          { id: "x", at: new Date().toISOString(), kind: "run", state: "done", actor: { kind: "agent", name: "Scout" }, label: "Scout's books", proofs: [] },
+          {
+            id: "x",
+            at: new Date().toISOString(),
+            kind: "run",
+            state: "done",
+            actor: { kind: "agent", name: "Scout" },
+            label: "Scout's books",
+            proofs: [],
+          },
         ],
       ],
       (l) => logs.push(l),
@@ -285,7 +312,11 @@ describe("GET /chats/:id/live", () => {
     const a = createApp({
       appOrigin: ORIGIN,
       db: s.db,
-      auth: { site: { rpID: "localhost", origin: ORIGIN, name: "Shikigami" }, adminUsers: new Set(), secureCookies: false },
+      auth: {
+        site: { rpID: "localhost", origin: ORIGIN, name: "Shikigami" },
+        adminUsers: new Set(),
+        secureCookies: false,
+      },
       concierge: async () => ({ text: "", cards: [] }),
     });
     return { ...s, a, cookie: `app_session=${await createSession(s.db, s.user.id)}` };
@@ -301,13 +332,20 @@ describe("GET /chats/:id/live", () => {
 
   it("replays everything as a snapshot, then streams", async () => {
     const { a, chat, cookie } = await app();
-    const snap = (await (await a.request(`/chats/${chat.id}/live/snapshot`, { headers: { cookie } })).json()) as { events: { kind: string }[] };
+    const snap = (await (
+      await a.request(`/chats/${chat.id}/live/snapshot`, { headers: { cookie } })
+    ).json()) as { events: { kind: string }[] };
     expect(snap.events.some((e) => e.kind === "escrow")).toBe(true);
     const res = await a.request(`/chats/${chat.id}/live`, { headers: { cookie } });
     expect(res.headers.get("content-type")).toContain("text/event-stream");
     const reader = res.body?.getReader();
     const first = new TextDecoder().decode((await reader?.read())?.value);
-    const data = JSON.parse(first.split("\n").find((l) => l.startsWith("data:"))?.slice(5) ?? "{}");
+    const data = JSON.parse(
+      first
+        .split("\n")
+        .find((l) => l.startsWith("data:"))
+        ?.slice(5) ?? "{}",
+    );
     expect(data.type).toBe("snapshot");
     expect(data.events.length).toBe(snap.events.length);
     await reader?.cancel();

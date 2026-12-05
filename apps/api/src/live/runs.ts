@@ -53,7 +53,14 @@ export const runEvent: LiveSource = async ({ db, chatId }) => {
       state: STATE[r.status] ?? "now",
       actor: ASSISTANT,
       label: `Background task: ${r.title}`,
-      detail: { queued: "Waiting to start", running: "Working on it", awaiting_approval: "Needs your OK", succeeded: "Finished", failed: "Didn't finish", cancelled: "Stopped" }[r.status],
+      detail: {
+        queued: "Waiting to start",
+        running: "Working on it",
+        awaiting_approval: "Needs your OK",
+        succeeded: "Finished",
+        failed: "Didn't finish",
+        cancelled: "Stopped",
+      }[r.status],
       proofs: [],
     });
     for (const s of steps.filter((s) => s.runId === r.id)) {

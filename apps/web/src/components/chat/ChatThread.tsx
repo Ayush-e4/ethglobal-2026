@@ -9,6 +9,7 @@ import type { Photo } from "@/lib/photos";
 import { useSession } from "@/lib/session";
 import { sendMessage } from "@/lib/stream";
 import { LoadError, ToChat } from "../LoadError";
+import { LiveDock, LiveToggle, useLivePanel } from "../live/LiveDock";
 import { Skeleton } from "../Skeleton";
 import { PENDING_KEY, readPending } from "./ChatHome";
 import { Composer } from "./Composer";
@@ -32,6 +33,7 @@ export function ChatThread({ chatId }: { chatId: string }) {
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [liveOpen, setLiveOpen] = useLivePanel(); // the live view: escrow, signatures, payouts
   const bottom = useRef<HTMLDivElement>(null);
   const abort = useRef<AbortController | null>(null);
   const saved = useRef(0); // messages the server has, for recovering a dropped reply
@@ -221,43 +223,47 @@ export function ChatThread({ chatId }: { chatId: string }) {
     );
 
   return (
-    <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-dvh">
-      <header className="sticky top-14 z-20 flex items-center justify-between gap-3 border-b border-[#F1EEE8] bg-white/95 px-4 py-2.5 backdrop-blur sm:px-6 md:top-0 md:py-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <h1 className="truncate text-base font-semibold">
-            {chats.find((c) => c.id === chatId)?.title ?? chat?.title ?? "…"}
-          </h1>
-          <span className="flex-none rounded-full bg-side px-2.5 py-0.5 text-xs font-medium text-ink-3">
-            Assistant
-          </span>
-        </div>
-      </header>
-      <main className="mx-auto flex w-full max-w-[800px] flex-1 flex-col gap-6 px-4 pt-6 pb-4 sm:gap-7 sm:px-6 sm:pt-8">
-        {chat ? (
-          <Messages
-            turns={turns}
-            onReply={send}
-            busy={busy}
-            ctx={{ chatId, isDemo: me?.isDemo ?? false }}
-          />
-        ) : (
-          // The conversation's shape while it loads: a question, then a reply.
-          <div role="status" aria-label="Loading the chat" className="flex flex-col gap-7">
-            <Skeleton className="h-11 w-2/3 self-end rounded-[18px]" />
-            <div className="flex flex-col gap-2">
-              <Skeleton className="h-3.5 w-24" />
-              <Skeleton className="h-3.5 w-full" />
-              <Skeleton className="h-3.5 w-5/6" />
-              <Skeleton className="h-3.5 w-2/3" />
-            </div>
+    <div className={liveOpen ? "lg:flex" : undefined}>
+      <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-dvh lg:min-w-0 lg:flex-1">
+        <header className="sticky top-14 z-20 flex items-center justify-between gap-3 border-b border-[#F1EEE8] bg-white/95 px-4 py-2.5 backdrop-blur sm:px-6 md:top-0 md:py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <h1 className="truncate text-base font-semibold">
+              {chats.find((c) => c.id === chatId)?.title ?? chat?.title ?? "…"}
+            </h1>
+            <span className="flex-none rounded-full bg-side px-2.5 py-0.5 text-xs font-medium text-ink-3">
+              Assistant
+            </span>
           </div>
-        )}
-      </main>
-      <div className="sticky bottom-0 z-20 mx-auto w-full max-w-[800px] bg-gradient-to-t from-white from-60% to-white/0 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5">
-        <Composer onSend={send} disabled={busy} placeholder="Reply, or ask something else" />
+          <LiveToggle open={liveOpen} onToggle={() => setLiveOpen(!liveOpen)} />
+        </header>
+        <main className="mx-auto flex w-full max-w-[800px] flex-1 flex-col gap-6 px-4 pt-6 pb-4 sm:gap-7 sm:px-6 sm:pt-8">
+          {chat ? (
+            <Messages
+              turns={turns}
+              onReply={send}
+              busy={busy}
+              ctx={{ chatId, isDemo: me?.isDemo ?? false }}
+            />
+          ) : (
+            // The conversation's shape while it loads: a question, then a reply.
+            <div role="status" aria-label="Loading the chat" className="flex flex-col gap-7">
+              <Skeleton className="h-11 w-2/3 self-end rounded-[18px]" />
+              <div className="flex flex-col gap-2">
+                <Skeleton className="h-3.5 w-24" />
+                <Skeleton className="h-3.5 w-full" />
+                <Skeleton className="h-3.5 w-5/6" />
+                <Skeleton className="h-3.5 w-2/3" />
+              </div>
+            </div>
+          )}
+        </main>
+        <div className="sticky bottom-0 z-20 mx-auto w-full max-w-[800px] bg-gradient-to-t from-white from-60% to-white/0 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:pb-5">
+          <Composer onSend={send} disabled={busy} placeholder="Reply, or ask something else" />
+        </div>
+        {/* After the message box, so scrolling here shows the newest reply above it. */}
+        <div ref={bottom} />
       </div>
-      {/* After the message box, so scrolling here shows the newest reply above it. */}
-      <div ref={bottom} />
+      {liveOpen && <LiveDock chatId={chatId} onClose={() => setLiveOpen(false)} />}
     </div>
   );
 }

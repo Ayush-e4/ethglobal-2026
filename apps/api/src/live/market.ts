@@ -1,8 +1,8 @@
-import { formatUsdc } from "@app/shared";
 import type { Card, LiveEvent } from "@app/shared";
+import { formatUsdc } from "@app/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import { lookups, messages, quotes } from "../db/schema";
-import { agentActors, agentNamed, ASSISTANT } from "./actors";
+import { ASSISTANT, agentActors, agentNamed } from "./actors";
 import { txProofs } from "./links";
 import type { LiveSource } from "./types";
 

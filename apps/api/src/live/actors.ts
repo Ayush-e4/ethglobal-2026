@@ -36,7 +36,8 @@ export const agentNamed = (
   known: Map<string, LiveActor>,
   name: string,
   address?: string | null,
-): LiveActor => known.get(address?.toLowerCase() ?? "") ?? {
+): LiveActor =>
+  known.get(address?.toLowerCase() ?? "") ?? {
     kind: "agent",
     name,
     ...(address ? { address: address.toLowerCase() } : {}),

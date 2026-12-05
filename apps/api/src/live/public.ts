@@ -1,6 +1,6 @@
-import { formatUsdc } from "@app/shared";
-import type { LiveMarket, LiveRecord } from "@app/shared";
 import { NETWORKS } from "@app/hedera";
+import type { LiveMarket, LiveRecord } from "@app/shared";
+import { formatUsdc } from "@app/shared";
 import { count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
@@ -115,7 +115,10 @@ export async function recentRecords(
             : `A lookup was paid ${usdc} for an answer`,
       amountUnits: r.amountUnits.toString(),
       ...(agent ? { agent: { name: agent } } : {}),
-      proofs: [...txProofs(net, r.hederaTx, "Payment"), ...topicProofs(net, r.hcsSeq, r.hcsTx, "Receipt")],
+      proofs: [
+        ...txProofs(net, r.hederaTx, "Payment"),
+        ...topicProofs(net, r.hcsSeq, r.hcsTx, "Receipt"),
+      ],
     });
   }
   for (const d of deliveries) {
@@ -157,10 +160,10 @@ export async function recentRecords(
       proofs: registry ? [contractProof(net, registry, "The escrow contract")] : [],
     });
   }
-  const more = (await Promise.all(extra.map((s) => s(db, net).catch(() => [] as LiveRecord[])))).flat();
-  return [...out, ...more]
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-    .slice(0, LIMIT);
+  const more = (
+    await Promise.all(extra.map((s) => s(db, net).catch(() => [] as LiveRecord[])))
+  ).flat();
+  return [...out, ...more].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, LIMIT);
 }
 
 /** The headline numbers: agents, jobs, USDC moved, records on Hedera. */

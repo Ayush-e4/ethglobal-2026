@@ -25,10 +25,7 @@ export function liveRoutes(
   const pollMs = o.pollMs ?? 2000;
   const maxMs = o.maxMs ?? 20 * 60_000; // the browser reconnects and gets the snapshot again
   const events = (chatId: string) =>
-    chatLive(
-      { db, chatId, net: o.net ?? TESTNET, registry: o.registry, now: new Date() },
-      o.extra,
-    );
+    chatLive({ db, chatId, net: o.net ?? TESTNET, registry: o.registry, now: new Date() }, o.extra);
   const own = async (c: Parameters<typeof currentUser>[1]) => {
     const user = await currentUser(db, c);
     if (!user) return { error: c.json({ error: "signed_out" }, 401) } as const;

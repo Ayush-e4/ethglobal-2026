@@ -1,5 +1,5 @@
-import { formatUsdc } from "@app/shared";
 import type { LiveEvent, LiveProof } from "@app/shared";
+import { formatUsdc } from "@app/shared";
 import { eq, inArray } from "drizzle-orm";
 import {
   hires,
@@ -167,13 +167,18 @@ export const hireEvents: LiveSource = async (ctx) => {
 
     const reviewOpen = !!h.reviewUntil && h.reviewUntil > now && s === "delivered";
     if (wasDelivered || s === "held") {
-      const state = s === "disputed" ? "bad" : wasDelivered ? (reviewOpen ? "now" : "done") : "next";
+      const state =
+        s === "disputed" ? "bad" : wasDelivered ? (reviewOpen ? "now" : "done") : "next";
       e("review", {
         at: wasDelivered ? deliveredAt.toISOString() : (iso(h.undoUntil) ?? now.toISOString()),
         kind: "review_window",
         state,
         actor: YOU,
-        label: reviewOpen ? "Review window open" : wasDelivered ? "Review window" : "Then a review window",
+        label: reviewOpen
+          ? "Review window open"
+          : wasDelivered
+            ? "Review window"
+            : "Then a review window",
         detail: reviewOpen ? "Report a problem and the money stays frozen." : undefined,
         endsAt: iso(h.reviewUntil),
       });
@@ -222,7 +227,8 @@ export const hireEvents: LiveSource = async (ctx) => {
         state: dispute.outcome === "refunded" ? "done" : "bad",
         actor: YOU,
         counterparty: agent,
-        label: dispute.outcome === "refunded" ? "Problem settled: refunded" : "You reported a problem",
+        label:
+          dispute.outcome === "refunded" ? "Problem settled: refunded" : "You reported a problem",
         detail: dispute.reason.replace("_", " "),
         proofs: topicProofs(net, dispute.hcsSeq, dispute.hcsTx),
       });

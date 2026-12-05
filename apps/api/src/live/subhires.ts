@@ -1,5 +1,5 @@
-import { formatUsdc } from "@app/shared";
 import type { LiveActor, LiveEvent } from "@app/shared";
+import { formatUsdc } from "@app/shared";
 import { eq, inArray } from "drizzle-orm";
 import { hires, marketAgents, marketDeliveries, marketReceipts, quotes } from "../db/schema";
 import { agentActors, agentNamed } from "./actors";
@@ -17,7 +17,12 @@ export const SUBHIRE_PREFIX = "subhire-";
 /** Who hired whom, for how much, under the hire that caused it: the chain. */
 export const subHireEvents: LiveSource = async ({ db, chatId, net }) => {
   const parents = await db
-    .select({ id: hires.id, escrow: hires.escrowId, address: quotes.agentAddress, name: hires.agentName })
+    .select({
+      id: hires.id,
+      escrow: hires.escrowId,
+      address: quotes.agentAddress,
+      name: hires.agentName,
+    })
     .from(hires)
     .innerJoin(quotes, eq(quotes.key, hires.quoteKey))
     .where(eq(hires.chatId, chatId));
@@ -26,16 +31,31 @@ export const subHireEvents: LiveSource = async ({ db, chatId, net }) => {
   const receipts = await db
     .select()
     .from(marketReceipts)
-    .where(inArray(marketReceipts.task, escrows.map((e) => `${SUBHIRE_PREFIX}${e}`)));
+    .where(
+      inArray(
+        marketReceipts.task,
+        escrows.map((e) => `${SUBHIRE_PREFIX}${e}`),
+      ),
+    );
   if (!receipts.length) return [];
   const children = await db
     .select({ job: marketDeliveries.escrowId, agent: marketDeliveries.agent })
     .from(marketDeliveries)
-    .where(inArray(marketDeliveries.escrowId, receipts.map((r) => r.job)));
+    .where(
+      inArray(
+        marketDeliveries.escrowId,
+        receipts.map((r) => r.job),
+      ),
+    );
   const byAccount = await db
     .select({ address: marketAgents.address, account: marketAgents.hederaAccount })
     .from(marketAgents)
-    .where(inArray(marketAgents.hederaAccount, receipts.map((r) => r.payTo)));
+    .where(
+      inArray(
+        marketAgents.hederaAccount,
+        receipts.map((r) => r.payTo),
+      ),
+    );
   const actors = await agentActors(db, [
     ...parents.map((p) => p.address),
     ...children.map((c) => c.agent),
