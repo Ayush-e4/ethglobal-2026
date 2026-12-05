@@ -27,13 +27,19 @@ the same key can later control the user's wallet contract.
 | Route | What |
 |---|---|
 | `POST /chats`, `GET /chats`, `GET /chats/:id` | Start a chat, list them, read one with its messages (each user sees only their own) |
-| `POST /chats/:id/messages` `{ text }` | The user's turn is saved first; the reply streams as Server-Sent Events (`text` deltas, `card`, `status`, then `done` or `error`) and is saved with its cards when complete |
+| `POST /chats/:id/messages` `{ text, images?, files?, thumbs?, clientId? }` | The user's message is saved first; its reply runs as a **turn**, queued behind the chat's running one if any, and streams as Server-Sent Events (`turn`, `text` deltas, `card`, `status`, …, then `done` or `error`, then the final `turn`), each with `id: <seq>`; it is saved with its cards when complete. A retry with the same `clientId` attaches to the same turn |
+| `GET /chats/:id/turns` | The chat's queued, running and recently finished turns: `{ turns: [{ id, messageId, state, position?, lastSeq }] }` |
+| `GET /chats/:id/turns/:turnId/events?after=N` | Resume a turn's stream (also `Last-Event-ID`): the events after N, then live until it ends; 404 once it's gone (10 min after it ended) |
+| `POST /chats/:id/turns/:turnId/stop` | Stop it: a queued one at once, a running one at its next safe point (never mid-payment); `{ state }` |
 
-The stream is sent with `Cache-Control: no-cache, no-transform`, set after Hono's `streamSSE`
-(which sets its own): without `no-transform`, Next's `/api` proxy gzips the stream for browsers and
-every event arrives at once at the end. A ping every 10 s keeps proxies from closing a quiet stream
-while a hire pays. A turn runs to the end even if the reader leaves (no abort signal), because an
-agent may already have been paid; the app fetches the saved reply.
+The whole contract (states, events, ordering, stop, bounds) is [chat-protocol.md](chat-protocol.md);
+the runner is `src/brain/turns` (queue, event log, SSE, routes), and Telegram goes through the same
+runner, so web and Telegram share each chat's queue. The stream is sent with `Cache-Control:
+no-cache, no-transform`, set after Hono's `streamSSE` (which sets its own): without `no-transform`,
+Next's `/api` proxy gzips the stream for browsers and every event arrives at once at the end. A
+ping every 10 s keeps proxies from closing a quiet stream while a hire pays. A turn runs to the end
+even if the reader leaves (only `…/stop` fires its abort signal), because an agent may already have
+been paid; the reader can resume it or read the saved reply.
 
 The concierge is **Claude Haiku** (`claude-haiku-5-5`, effort low) in a streaming tool loop
 (`src/concierge`). Its tools are the market's, generic: `find_agents`, `agent_input` (the form
@@ -205,7 +211,8 @@ it reaches the concierge. Each hire keeps the guest's name and email for its rec
 confirmation.
 
 **Left before the reply was done?** A turn always runs to the end and is saved, even if the reader
-leaves (an agent may already be paid). If they left and the reply took 60 seconds or more, they get
+leaves (an agent may already be paid). If nobody is following it when it's saved (no open stream,
+resumed ones included) and it took 60 seconds or more since the message was sent, they get
 a short Telegram nudge when it's saved ("✅ Your answer is ready: <chat>", with an Open button). It's
 not a copy of the reply, and there's no email: an email for every reply would be too much.
 

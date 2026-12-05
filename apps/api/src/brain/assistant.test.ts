@@ -188,3 +188,21 @@ describe("the assistant's tone", () => {
     expect(INSTRUCTIONS).not.toMatch(/\b(travel|hotel|flight|India|IST|Kolkata)\b/i);
   });
 });
+
+describe("a queued turn's history", () => {
+  it("sees only what came before its own message, never a message queued after it", async () => {
+    const t = await setupBrain([reply([say("Two.")])]);
+    const store = chatStore(t.db);
+    const first = await store.add(t.chat.id, "user", "What is one plus one?");
+    await store.add(t.chat.id, "user", "And what is the capital of Peru?"); // waiting in the queue
+    await t.brain.assistant({
+      context: { user: t.user, chatId: t.chat.id },
+      text: "What is one plus one?",
+      messageId: first.id,
+      emit: (e) => t.events.push(e),
+    });
+    const sent = JSON.stringify(t.requests[0]?.input);
+    expect(sent).toContain("one plus one");
+    expect(sent).not.toContain("capital of Peru");
+  });
+});

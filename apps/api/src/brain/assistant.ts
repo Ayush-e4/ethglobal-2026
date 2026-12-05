@@ -76,7 +76,10 @@ export function lunaAssistant(d: BrainDeps): Concierge {
 
     const rows = await store.messages(context.chatId);
     const skip = input.messageId ?? (rows.at(-1)?.role === "user" ? rows.at(-1)?.id : undefined);
-    const history = await replay(db, rows, skip);
+    // A queued turn's message is saved before the turn runs, and later ones may be waiting behind
+    // it: the reply sees only what came before its own message (docs/chat-protocol.md).
+    const at = input.messageId ? rows.findIndex((m) => m.id === input.messageId) : -1;
+    const history = await replay(db, at >= 0 ? rows.slice(0, at) : rows, skip);
     const lastAnswer =
       [...rows].reverse().find((m) => m.role === "assistant" && m.id !== skip)?.text ?? "";
     const memoryOn = settings.memoryMode === "on";

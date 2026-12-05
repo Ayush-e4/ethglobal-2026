@@ -9,6 +9,8 @@ import type { Item } from "./types";
  * model saw and made (reasoning included); one from before it replays from its text, with a
  * note for each card, as before. The message being answered now is left out: the caller adds it.
  */
+const CODE_FRESH_MS = 15 * 60_000;
+
 export async function replay(db: Db, rows: Message[], skipId?: string, max = 30): Promise<Item[]> {
   const take = rows.filter((m) => m.id !== skipId).slice(-max);
   if (take.length === 0) return [];
@@ -26,7 +28,11 @@ export async function replay(db: Db, rows: Message[], skipId?: string, max = 30)
   for (const r of saved)
     byMessage.set(r.messageId, [...(byMessage.get(r.messageId) ?? []), r.item as Item]);
   return take.flatMap((m): Item[] => {
-    const items = byMessage.get(m.id);
+    // An earlier turn's code run is replayed while its container lives (it is reused, and not
+    // billed again; checked live), and left out once it may have expired (~20 idle minutes): the
+    // reply that used the result is still there.
+    const fresh = Date.now() - new Date(m.createdAt).getTime() < CODE_FRESH_MS;
+    const items = byMessage.get(m.id)?.filter((it) => fresh || it.type !== "code_interpreter_call");
     if (items?.length) return items;
     const text = [m.text, ...m.cards.map(cardNote)].filter(Boolean).join("\n\n") || "(no text)";
     return m.role === "user"

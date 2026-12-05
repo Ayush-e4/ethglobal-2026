@@ -16,6 +16,7 @@ import { pgRunBus } from "./brain/bus";
 import { openAiLuna } from "./brain/luna";
 import { pgBossQueue } from "./brain/pgboss";
 import { offQueue } from "./brain/queue";
+import { turnRunner } from "./brain/turns/runner";
 import { cardIssuer } from "./cards/issuer";
 import { chatStore } from "./chats/store";
 import { saveQuotes } from "./concierge/quote-store";
@@ -199,11 +200,13 @@ const brain = createBrain({
 });
 await brain.startWorkers();
 const concierge = brain.assistant;
-// The concierge in Telegram too: the same turns as the web, in the same chats.
+// Chat replies run as turns (docs/chat-protocol.md); Telegram shares them, and each chat's queue.
+const turns = turnRunner({ db, concierge });
 const tgChat = telegramChat({
   db,
   t: alerts,
   concierge,
+  turns,
   appOrigin: config.appOrigin,
   travellers,
 });
@@ -227,6 +230,7 @@ const app = createApp({
   db,
   auth: config.auth,
   concierge,
+  turns,
   brain: { ...brain, bus: pgRunBus(pgSql) },
   hiring: hiringLive, // undo from the web also updates the Telegram message
   wallets,
