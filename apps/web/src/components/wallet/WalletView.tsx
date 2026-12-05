@@ -7,10 +7,8 @@ import { friendly } from "@/lib/errors";
 import { PasskeyIcon, SettingsIcon } from "../icons";
 import { LoadError, ToChat } from "../LoadError";
 import { CardSkeleton } from "../Skeleton";
-import { DealDrop } from "./DealDrop";
 import { Limits } from "./Limits";
 import { TopUp } from "./TopUp";
-import { WorldBonus } from "./WorldBonus";
 
 /**
  * Your Face ID wallet: its test USDC and its Hedera account. Only your passkeys can move what's
@@ -148,8 +146,6 @@ export function WalletView() {
               It started with {usdc(w.giftUnits)} test USDC from us, to try things out.
             </p>
           )}
-          <WorldBonus onBonus={load} />
-          <DealDrop />
           <Limits />
           <TopUp address={w.address} />
         </>

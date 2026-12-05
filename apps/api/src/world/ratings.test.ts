@@ -6,9 +6,8 @@ import type { Db } from "../db/client";
 import { chats, hires, quotes, ratings as ratingRows, users } from "../db/schema";
 import { testDb } from "../test/db";
 import { fakeWorld, ISS, token } from "../test/world";
-import { worldChecks } from "./checks";
+import { type OnVerified, worldChecks } from "./checks";
 import type { Poll } from "./oidc";
-import { onWorldVerified } from "./on-verified";
 import { ratingRoutes } from "./rating-routes";
 import { raterId, worldRatings } from "./ratings";
 
@@ -33,7 +32,8 @@ async function setup(o: { postFails?: boolean } = {}) {
   const ratings = worldRatings(db, { secret: "test-secret", post, log: () => {} });
   let answer: Poll = { status: "pending" };
   const tick = () => new Promise<void>((r) => setTimeout(r, 2));
-  const onVerified = onWorldVerified({ bonus: null as never, ratings });
+  // A passed "rate" check posts its rating (was world/on-verified.ts, gone with the bonus).
+  const onVerified: OnVerified = (c, v) => ratings.fromCheck(c, v);
   const checks = worldChecks(db, await fakeWorld(async () => answer), onVerified, tick, () => {});
   const app = ratingRoutes(db, ratings, checks);
 

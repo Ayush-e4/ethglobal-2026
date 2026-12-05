@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, type WorldInfo } from "@/lib/api";
+import { api } from "@/lib/api";
 import { realName, useSession } from "@/lib/session";
 import { CheckIcon } from "../icons";
 
@@ -12,15 +12,12 @@ const hiddenKey = (userId: string) => `getting-started:hidden:${userId}`;
 
 /**
  * Getting started, on the chat home: the few things that make Shikigami work for you, each
- * ticked off from your account as you do it (a chat, World ID, your name, Telegram, a shop paid
- * in person). Gone once all are done, or when dismissed.
+ * ticked off from your account as you do it (a chat, your name, Telegram, a shop paid in person).
+ * Gone once all are done, or when dismissed.
  */
 export function GettingStarted() {
   const { me, chats } = useSession();
-  const [state, setState] = useState<{
-    world: boolean | null;
-    telegram: boolean | null;
-  }>({ world: null, telegram: null });
+  const [telegram, setTelegram] = useState<boolean | null>(null);
   const [hidden, setHidden] = useState(true);
 
   useEffect(() => {
@@ -30,15 +27,9 @@ export function GettingStarted() {
     } catch {
       setHidden(false);
     }
-    void Promise.all([
-      me.isDemo ? null : api<WorldInfo>("/world").catch(() => null),
-      api<{ available: boolean; linked: boolean }>("/alerts").catch(() => null),
-    ]).then(([w, a]) =>
-      setState({
-        world: w ? !!w.verified || !w.available : null,
-        telegram: a ? a.linked || !a.available : null,
-      }),
-    );
+    void api<{ available: boolean; linked: boolean }>("/alerts")
+      .catch(() => null)
+      .then((a) => setTelegram(a ? a.linked || !a.available : null));
   }, [me]);
 
   if (!me || hidden) return null;
@@ -51,25 +42,13 @@ export function GettingStarted() {
       cta: "See the agents",
       done: chats.length > 0,
     },
-    ...(me.isDemo
-      ? []
-      : [
-          {
-            id: "world",
-            title: "Prove you're a person with World ID",
-            why: "For larger payments, rating agents and running a shop. Nothing about who you are.",
-            href: "/wallet",
-            cta: "Verify",
-            done: !!state.world,
-          },
-        ]),
     {
       id: "telegram",
       title: "Chat from Telegram too",
       why: "The same concierge, and each booking live: undo, its reference, the payment.",
       href: "/settings#alerts",
       cta: "Connect",
-      done: !!state.telegram,
+      done: !!telegram,
     },
     ...(me.isDemo
       ? []

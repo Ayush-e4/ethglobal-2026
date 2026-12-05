@@ -172,15 +172,6 @@ export interface WorldCheck {
   expiresAt: string;
 }
 
-/** GET /world: World ID on this account, and its welcome bonus. */
-export interface WorldInfo {
-  available: boolean; // false: World ID isn't set up on this server
-  verified?: boolean;
-  bonusUnits?: string;
-  bonus?: { units: string; status: "sending" | "sent" | "failed"; tx: string | null } | null;
-  check?: WorldCheck | null; // the newest bonus check
-}
-
 /** GET /wallet/limits: what the concierge may spend from your wallet, and where. */
 export interface WalletLimit {
   id: string;
