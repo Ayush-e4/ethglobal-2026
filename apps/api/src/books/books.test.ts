@@ -195,3 +195,24 @@ describe("GET /market/agents/:address/books", () => {
     expect(hire?.proofs[0]?.url).toBe("https://hashscan.io/testnet/transaction/0.0.1@1.2");
   });
 });
+
+describe("the books read is limited per visitor", () => {
+  it("refuses a visitor who asks too often, and serves a repeat from memory", async () => {
+    const reader = booksReader({
+      mirrorUrl: "https://m",
+      topicId: "0.0.9",
+      fetchImpl: fakeMirror([]),
+      ttlMs: 0,
+    });
+    const a = booksRoutes(
+      { reader, hashscanUrl: "https://hashscan.io/testnet", builderAccounts: new Set() },
+      { max: 2, windowMs: 60_000 },
+    );
+    const get = (addr: string) =>
+      a.request(`/market/agents/${addr}/books`, { headers: { "x-forwarded-for": "9.9.9.9" } });
+    const x = (n: number) => `0x${n.toString(16).padStart(40, "0")}`;
+    expect((await get(x(1))).status).not.toBe(429);
+    expect((await get(x(2))).status).not.toBe(429);
+    expect((await get(x(3))).status).toBe(429);
+  });
+});

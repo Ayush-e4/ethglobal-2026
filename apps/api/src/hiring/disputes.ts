@@ -4,6 +4,7 @@ import type { LocalAccount } from "viem";
 import { z } from "zod";
 import type { Db } from "../db/client";
 import { type Hire, hires, type User } from "../db/schema";
+import { agentFetch } from "../net/agent-fetch";
 import { HireError } from "./errors";
 
 export const DISPUTE_REASONS = {
@@ -59,7 +60,7 @@ export async function disputeHire(
   // Tell the agent (it checks Hedera itself before doing anything). Not waited for: it may settle
   // within seconds, and the chat should say "reported" before it says "refunded".
   if (hire.jobUrl)
-    void fetch(`${hire.jobUrl}/dispute`, {
+    void agentFetch(`${hire.jobUrl}/dispute`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ reason }),

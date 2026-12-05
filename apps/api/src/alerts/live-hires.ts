@@ -17,7 +17,24 @@ import type { TelegramAlerts } from "./telegram";
 export interface CallbackQuery {
   id: string;
   data?: string;
-  message?: { chat: { id: number }; message_id: number; photo?: unknown[] };
+  from?: { id: number }; // who tapped
+  message?: { chat: { id: number; type?: string }; message_id: number; photo?: unknown[] };
+}
+
+/**
+ * A button works only for the person who linked the chat, in their own private chat with the bot:
+ * in a private chat the chat's id is the person's id, so the tapper must be that same id, in a
+ * private chat. Anyone else in a (once) linked group, or a forwarded keyboard, is refused.
+ */
+export function tappedByOwner(cq: CallbackQuery, linkedChat: string | null | undefined) {
+  const chat = cq.message?.chat;
+  return (
+    !!linkedChat &&
+    chat?.type === "private" &&
+    String(chat.id) === linkedChat &&
+    cq.from !== undefined &&
+    String(cq.from.id) === linkedChat
+  );
 }
 
 export interface LiveHiresDeps {
@@ -185,7 +202,7 @@ export function liveHires(d: LiveHiresDeps) {
         .tg("answerCallbackQuery", { callback_query_id: cq.id, text, show_alert: alert })
         .catch(() => null);
     const r = await load(hireId);
-    if (!r?.tg || r.tg !== String(cq.message?.chat.id))
+    if (!r || !tappedByOwner(cq, r.tg))
       return answer("This job isn't linked to this chat any more.", true);
     const [user] = await db.select().from(users).where(eq(users.id, r.hire.userId));
     if (!user) return answer("Account not found.", true);

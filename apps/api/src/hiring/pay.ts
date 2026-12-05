@@ -11,6 +11,7 @@ import { decodePaymentResponseHeader, wrapFetchWithPayment, x402Client } from "@
 import type { LocalAccount } from "viem";
 import { z } from "zod";
 import { MIN_REVIEW_SECONDS } from "../market/checks";
+import { agentFetcher } from "../net/agent-fetch";
 import type { Guest } from "../travellers/service";
 
 /**
@@ -59,7 +60,10 @@ export async function payAgent(d: {
       signed = p;
     },
   });
-  const pay = wrapFetchWithPayment(fetch, new x402Client().register(NETWORK, scheme));
+  const pay = wrapFetchWithPayment(
+    agentFetcher({}, d.endpoint),
+    new x402Client().register(NETWORK, scheme),
+  );
   const url = new URL("book", d.endpoint.endsWith("/") ? d.endpoint : `${d.endpoint}/`);
   const res = await pay(url, {
     method: "POST",

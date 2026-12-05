@@ -37,7 +37,7 @@ async function setup(o: { noBot?: boolean } = {}) {
     const code = new URL(url ?? "").searchParams.get("start");
     await handleUpdate(t, {
       update_id: 1,
-      message: { chat: { id: chatId }, text: `/start ${code}` },
+      message: { chat: { id: chatId, type: "private" }, text: `/start ${code}` },
     });
   };
   return { db, t, account, tapStart, ...tg };
@@ -62,6 +62,19 @@ describe("Telegram alerts", () => {
     // The link works once.
     await tapStart(url, 43);
     expect(sent.at(-1)?.text).toMatch(/expired or was used/);
+  });
+
+  it("a group can't be linked: only a private chat's Start connects an account", async () => {
+    const { t, account, sent } = await setup();
+    const me = await account();
+    const url = await t.startLink(me);
+    const code = new URL(url ?? "").searchParams.get("start");
+    await handleUpdate(t, {
+      update_id: 1,
+      message: { chat: { id: -100, type: "supergroup" }, text: `/start ${code}` },
+    });
+    expect(sent.at(-1)?.text).toMatch(/private chat/);
+    expect(await t.status(me)).toEqual({ available: true, linked: false });
   });
 
   it("one Telegram chat, one account: linking it again moves it", async () => {

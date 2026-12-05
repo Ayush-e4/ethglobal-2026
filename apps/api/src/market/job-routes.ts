@@ -2,6 +2,7 @@ import type { MandateClient } from "@app/mandates";
 import { toErc8183Job } from "@app/mandates";
 import { Hono } from "hono";
 import type { Hex } from "viem";
+import { type PublicReadOptions, publicRead } from "../net/public-read";
 
 type Registry = Pick<MandateClient, "getEscrow" | "getMandate">;
 
@@ -10,8 +11,14 @@ type Registry = Pick<MandateClient, "getEscrow" | "getMandate">;
  * provider, evaluator, budget, deliverable, status), read from the registry. Public, like the
  * escrow itself. docs/erc-8183.md says what maps and what doesn't.
  */
-export function jobRoutes(d: { registry: Registry; registryAddress?: string }) {
+export function jobRoutes(d: {
+  registry: Registry;
+  registryAddress?: string;
+  limits?: PublicReadOptions;
+}) {
   const app = new Hono();
+  // Two RPC reads per call, for anyone: a small limit per visitor and a short cache.
+  app.use("/market/jobs/*", publicRead(d.limits));
   app.get("/market/jobs/:escrowId/erc8183", async (c) => {
     const id = c.req.param("escrowId");
     if (!/^0x[0-9a-fA-F]{64}$/.test(id)) return c.json({ error: "not an escrow id" }, 400);

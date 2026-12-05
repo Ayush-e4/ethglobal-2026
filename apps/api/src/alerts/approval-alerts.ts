@@ -3,7 +3,7 @@ import { chatStore } from "../chats/store";
 import type { Db } from "../db/client";
 import { alertChannels, hires } from "../db/schema";
 import { type Approval, answeredNote, type BrowseApprovals } from "../hiring/approvals";
-import type { CallbackQuery } from "./live-hires";
+import { type CallbackQuery, tappedByOwner } from "./live-hires";
 import type { TelegramAlerts } from "./telegram";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -112,7 +112,7 @@ export function approvalAlerts(d: {
         .tg("answerCallbackQuery", { callback_query_id: cq.id, text: words, show_alert: alert })
         .catch(() => null);
     const r = UUID.test(hireId) ? await linked(hireId) : null;
-    if (!r?.tg || r.tg !== String(cq.message?.chat.id))
+    if (!r || !tappedByOwner(cq, r.tg))
       return answer("This job isn't linked to this chat any more.", true);
     const approve = choice === "y";
     try {

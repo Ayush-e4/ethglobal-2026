@@ -1,8 +1,16 @@
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { hires, lookups, payRequests, users } from "../db/schema";
 
-const COUNTED = ["paying", "held", "delivered", "released"] as const; // undone or refunded fees don't count
+// Money that is or was really spent. An undone or never-delivered refunded hire is not; a
+// disputed one is (it may still be refunded, but the work was done), and so is a refunded
+// hire that had been delivered (it has `reviewUntil`): "get the result, report it, get the refund"
+// must not give a free hire each time.
+const COUNTED = ["paying", "held", "delivered", "released", "disputed"] as const;
+const spentHire = or(
+  inArray(hires.status, [...COUNTED]),
+  and(eq(hires.status, "refunded"), isNotNull(hires.reviewUntil)),
+);
 
 /**
  * "Try the demo" spends from one shared wallet, so demo spending has daily caps: per account and
@@ -27,7 +35,7 @@ export async function demoCapsAllow(
         and(
           eq(hires.demo, true),
           gte(hires.createdAt, since),
-          inArray(hires.status, [...COUNTED]),
+          spentHire,
           ...(byUser ? [eq(hires.userId, userId)] : []),
         ),
       );
@@ -60,4 +68,25 @@ export async function demoCapsAllow(
   if ((await sum(false)) + amount > caps.total)
     return "The demo's daily budget is used up. Try again tomorrow.";
   return null;
+}
+
+/**
+ * The cap check and the insert of what it allows, as one step: parallel calls can't both pass the
+ * check before either is written down. A transaction-scoped advisory lock (one for the demo, as
+ * the total cap spans accounts) makes them take turns; the row is in the sum when the next one
+ * looks. Anyone but a demo account is simply inserted. `blocked` is the refusal, in words.
+ */
+export async function insertUnderCaps<T>(
+  db: Db,
+  demo: { userId: string; amount: bigint; caps: { perUser: bigint; total: bigint } } | null,
+  insert: (tx: Db) => Promise<T>,
+): Promise<{ blocked: string } | { row: T }> {
+  if (!demo) return { row: await insert(db) };
+  return db.transaction(async (tx) => {
+    const t = tx as unknown as Db;
+    await t.execute(sql`select pg_advisory_xact_lock(hashtext('demo-caps'))`);
+    const blocked = await demoCapsAllow(t, demo.userId, demo.amount, demo.caps);
+    if (blocked) return { blocked };
+    return { row: await insert(t) };
+  });
 }

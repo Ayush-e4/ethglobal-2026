@@ -65,3 +65,35 @@ describe("the AI's key signs only what was agreed", () => {
     await expect(scheme(agreed).createPaymentPayload(2, req as never)).rejects.toThrow(why);
   });
 });
+
+describe("a stranger's terms can't tie the money up", () => {
+  it.each([
+    ["a deliver window of years", { deliverWithinSeconds: 2 ** 40 }, /deliver window/],
+    ["a deliver window over a day", { deliverWithinSeconds: 86_401 }, /deliver window/],
+    ["an undo window over 10 minutes", { undoSeconds: 601 }, /undo window .* longer/],
+    ["a review window under 2 minutes", { reviewSeconds: 119 }, /review window/],
+    ["a review window over a day", { reviewSeconds: 86_401 }, /review window/],
+  ])("%s is refused, even with no quote to hold it to", async (_, escrow, why) => {
+    await expect(scheme().createPaymentPayload(2, held("31633", escrow) as never)).rejects.toThrow(
+      why,
+    );
+  });
+
+  it("the edges are fine, and the bounds can be set", async () => {
+    const edge = { undoSeconds: 600, deliverWithinSeconds: 86_400, reviewSeconds: 120 };
+    await expect(
+      scheme().createPaymentPayload(2, held("31633", edge) as never),
+    ).resolves.toBeTruthy();
+    const tight = new MandateClientScheme({
+      agent: privateKeyToAccount(generatePrivateKey()),
+      mandateId: 7n,
+      owner: "0.0.1",
+      registry: registry as never,
+      ids: ids as never,
+      bounds: { maxDeliverWithinSeconds: 600 },
+    });
+    await expect(tight.createPaymentPayload(2, held("31633") as never)).rejects.toThrow(
+      /deliver window/,
+    );
+  });
+});

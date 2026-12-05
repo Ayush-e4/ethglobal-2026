@@ -19,7 +19,7 @@ const ORIGIN = "http://localhost:3000";
 type Posted = { path: string; body: { approve: boolean; signature: `0x${string}` } };
 
 /** A browsing agent's job log, as `GET <jobUrl>/steps` serves it, and its answer endpoint. */
-function fakeAgent(o: { answer?: number } = {}) {
+function fakeAgent(o: { answer?: number; shot?: number[] } = {}) {
   const state = {
     events: [
       { seq: 1, at: 1_800_000_000_000, type: "status", text: "Opening" },
@@ -45,7 +45,8 @@ function fakeAgent(o: { answer?: number } = {}) {
       return Response.json({ ok: true }, { status: o.answer ?? 200 });
     }
     if (path === "/steps") return Response.json(state);
-    if (path === "/steps/2/shot") return new Response(new Uint8Array([1, 2, 3]));
+    if (path === "/steps/2/shot")
+      return new Response(new Uint8Array(o.shot ?? [0xff, 0xd8, 0xff, 1]));
     return new Response("", { status: 404 });
   }) as unknown as typeof fetch;
   return { state, posts, fetchImpl };
@@ -196,7 +197,19 @@ describe("the chat's routes", () => {
     const t = await app();
     const res = await t.call(`/chats/${t.chat.id}/hires/${t.hire.id}/approvals/aaaaaaaaaaaa/shot`);
     expect(res.headers.get("content-type")).toBe("image/jpeg");
-    expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([1, 2, 3]);
+    expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([0xff, 0xd8, 0xff, 1]);
+  });
+
+  it("never passes on a reply that isn't a JPEG or PNG (an internal page, say)", async () => {
+    const t = await app(fakeAgent({ shot: [...Buffer.from("<html>secret</html>")] }));
+    const res = await t.call(`/chats/${t.chat.id}/hires/${t.hire.id}/approvals/aaaaaaaaaaaa/shot`);
+    expect(res.status).toBe(404);
+  });
+
+  it("serves a PNG as a PNG", async () => {
+    const t = await app(fakeAgent({ shot: [0x89, 0x50, 0x4e, 0x47, 0, 0] }));
+    const res = await t.call(`/chats/${t.chat.id}/hires/${t.hire.id}/approvals/aaaaaaaaaaaa/shot`);
+    expect(res.headers.get("content-type")).toBe("image/png");
   });
 });
 

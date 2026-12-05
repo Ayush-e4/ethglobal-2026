@@ -1,7 +1,9 @@
 export {
+  DEFAULT_TERM_BOUNDS,
   type MandateClientOptions,
   MandateClientScheme,
   type SignedPayment,
+  type TermBounds,
   UnexpectedTerms,
 } from "./client-scheme";
 export { createFacilitator } from "./facilitator";

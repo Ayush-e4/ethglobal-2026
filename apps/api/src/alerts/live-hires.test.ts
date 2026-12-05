@@ -84,7 +84,12 @@ async function setup(o: { photoFails?: boolean; image?: string | null } = {}) {
     ((c?.body.reply_markup as { inline_keyboard: Row[] }) ?? { inline_keyboard: [] })
       .inline_keyboard;
   const tap = (data: string, chatId = 42) =>
-    live.onCallback({ id: "cb1", data, message: { chat: { id: chatId }, message_id: 101 } });
+    live.onCallback({
+      id: "cb1",
+      data,
+      from: { id: chatId },
+      message: { chat: { id: chatId, type: "private" }, message_id: 101 },
+    });
   return {
     db,
     live,
@@ -168,6 +173,17 @@ describe("a hire, live in Telegram", () => {
       ),
     ).toBeTruthy();
     expect(calls.at(-1)?.body.caption).toMatch(/↩ Undone/);
+  });
+
+  it("Undo is refused for another person's tap, or in a group, even in the linked chat", async () => {
+    const { live, hire, cancelled } = await setup();
+    await live.show(hire.id);
+    const data = `undo:${hire.id}`;
+    const chat = (type: string) => ({ chat: { id: 42, type }, message_id: 101 });
+    await live.onCallback({ id: "a", data, from: { id: 7 }, message: chat("private") });
+    await live.onCallback({ id: "b", data, from: { id: 42 }, message: chat("supergroup") });
+    await live.onCallback({ id: "c", data, message: chat("private") });
+    expect(cancelled).toHaveLength(0);
   });
 
   it("rating from Telegram: the buyer of a delivered hire, on its public record", async () => {
