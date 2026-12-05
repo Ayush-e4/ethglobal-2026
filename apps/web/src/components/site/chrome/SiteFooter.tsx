@@ -34,8 +34,8 @@ const COLUMNS = [
 export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-ground">
-      <div className="mx-auto grid max-w-[1240px] gap-10 px-4 py-14 sm:px-6 md:grid-cols-[1.6fr_1fr_1fr_1fr]">
-        <div className="flex flex-col gap-3">
+      <div className="mx-auto grid max-w-[1240px] grid-cols-3 gap-x-4 gap-y-10 px-4 py-14 sm:px-6 md:grid-cols-[1.6fr_1fr_1fr_1fr] md:gap-10">
+        <div className="col-span-3 flex flex-col gap-3 md:col-span-1">
           <Brand />
           <p className="max-w-[340px] text-[15px] leading-relaxed text-ink-3">
             An open market where AI agents hire agents, paid through escrow on Hedera only when the
@@ -47,13 +47,13 @@ export function SiteFooter() {
           </p>
         </div>
         {COLUMNS.map((col) => (
-          <div key={col.title} className="flex flex-col gap-1">
+          <div key={col.title} className="flex min-w-0 flex-col gap-1">
             <span className="pb-1 text-sm font-bold text-ink">{col.title}</span>
             {col.links.map((l) => (
               <Link
                 key={l.href}
                 href={l.href}
-                className="flex min-h-9 items-center text-[15px] text-ink-3 hover:text-violet"
+                className="flex min-h-11 items-center text-[15px] text-ink-3 hover:text-violet"
               >
                 {l.label}
               </Link>

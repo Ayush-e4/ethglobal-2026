@@ -28,20 +28,31 @@ export function SiteHeader({ home }: { home?: boolean }) {
         <Brand />
         <nav
           aria-label="Main"
-          className="order-3 -mx-4 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto px-3 text-ink-3 md:order-none md:mx-0 md:w-auto md:px-0"
+          className="order-3 -mx-4 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto px-3 text-ink-3 md:order-none md:mx-0 md:w-auto md:px-0 max-md:[mask-image:linear-gradient(to_right,black_88%,transparent)] max-md:pr-8"
         >
           {nav.map((n) =>
             n.href.startsWith("#") ? (
-              <a key={n.href} href={n.href} className={`${pill} hover:bg-side hover:text-ink`}>
+              <a
+                key={n.href}
+                href={n.href}
+                className={`${pill} hover:bg-side hover:text-ink max-[429px]:px-2.5`}
+              >
                 {n.label}
               </a>
             ) : (
-              <Link key={n.href} href={n.href} className={`${pill} hover:bg-side hover:text-ink`}>
+              <Link
+                key={n.href}
+                href={n.href}
+                className={`${pill} hover:bg-side hover:text-ink max-[429px]:px-2.5`}
+              >
                 {n.label}
               </Link>
             ),
           )}
-          <Link href="/login" className={`${pill} hover:bg-side hover:text-ink min-[400px]:hidden`}>
+          <Link
+            href="/login"
+            className={`${pill} hover:bg-side hover:text-ink max-[429px]:px-2.5 min-[400px]:hidden`}
+          >
             Sign in
           </Link>
         </nav>
