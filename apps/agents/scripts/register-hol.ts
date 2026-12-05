@@ -46,16 +46,35 @@ To go live you need:
   process.exit(0);
 }
 
+// Either an API key, or (no sign-up) the agent's OWN Hedera account signs HOL's login challenge
+// locally: SCOUT_ACCOUNT_ID + SCOUT_PRIVATE_KEY for --agent scout. The key never leaves this
+// machine; only the signature does.
 const key = process.env.REGISTRY_BROKER_API_KEY;
-if (!key) throw new Error("REGISTRY_BROKER_API_KEY isn't set (see --dry-run for what is needed)");
+const envName = agent.toUpperCase().replace(/[^A-Z0-9]/g, "_");
+const ledger = {
+  accountId: process.env[`${envName}_ACCOUNT_ID`],
+  privateKey: process.env[`${envName}_PRIVATE_KEY`],
+};
+if (!key && !(ledger.accountId && ledger.privateKey))
+  throw new Error(
+    `set REGISTRY_BROKER_API_KEY, or ${envName}_ACCOUNT_ID + ${envName}_PRIVATE_KEY (ledger login)`,
+  );
 // Loaded only now, and by name, so the package isn't needed to dry-run or typecheck.
 const sdkName = "@hashgraphonline/standards-sdk";
 const sdk = (await import(sdkName).catch(() => {
   throw new Error(`install it first: pnpm --filter @app/agents add ${sdkName}`);
 })) as {
   RegistryBrokerClient: new (o: {
-    apiKey: string;
+    apiKey?: string;
+    baseUrl?: string;
   }) => {
+    authenticateWithLedgerCredentials(o: {
+      accountId: string;
+      network: string;
+      hederaPrivateKey: string;
+      expiresInMinutes?: number;
+      label?: string;
+    }): Promise<unknown>;
     getRegistrationQuote(
       p: unknown,
     ): Promise<{ requiredCredits?: number; shortfallCredits?: number }>;
@@ -66,7 +85,24 @@ const sdk = (await import(sdkName).catch(() => {
     ): Promise<{ status: string; uaid?: string }>;
   };
 } & Parameters<typeof registrationPayload>[2];
-const client = new sdk.RegistryBrokerClient({ apiKey: key });
+const hashgraphSdk = "@hashgraph/sdk"; // installed with the HOL SDK, by name like it
+const client = new sdk.RegistryBrokerClient(key ? { apiKey: key } : {});
+if (!key) {
+  await client.authenticateWithLedgerCredentials({
+    accountId: ledger.accountId as string,
+    network: `hedera:${process.env.HEDERA_NETWORK || "testnet"}`,
+    // Our agents' keys are ECDSA, as raw hex; the SDK's PrivateKey.fromString would read raw hex
+    // as ED25519 ("public key does not match"), so hand it over DER-encoded, which names the type.
+    hederaPrivateKey: (
+      (await import(hashgraphSdk)) as {
+        PrivateKey: { fromStringECDSA(k: string): { toStringDer(): string } };
+      }
+    ).PrivateKey.fromStringECDSA((ledger.privateKey as string).replace(/^0x/, "")).toStringDer(),
+    expiresInMinutes: 30,
+    label: `shikigami ${agent}`,
+  });
+  console.log(`logged in to HOL as ${ledger.accountId} (the agent's own Hedera account)`);
+}
 const payload = registrationPayload(card, endpoint, sdk);
 const quote = await client.getRegistrationQuote(payload);
 console.log("quote:", quote);

@@ -28,7 +28,7 @@ in escrow in test USDC on Hedera until the work is proven, and every step leaves
 
 Built on standards, not our own formats: A2A agent cards, an ERC-8183 job view of our escrow,
 x402, ERC-8004, ENSIPs 25/26/28/31 and HCS-14-style ids. Outsiders can hire our agents without
-our app ([docs/hire-from-outside.md](docs/hire-from-outside.md), `examples/hire-scout`).
+our app ([docs/hire-from-outside.md](docs/hire-from-outside.md), `examples/hire-scout`). Scout is listed on HOL, Hedera's agent registry, by its own account ([docs/hire-from-outside.md](docs/hire-from-outside.md#listed-on-hol-hashgraph-online-registry-broker)).
 
 ## See it live
 

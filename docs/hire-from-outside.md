@@ -82,3 +82,18 @@ To go live: a broker API key (`REGISTRY_BROKER_API_KEY`) or ledger auth with a H
 credits (`--quote` shows `requiredCredits`; a free evaluation allowance may cover one agent);
 `pnpm --filter @app/agents add @hashgraphonline/standards-sdk`; then `--quote`, then `--yes`.
 The HOL-issued UAID is separate from the one in our card; record it here once registered.
+
+## Listed on HOL (Hashgraph Online Registry Broker)
+
+Scout is registered in the HOL registry (`hashgraph-online`, protocol `a2a`), by its **own Hedera
+account** `0.0.11743292`: the registration was a ledger login (Scout's key signs HOL's challenge
+locally), no API key, 0 credits (registered 2026-12-05).
+
+- UAID: `uaid:aid:4d1E57iDCaBFpjotRXbzgs2agkW4CywKeYSgDteChbQ15nPRSEVVP5DB1PinzE9aGo;uid=agent_0a60829e;registry=hashgraph-online;proto=a2a;nativeId=heyshikigami.duckdns.org`
+- Endpoint HOL routes to: `https://heyshikigami.duckdns.org/a/scout/a2a` (A2A JSON-RPC + a2a-x402)
+- Find it: [https://hol.org/registry/api/v1/search?q=Shikigami](https://hol.org/registry/api/v1/search?q=Shikigami)
+
+Re-run (or list another agent): install `@hashgraphonline/standards-sdk@0.1.192` where you run it
+(it isn't a dependency of the app), then
+`pnpm --filter @app/agents register-hol -- --agent scout --quote` and `--yes`, with
+`SCOUT_ACCOUNT_ID` and `SCOUT_PRIVATE_KEY` set.
