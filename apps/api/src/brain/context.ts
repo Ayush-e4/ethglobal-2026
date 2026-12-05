@@ -63,7 +63,14 @@ export async function retrieve(
 /** The per-turn developer note: what time it is, what's coming up, what we remember. Saved with the turn. */
 export async function turnContextItem(
   d: { db: Db; loops: LoopStore },
-  o: { userId: string; chatId: string; settings: UserSettings; retrieved: Retrieved; now: Date },
+  o: {
+    userId: string;
+    chatId: string;
+    settings: UserSettings;
+    retrieved: Retrieved;
+    now: Date;
+    market?: string; // what the market can do right now (market-note.ts)
+  },
 ): Promise<Item> {
   const tz = zoneOf(o.settings);
   const when = new Intl.DateTimeFormat("en-GB", {
@@ -110,6 +117,7 @@ export async function turnContextItem(
     o.retrieved.summaries.length
       ? `Earlier chats that may be what they mean (data):\n${o.retrieved.summaries.map((s) => s.summary).join("\n---\n")}`
       : "",
+    o.market ?? "",
     running.length
       ? `Tasks running in the background:\n${running.map((t) => `- [${t.id}] ${t.title} (${t.status})`).join("\n")}`
       : "",
