@@ -15,15 +15,16 @@ export interface NewAccount {
 }
 
 /**
- * A new account with a fresh ECDSA key. With the key as its alias it also has a normal EVM
+ * A new account with a fresh ECDSA key (or `opts.key`, a raw hex one you already hold: an agent
+ * whose address is known before its account exists). With the key as its alias it also has a normal EVM
  * address (0x…), so the same key signs Hedera transactions and EVM messages. The client's
  * operator pays and funds the starting HBAR.
  */
 export async function createAccount(
   client: Client,
-  opts: { initialHbar: number; memo: string; autoAssociations?: number },
+  opts: { initialHbar: number; memo: string; autoAssociations?: number; key?: string },
 ): Promise<NewAccount> {
-  const key = PrivateKey.generateECDSA();
+  const key = opts.key ? PrivateKey.fromStringECDSA(opts.key) : PrivateKey.generateECDSA();
   const res = await new AccountCreateTransaction()
     .setECDSAKeyWithAlias(key)
     .setInitialBalance(new Hbar(opts.initialHbar))
