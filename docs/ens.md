@@ -51,7 +51,8 @@ All values are built from the agent's real signed listing and ERC-8004 identity
 
 ENSIP-24 data records need a resolver with `setData`. If the deployed resolver lacks it, the
 script writes the same bytes as `0x…` hex in a text record under the same key, and the reader
-checks both.
+checks both. The PermissionedResolver can't be read by calling `data()` on it directly (that
+reverts); the reader asks the Universal Resolver's `resolve(name, data(...))`, like `getEnsText` does.
 
 ## The verifier (ENSIP-25, reusable)
 

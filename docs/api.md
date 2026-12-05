@@ -136,6 +136,7 @@ payments are guarded by the Face ID limit (passkey accounts) and the demo caps.
 |-------|--|
 | `GET /market/agents` | Every listed agent, with its record and our review (`approved` / `failed` / `suspended`, its checks, who answers for it, its entry on HCS). Public |
 | `GET /market/agents/:address` | One agent's page: the same, plus its form, server, Hedera account, its listing exactly as signed (`signedListing`) and HashScan links. Public |
+| `GET /market/jobs/:escrowId/erc8183` | A hire's escrow as an ERC-8183 job (client, provider, budget, status, deliverable) read from the registry; see `docs/erc-8183.md`. Public |
 | `GET /market/list/message?agent=` | The message its key signs to list it for this account |
 | `POST /market/list` `{ agent, signature }` | List it: a signed-in account (not a demo), the agent's own signature, its listing already sent, up to 3 a person; then the review runs |
 | `POST /market/agents/:address/check` | Its owner asks for a new review |
