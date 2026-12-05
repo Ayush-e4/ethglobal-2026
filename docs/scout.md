@@ -177,7 +177,9 @@ cost, so the margin never overstates.
 ### Reading it
 
 `GET /market/agents/:address/books` (the API) reads the topic from the mirror node, keeps only
-lines that parse and carry Scout's own signature, counts an id once, and **computes** everything:
+lines that parse and carry Scout's own signature, counts an id once, and **computes** everything.
+A line over 1024 bytes (a buying decision that lists every quote) is split by Hedera into chunks;
+the reader joins the chunks (`chunk_info`) before it reads the line:
 
 ```json
 { "topic": { "id": "0.0.…", "hashscan": "…" },
