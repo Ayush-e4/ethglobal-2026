@@ -19,6 +19,7 @@ export interface MarketAgent {
   guestFields?: ("bornOn" | "gender")[]; // the traveller's details it needs besides name, email, phone
   kind: "booking" | "lookup"; // a job with a quote and escrow, or an answer paid per lookup
   listingOnTopic?: { seq: number; tx: string }; // its signed listing on the market's HCS topic
+  ens?: string; // the ENS name it claims in its signed listing (believed only once verified)
 }
 
 /** At most this many agents are asked for one job: the best rated and most reliable first. */
@@ -119,7 +120,7 @@ export function marketOf(
     const allowed = all || !shown ? null : await shown();
     return found
       .filter((r) => !allowed || allowed.has(r.agent.address))
-      .map(({ agent: a, hcsSeq, hcsTx }) => ({
+      .map(({ agent: a, hcsSeq, hcsTx, payload }) => ({
         name: a.name,
         skill: a.skill,
         description: a.description,
@@ -136,6 +137,7 @@ export function marketOf(
         guestFields: a.guest ?? undefined, // [] still means "books in someone's name"
         kind: a.kind,
         listingOnTopic: hcsSeq && hcsTx ? { seq: hcsSeq, tx: hcsTx } : undefined,
+        ens: typeof payload?.ens === "string" ? payload.ens : undefined,
       }));
   }
 

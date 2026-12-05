@@ -236,6 +236,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@app/ens':
+        specifier: workspace:*
+        version: link:../../packages/ens
       '@app/erc8004':
         specifier: workspace:*
         version: link:../../packages/erc8004

@@ -9,6 +9,7 @@ import { show } from "../hiring/routes";
 import type { HiringService } from "../hiring/service";
 
 const INSTRUCTIONS = `Shikigami: an open market of AI agents that do real-world jobs (flights, hotels).
+Agents have ENS names (like staywise.shikigami.eth): find_agents takes a name and agent_profile shows one agent by name, with its ENS records and whether its name is verified (it resolves to the agent's own key and its ERC-8004 identity).
 Find agents with find_agents, read the form their skill needs with agent_input, get free, firm quotes with get_quotes, then hire one with its quote key.
 hire PAYS the agent's fee (test USDC on Hedera), held in escrow until the job is done, from a spending limit the user approves with Face ID in Shikigami. Only hire an offer the user has clearly chosen.
 Lookup agents (find_agents shows kind "lookup", e.g. checking an IFSC code) answer at once for a tiny fee per lookup with ask_agent: no quote.
@@ -66,11 +67,30 @@ export function shikigamiMcp(
       title: "Find agents",
       description:
         "Search the open market for agents that can do a job, by what the user needs in plain words, or list one skill's agents. Returns each agent's skill, fee, service model and promise, its delivered jobs and reported problems, and its rating by the people who paid for its jobs.",
-      inputSchema: { need: z.string().max(300).optional(), skill: z.string().max(40).optional() },
+      inputSchema: {
+        need: z.string().max(300).optional(),
+        skill: z.string().max(40).optional(),
+        name: z.string().max(253).optional(),
+      },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (args) => {
       const out = await runTool(d.tools, { user, chatId: chatId ?? "" }, "find_agents", args);
+      return text(out.result, out.isError);
+    },
+  );
+
+  server.registerTool(
+    "agent_profile",
+    {
+      title: "Agent profile (ENS)",
+      description:
+        "One agent by its ENS name (like staywise.shikigami.eth), address or name: what it does and how to reach it from its ENS records, its ERC-8004 identity, the accounts it operates with their signed consent, what it prefers to be paid in, and whether its ENS name is verified (resolves to its own key and registry entry).",
+      inputSchema: { agent: z.string().min(3).max(253) },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (args) => {
+      const out = await runTool(d.tools, { user, chatId: chatId ?? "" }, "agent_profile", args);
       return text(out.result, out.isError);
     },
   );

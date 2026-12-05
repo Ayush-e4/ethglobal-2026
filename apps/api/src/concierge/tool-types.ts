@@ -1,5 +1,6 @@
 import type { Answer, Card } from "@app/shared";
 import type { User } from "../db/schema";
+import type { EnsService } from "../ens/service";
 import type { Market, MarketAgent, MarketOffer } from "./market";
 
 /** What the tools can reach, and whose chat this is. */
@@ -18,6 +19,8 @@ export interface ToolDeps {
     undoUntil: Date | null;
     payTx: string | null;
   }>;
+  /** ENS names for agents: badges on cards, lookups by name, profiles (absent: ENS is off). */
+  ens?: Pick<EnsService, "badges" | "find" | "profile" | "refusal">;
   /** Pays a lookup agent its small fee from the chat's lookup limit, and gets its answer. */
   ask?: (
     user: User,

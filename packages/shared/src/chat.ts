@@ -24,6 +24,8 @@ export const AgentsCardSchema = z.object({
       disputes: z.number().optional(), // of those, how many a buyer reported (on the public record)
       rating: z.object({ average: z.number(), count: z.number().int() }).optional(), // from paid hires
       kind: z.enum(["booking", "lookup"]).optional(), // a lookup's fee is per lookup
+      ens: z.string().optional(), // the ENS name it claims (shown only when it could be checked)
+      ensStatus: z.enum(["verified", "mismatch"]).optional(), // does the name resolve to this agent?
     }),
   ),
 });
@@ -69,6 +71,8 @@ export const QuotesCardSchema = z.object({
       model: z.string().optional(), // its agent's way of doing the job
       promise: z.string().optional(), // in the agent's own words
       agentRating: z.object({ average: z.number(), count: z.number().int() }).optional(), // its agent's, by verified people
+      agentEns: z.string().optional(), // its agent's ENS name
+      agentEnsStatus: z.enum(["verified", "mismatch"]).optional(), // does that name resolve to the agent?
     }),
   ),
 });

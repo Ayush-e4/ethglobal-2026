@@ -193,6 +193,7 @@ describe("Shikigami over MCP", () => {
     };
     expect(list.result.tools.map((t) => t.name).sort()).toEqual([
       "agent_input",
+      "agent_profile",
       "ask_agent",
       "bookings",
       "find_agents",

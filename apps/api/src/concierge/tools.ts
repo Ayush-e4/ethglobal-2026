@@ -1,13 +1,18 @@
 import { z } from "zod";
 import { NeedsLimit } from "../hiring/limits";
 import { NeedsTraveller } from "../travellers/service";
+import { AGENT_PROFILE, agentProfile, byName, ensFields, nameIn } from "./ens-tool";
 import { ASK_AGENT, askAgent } from "./lookup-tool";
 import type { ToolContext, ToolDef, ToolDeps, ToolOutcome } from "./tool-types";
 
 export type { ToolContext, ToolDef, ToolDeps, ToolOutcome } from "./tool-types";
 
 const Skill = z.string().regex(/^[a-z0-9_.-]{1,64}$/);
-const FindAgents = z.object({ need: z.string().max(300).optional(), skill: Skill.optional() });
+const FindAgents = z.object({
+  need: z.string().max(300).optional(),
+  skill: Skill.optional(),
+  name: z.string().max(253).optional(), // an ENS name
+});
 const AgentInput = z.object({ skill: Skill });
 const GetQuotes = z.object({ skill: Skill, input: z.record(z.string(), z.unknown()) });
 const Hire = z.object({ quote: z.string().regex(/^0x[0-9a-fA-F]{64}$/) });
@@ -27,6 +32,7 @@ export const TOOLS: ToolDef[] = [
       properties: {
         need: { type: "string", description: "What the user wants done, in plain words" },
         skill: { type: "string", description: "A skill name, if you know it" },
+        name: { type: "string", description: "An agent's ENS name, like staywise.shikigami.eth" },
       },
       required: [],
     },
@@ -66,6 +72,7 @@ export const TOOLS: ToolDef[] = [
       required: ["quote"],
     },
   },
+  AGENT_PROFILE,
   ASK_AGENT,
 ];
 
@@ -93,15 +100,24 @@ export async function runTool(
   if (name === "find_agents") {
     const p = FindAgents.safeParse(input);
     if (!p.success) return invalid("need is plain words; skill is a short name");
-    const found = p.data.skill
-      ? {
-          agents: (await market.agents(p.data.skill)).filter((a) => a.form),
-          matched: true,
-          total: 0,
-        }
-      : await market.search(p.data.need);
+    const asked = nameIn(p.data.need, p.data.name);
+    const found = asked
+      ? { agents: await byName(deps, asked), matched: true, total: 0 }
+      : p.data.skill
+        ? {
+            agents: (await market.agents(p.data.skill)).filter((a) => a.form),
+            matched: true,
+            total: 0,
+          }
+        : await market.search(p.data.need);
     const agents = found.agents;
-    if (agents.length === 0) return { result: "No agents on the market can do that yet." };
+    if (agents.length === 0)
+      return {
+        result: asked
+          ? `No agent on the market has the ENS name ${asked}.`
+          : "No agents on the market can do that yet.",
+      };
+    const names = (await deps.ens?.badges(agents)) ?? new Map();
     const lead = found.matched
       ? ""
       : "Nothing matched that need; here is the market, most reliable first. ";
@@ -124,6 +140,7 @@ export async function runTool(
             reportedProblems: a.disputes ?? 0,
             rating: rated(a.rating),
             about: a.description,
+            ...ensFields(names.get(a.agent.toLowerCase())),
           })),
         ),
       card: {
@@ -144,10 +161,12 @@ export async function runTool(
           disputes: a.disputes,
           rating: a.rating,
           kind: a.kind,
+          ...ensFields(names.get(a.agent.toLowerCase())),
         })),
       },
     };
   }
+  if (name === "agent_profile") return agentProfile(deps, input);
   if (name === "ask_agent") return askAgent(deps, ctx, input);
   if (name === "agent_input") {
     const p = AgentInput.safeParse(input);
@@ -176,6 +195,7 @@ export async function runTool(
           : "No offers from the market's agents for that.",
       };
     const shown = offers.slice(0, 6);
+    const names = (await deps.ens?.badges(shown.map((o) => o.agent))) ?? new Map();
     await deps.saveQuotes(ctx.chatId, shown); // only offers shown in this chat can be hired from it
     return {
       result: JSON.stringify(
@@ -198,6 +218,8 @@ export async function runTool(
           agentModel: o.agent.service?.model,
           agentPromise: o.agent.service?.promise,
           agentRating: rated(o.agent.rating),
+          agentEns: names.get(o.agent.agent.toLowerCase())?.name,
+          agentEnsVerified: names.get(o.agent.agent.toLowerCase())?.status === "verified",
         })),
       ),
       card: {
@@ -222,6 +244,10 @@ export async function runTool(
           model: o.agent.service?.model,
           promise: o.agent.service?.promise,
           agentRating: o.agent.rating,
+          ...(() => {
+            const b = names.get(o.agent.agent.toLowerCase());
+            return b ? { agentEns: b.name, agentEnsStatus: b.status } : {};
+          })(),
         })),
       },
     };

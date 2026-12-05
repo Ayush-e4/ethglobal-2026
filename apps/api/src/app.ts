@@ -20,6 +20,7 @@ import type { Db } from "./db/client";
 import { dealRoutes } from "./deals/routes";
 import type { DealService } from "./deals/service";
 import type { Email, TryEmail } from "./email/resend";
+import type { EnsService } from "./ens/service";
 import { limitRoutes } from "./hiring/limit-routes";
 import { hireRoutes } from "./hiring/routes";
 import type { HiringService } from "./hiring/service";
@@ -73,6 +74,7 @@ export type AppOptions = {
     erc8004?: Erc8004Market;
     records?: MarketRecords;
     reads?: MarketReads;
+    ens?: EnsService;
     ratings?: HireRatings;
     pub?: RecordPublisher;
   };
