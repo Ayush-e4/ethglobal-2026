@@ -24,6 +24,8 @@ import { limitRoutes } from "./hiring/limit-routes";
 import { hireRoutes } from "./hiring/routes";
 import type { HiringService } from "./hiring/service";
 import { inPersonRoutes } from "./inperson/routes";
+import { marketLiveRoutes } from "./live/public-routes";
+import { liveRoutes } from "./live/routes";
 import type { Erc8004Market } from "./market/identity";
 import { ratingRoutes } from "./market/rating-routes";
 import type { HireRatings } from "./market/ratings";
@@ -102,6 +104,10 @@ export function createApp(o: AppOptions) {
   if (records && pub) app.route("/", recordRoutes(records, pub));
   if (ratings && pub) app.route("/", ratingRoutes(db, ratings, pub));
   app.route("/", statsRoutes(db)); // public counts for the landing page
+  // The live view: one event stream per chat (the owner's), and the market's public ticker.
+  const net = pub ? { network: pub.topic.network, topicId: pub.topic.topicId } : undefined;
+  app.route("/", liveRoutes(db, { net, registry: hiring?.registryAddress }));
+  app.route("/", marketLiveRoutes(db, net, { registry: hiring?.registryAddress }));
   if (o.deals) app.route("/", dealRoutes(db, o.deals));
   if (o.cards) app.route("/", o.cards.routes);
   if (o.email) app.route("/", emailRoutes(db, o.email));
