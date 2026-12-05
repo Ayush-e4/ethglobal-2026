@@ -150,23 +150,40 @@ export function turnRunner(d: TurnRunnerDeps): TurnRunner {
     if (t.abort.signal.aborted) return unanswered(t);
     let reply: ConciergeReply;
     let stopped = false;
+    // A turn that runs too long is stopped like a Stop press (a payment still finishes); if it
+    // still hasn't returned a minute later, what it wrote is saved and the chat's queue moves on.
+    const soft = setTimeout(() => t.abort.abort(), limits.maxTurnMs);
+    let hard: ReturnType<typeof setTimeout> | undefined;
+    const tooLong = new Promise<never>((_, reject) => {
+      const giveUp = limits.maxTurnMs + limits.stopGraceMs;
+      hard = setTimeout(() => reject(new Error("the reply took too long")), giveUp);
+    });
     try {
-      // The signal is fired only by stop: the model loop stops at its next safe point and never
-      // cuts a payment short. A reader leaving doesn't stop a turn (an agent may be paid).
-      reply = await d.concierge({
-        context: { user: t.req.user, chatId: t.chatId },
-        text: t.req.text,
-        images: t.req.images,
-        files: t.req.files,
-        messageId: t.messageId,
-        emit: (e) => record(t, e),
-        signal: t.abort.signal,
-      });
+      // The signal is fired by stop (or the time limit): the model loop stops at its next safe
+      // point and never cuts a payment short. A reader leaving doesn't stop a turn.
+      reply = await Promise.race([
+        d.concierge({
+          context: { user: t.req.user, chatId: t.chatId },
+          text: t.req.text,
+          images: t.req.images,
+          files: t.req.files,
+          messageId: t.messageId,
+          // A turn the time limit gave up on may still emit: those events go nowhere.
+          emit: (e) => {
+            if (t.endedAt === undefined) record(t, e);
+          },
+          signal: t.abort.signal,
+        }),
+        tooLong,
+      ]);
       stopped = t.abort.signal.aborted;
     } catch (err) {
       if (!t.abort.signal.aborted) return fail(t, err);
       reply = partial(t);
       stopped = true;
+    } finally {
+      clearTimeout(soft);
+      clearTimeout(hard);
     }
     try {
       const saved = await store.saveReply(t.chatId, reply, at(t));

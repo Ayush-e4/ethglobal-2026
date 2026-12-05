@@ -147,4 +147,21 @@ describe("a turn that fails", () => {
       "Two",
     ]);
   });
+
+  it("a turn that never returns is stopped by the time limit, and the chat's queue moves on", async () => {
+    const { fake, send, me, chat } = await setup({ maxTurnMs: 40, stopGraceMs: 40 });
+    const first = sse(await send(chat, me, "first"));
+    await first.take(1);
+    const stuck = await fake.call(0);
+    stuck.text("Half an ans"); // then it hangs, ignoring the stop
+    const second = sse(await send(chat, me, "second"));
+    await second.take(1); // queued behind the stuck one
+    const next = await fake.call(1); // the queue moved on after the limit
+    expect(stuck.input.signal?.aborted).toBe(true); // it was told to stop first
+    next.answer({ text: "Second answer." });
+    const rest = await first.rest();
+    expect(rest.at(-1)?.data).toMatchObject({ type: "turn", state: "stopped" });
+    stuck.text(" ...late"); // a late event from the given-up turn goes nowhere
+    expect(JSON.stringify(rest)).not.toContain("late");
+  });
 });

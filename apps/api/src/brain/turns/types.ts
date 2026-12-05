@@ -71,6 +71,8 @@ export interface TurnLimits {
   logEvents: number; // per turn
   logBytes: number; // per turn
   retainMs: number; // a finished turn stays resumable this long
+  maxTurnMs: number; // a turn running longer is stopped (safely)…
+  stopGraceMs: number; // …and if it still hasn't returned this much later, the queue moves on
   maxEnded: number; // finished turns kept at most, across all chats
   maxEndedBytes: number; // and their logs' size at most
   stopWaitMs: number; // how long POST …/stop waits for a running turn to stop
@@ -80,6 +82,8 @@ export const TURN_LIMITS: TurnLimits = {
   logEvents: 10_000,
   logBytes: 2_000_000,
   retainMs: 10 * 60_000,
+  maxTurnMs: 8 * 60_000,
+  stopGraceMs: 60_000,
   maxEnded: 500,
   maxEndedBytes: 64_000_000,
   stopWaitMs: 3_000,
