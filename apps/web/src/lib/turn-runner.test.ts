@@ -137,4 +137,35 @@ describe("TurnRunner", () => {
     await h.runner.send("k", { text: "hi", clientId: "k" });
     expect(h.ended[0][1]).toMatchObject({ how: "failed", error: { status: 401 } });
   });
+
+  it("reconnects at once from where it was when the tab comes back (kickAll)", async () => {
+    const afters: number[] = [];
+    const waits: number[] = [];
+    const h = harness({
+      events: (_id, after, signal) => {
+        afters.push(after);
+        if (afters.length === 1)
+          // A stream that went quiet while the phone was locked: it only ends when aborted.
+          return (async function* () {
+            yield f(after + 1, text("a"));
+            await new Promise((_, reject) =>
+              signal.addEventListener("abort", () => reject(new DOMException("aborted"))),
+            );
+          })();
+        return stream([f(after + 1, text("b")), f(after + 2, turn("done"))]);
+      },
+      sleep: async (ms) => {
+        waits.push(ms);
+      },
+      backoff: () => 999,
+    });
+    h.runner.attach("k", "t1", 4);
+    await new Promise((r) => setTimeout(r, 0));
+    h.runner.kickAll();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(afters).toEqual([4, 5]);
+    expect(waits).toEqual([]); // no backoff for a kick
+    expect(h.texts()).toEqual(["a", "b"]);
+    expect(h.ended).toEqual([["k", { how: "done" }]]);
+  });
 });
