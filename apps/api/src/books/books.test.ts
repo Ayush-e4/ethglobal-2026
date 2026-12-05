@@ -78,6 +78,29 @@ function app(messages: object[]) {
   return a;
 }
 
+describe("a line Hedera split into chunks", () => {
+  it("is read as one message, in the first chunk's place", async () => {
+    const msgs = (await topicWith()) as { message: string }[];
+    const whole = Buffer.from(msgs[0]?.message ?? "", "base64");
+    const cut = Math.floor(whole.length / 2);
+    const txn = { account_id: "0.0.7", transaction_valid_start: "1800000000.1" };
+    const chunk = (n: number, bytes: Buffer, seq: number) => ({
+      sequence_number: seq,
+      consensus_timestamp: `1800000000.00000010${n}`,
+      message: bytes.toString("base64"),
+      chunk_info: { initial_transaction_id: txn, number: n, total: 2 },
+    });
+    const split = [
+      chunk(1, whole.subarray(0, cut), 1),
+      chunk(2, whole.subarray(cut), 2),
+      ...msgs.slice(1),
+    ];
+    const res = await app(split).request(`/market/agents/${scout.address}/books`);
+    const b = (await res.json()) as ReturnType<typeof booksView>;
+    expect(b.reconciliation).toMatchObject({ lines: 4, rejectedMessages: 0, ok: true });
+  });
+});
+
 describe("GET /market/agents/:address/books", () => {
   it("reads signed lines from the topic, totals them, reconciles, and links every line", async () => {
     const forged = {

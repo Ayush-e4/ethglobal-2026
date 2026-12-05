@@ -7,6 +7,15 @@ const Page = z.object({
       sequence_number: z.number(),
       consensus_timestamp: z.string(),
       message: z.string(),
+      // A message over 1024 bytes is split by Hedera into chunks that share a first transaction.
+      chunk_info: z
+        .object({
+          initial_transaction_id: z.unknown(),
+          number: z.number().int().min(1),
+          total: z.number().int().min(1),
+        })
+        .nullable()
+        .optional(),
     }),
   ),
   links: z.object({ next: z.string().nullable().optional() }).optional(),
@@ -42,17 +51,37 @@ export function booksReader(d: {
 
   async function messages() {
     const out: { seq: number; timestamp: string; json: unknown }[] = [];
+    const parts = new Map<
+      string,
+      { first: { seq: number; timestamp: string }; pieces: Map<number, Buffer> }
+    >();
     let path: string | null = `/api/v1/topics/${d.topicId}/messages?order=asc&limit=100`;
     for (let i = 0; path && i < (d.maxPages ?? 20); i++) {
       const res = await get(`${d.mirrorUrl}${path}`, { signal: AbortSignal.timeout(10_000) });
       if (!res.ok) throw new Error(`mirror: HTTP ${res.status}`);
       const page = Page.parse(await res.json());
       for (const m of page.messages) {
+        const bytes = Buffer.from(m.message, "base64");
+        const c = m.chunk_info;
+        let whole: Buffer | null = bytes;
+        let first = { seq: m.sequence_number, timestamp: m.consensus_timestamp };
+        if (c && c.total > 1) {
+          // Hold the pieces until the last one arrives, then read them as one message.
+          const key = JSON.stringify(c.initial_transaction_id);
+          const part = parts.get(key) ?? { first, pieces: new Map<number, Buffer>() };
+          part.pieces.set(c.number, bytes);
+          parts.set(key, part);
+          if (part.pieces.size < c.total) continue;
+          parts.delete(key);
+          first = part.first;
+          const ordered = Array.from({ length: c.total }, (_, n) => part.pieces.get(n + 1));
+          whole = ordered.every((x) => x) ? Buffer.concat(ordered as Buffer[]) : null;
+        }
         let json: unknown = null;
         try {
-          json = JSON.parse(Buffer.from(m.message, "base64").toString("utf8"));
+          if (whole) json = JSON.parse(whole.toString("utf8"));
         } catch {}
-        out.push({ seq: m.sequence_number, timestamp: m.consensus_timestamp, json });
+        out.push({ ...first, json });
       }
       path = page.links?.next ?? null;
     }
