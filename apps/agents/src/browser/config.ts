@@ -68,6 +68,14 @@ export interface BrowseLimits {
   approvalSeconds: number; // how long it waits for the buyer's answer before handing back
 }
 
+// Time to undo before it starts; delivery within 20 min; 15 minutes to report a problem.
+const TERMS = { undoSeconds: 60, deliverWithinSeconds: 1200, reviewSeconds: 900 };
+/**
+ * Screenshots are kept at least until the review window ends, however late in its delivery time
+ * the job finished: the buyer checks the result against what it saw (the chat's screenshots card).
+ */
+export const MIN_SHOT_MINUTES = Math.ceil((TERMS.deliverWithinSeconds + TERMS.reviewSeconds) / 60);
+
 export function loadBrowseConfig(env: Record<string, string | undefined> = process.env) {
   const setup = "run pnpm --filter @app/agents agents-setup";
   const e = z
@@ -86,7 +94,7 @@ export function loadBrowseConfig(env: Record<string, string | undefined> = proce
       BROWSER_MAX_TOKENS: z.coerce.number().int().min(5000).default(250_000),
       BROWSER_APPROVAL_SECONDS: z.coerce.number().int().min(10).max(900).default(180),
       BROWSER_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(2),
-      BROWSER_SHOT_MINUTES: z.coerce.number().int().min(1).default(60), // screenshots are kept this long
+      BROWSER_SHOT_MINUTES: z.coerce.number().int().min(1).default(60), // kept this long (MIN_SHOT_MINUTES at least)
       BROWSER_EXECUTABLE_PATH: z.string().optional(), // a Chromium to use instead of Playwright's
     })
     .parse(env);
@@ -107,12 +115,11 @@ export function loadBrowseConfig(env: Record<string, string | undefined> = proce
       approvalSeconds: e.BROWSER_APPROVAL_SECONDS,
     } satisfies BrowseLimits,
     concurrency: e.BROWSER_CONCURRENCY,
-    shotMinutes: e.BROWSER_SHOT_MINUTES,
+    shotMinutes: Math.max(e.BROWSER_SHOT_MINUTES, MIN_SHOT_MINUTES),
     executablePath: e.BROWSER_EXECUTABLE_PATH,
     openAiKey: e.OPENAI_API_KEY,
     dataDir: resolve(import.meta.dirname, "../../.data"),
-    // Time to undo before it starts; delivery within 20 min; 15 minutes to report a problem.
-    terms: { undoSeconds: 60, deliverWithinSeconds: 1200, reviewSeconds: 900 },
+    terms: TERMS,
   };
 }
 export type BrowseConfig = ReturnType<typeof loadBrowseConfig>;

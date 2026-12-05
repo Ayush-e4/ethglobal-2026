@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { ListingRecordSchema } from "@app/records";
 import { checkForm, parseUsdc } from "@app/shared";
 import { describe, expect, it } from "vitest";
-import { BROWSE, BROWSE_FORM, loadBrowseConfig } from "./config";
+import { BROWSE, BROWSE_FORM, loadBrowseConfig, MIN_SHOT_MINUTES } from "./config";
 
 const root = `${import.meta.dirname}/../../../..`;
 const KEY = `0x${"11".repeat(32)}`;
@@ -17,6 +17,21 @@ describe("Browse's settings", () => {
     expect(c.driver).toBe("dom");
     expect(c.limits).toMatchObject({ maxSteps: 25, maxSeconds: 300 });
     expect(c.port).toBe(8807);
+  });
+
+  it("keeps screenshots at least until the review window is over, whatever is set", () => {
+    const env = {
+      BROWSE_PRIVATE_KEY: KEY,
+      BROWSE_ACCOUNT_ID: "0.0.1",
+      MANDATE_REGISTRY_ID: "0.0.2",
+    };
+    const c = loadBrowseConfig({ ...env, BROWSER_SHOT_MINUTES: "5" });
+    expect(c.shotMinutes).toBe(MIN_SHOT_MINUTES);
+    expect(MIN_SHOT_MINUTES * 60).toBeGreaterThanOrEqual(
+      c.terms.deliverWithinSeconds + c.terms.reviewSeconds,
+    );
+    expect(loadBrowseConfig(env).shotMinutes).toBe(60);
+    expect(loadBrowseConfig({ ...env, BROWSER_SHOT_MINUTES: "240" }).shotMinutes).toBe(240);
   });
 
   it("takes the computer driver from BROWSER_DRIVER, and refuses a driver it doesn't know", () => {

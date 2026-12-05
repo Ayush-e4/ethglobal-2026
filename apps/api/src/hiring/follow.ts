@@ -7,6 +7,8 @@ import type { Db } from "../db/client";
 import { type Hire, hires } from "../db/schema";
 import { agentFetch } from "../net/agent-fetch";
 import type { Delivered } from "../seal/buyer";
+import { browseJobs } from "./browse-job";
+import { type BrowseShots, browseShots } from "./browse-shots";
 import { jobAuth } from "./job-token";
 
 const Rebook = z.object({
@@ -74,9 +76,16 @@ export function hireFollower(
     onReleased?: (hire: Hire) => Promise<unknown>; // the agent was paid (a deal pays its fee back)
     // Opens what a sealed job delivered (its brief, reference); null if it can't be opened.
     openSealed?: (hire: Hire, sealed: unknown) => Promise<Delivered | null>;
+    shots?: Pick<BrowseShots, "cardFor">; // what a browsing agent saw (default: read from its job)
   } = {},
 ) {
   const { onChange } = hooks;
+  // A browsing agent's finished job shows what it saw: a few of its screenshots, as a card.
+  const shots = hooks.shots ?? browseShots(browseJobs({ db }));
+  const seen = async (hire: Hire) => {
+    const card = await shots.cardFor(hire).catch(() => null);
+    return card ? [card] : [];
+  };
   const tell = (what: string, p: Promise<unknown> | undefined) =>
     p?.catch((e) => console.error(`hire ${what}: ${e instanceof Error ? e.message : e}`));
   let running = false;
@@ -99,6 +108,7 @@ export function hireFollower(
             hire.chatId,
             "assistant",
             `${hire.agentName} couldn't do it and refunded the fee. Nothing was charged.`,
+            await seen(hire),
           );
           await tell("email", hooks.onRefunded?.({ ...hire, status: "refunded" }, "not_booked"));
         }
@@ -132,6 +142,7 @@ export function hireFollower(
           job.data.result
             ? `Delivered: ${hire.title}. ${hire.agentName} is paid automatically by Hedera when the review window ends. What it delivered (the agent's own words):\n\n${job.data.result}`
             : `Done: ${hire.title}. Reference ${ref ?? "pending"}. ${hire.agentName} is paid automatically by Hedera when the review window ends.`,
+          await seen(hire),
         );
         if (ref) await tell("email", hooks.onBooked?.(hire, ref));
       }

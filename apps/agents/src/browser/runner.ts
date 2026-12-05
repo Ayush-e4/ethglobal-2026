@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { Approvals } from "./approvals";
 import type { BrowseLimits } from "./config";
 import type { Driver } from "./driver";
-import { needsApproval, pageStop, type Stop, urlProblem } from "./policy";
+import { hideTyped, needsApproval, pageStop, type Stop, urlProblem } from "./policy";
 import { type BrowseSession, GuardStop } from "./session";
 import type { JobLog } from "./steps";
 import type {
@@ -94,8 +94,8 @@ export async function runBrowseJob(d: RunDeps): Promise<BrowseResult> {
         return `Click "${short(element(facts, a.ref)?.name ?? a.ref)}"`;
       case "type": {
         const e = element(facts, a.ref);
-        return e?.sensitive
-          ? `Type into "${short(e.name)}"`
+        return hideTyped(e, a.text) // never a secret, a card or an account number in the log
+          ? `Type into "${short(e?.name ?? a.ref)}"`
           : `Type "${short(a.text, 40)}" into "${short(e?.name ?? a.ref)}"`;
       }
       case "select":

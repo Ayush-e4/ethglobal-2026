@@ -10,6 +10,7 @@ import { CancelBooking } from "../trips/CancelBooking";
 import { ApprovalCard } from "./ApprovalCard";
 import type { CardCtx } from "./Cards";
 import { FINAL, hireExtras, hireSteps, type Status, type Step } from "./hire-steps";
+import { LiveShot } from "./LiveShot";
 import { PaymentReceipt } from "./PaymentReceipt";
 import { RateAgent } from "./RateAgent";
 import { ReportProblem } from "./ReportProblem";
@@ -173,7 +174,10 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
       <Timeline label="Progress" steps={steps} />
       {extras.length > 0 && <Timeline label="Along the way" steps={extras} />}
       {status === "held" && !canUndo && !gone && (
-        <ApprovalCard chatId={ctx.chatId} hireId={card.hireId} active />
+        <>
+          <LiveShot chatId={ctx.chatId} hireId={card.hireId} agentName={name} />
+          <ApprovalCard chatId={ctx.chatId} hireId={card.hireId} active />
+        </>
       )}
       {canUndo && (
         <button
