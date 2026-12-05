@@ -107,6 +107,8 @@ Function tools (`strict: true`):
 - `suggest_followups(items)`: up to 3 follow-ups for the app's chips, answered in the loop (below)
 - browser: **Browse is a market agent** (docs/browser.md, skill `browse`): the brain hires it with
   the market tools above, like any agent, and can relay its `GET /jobs/:id/steps` into `run_events`
+- the person's own tools: their enabled MCP servers (Settings → Connected tools, ≤3) as hosted
+  `mcp` tools after the fixed list; see "The person's own tools (MCP)" below and docs/mcp-tools.md
 
 ## Workers and follow-ups
 
@@ -161,9 +163,10 @@ Code is in `apps/api/src/brain/`; start at `assistant.ts` (the turn), `tool-defs
 
 Request to the Responses API, every round of a chat turn: `{instructions (constant), input: [profile
 developer item?, ...history items, this turn's context developer item, the user item, ...items made
-this turn], tools: [web_search, code_interpreter, ...function tools] (constant), tool_choice
-("auto"; an `allowed_tools` list without web_search and/or code_interpreter once their caps are
-used; "none" on the last round), parallel_tool_calls: true, reasoning: {effort: "low", summary:
+this turn], tools: [web_search, code_interpreter, ...function tools, ...the person's mcp servers]
+(constant; the mcp part per person, changing only with their settings), tool_choice ("auto"; an
+`allowed_tools` list without web_search, code_interpreter and/or their mcp servers once those caps
+are used; "none" on the last round), parallel_tool_calls: true, reasoning: {effort: "low", summary:
 "auto"} ({effort: "none"} for a greeting's first round), text: {verbosity: "low"},
 max_output_tokens 1200, max_tool_calls (hosted calls in one response: min(3, searches left) while
 searches are left, else 3 if code is allowed), include ["reasoning.encrypted_content"],
@@ -237,6 +240,24 @@ Where things deviate from the text above, on purpose:
   continuing only if the answer ran out of output room. Browser use is not built.
 - `memory.extract` and `chat.summarize` use pg-boss `short` queues with a key per chat, so a burst of
   messages queues one job; a chat with six unextracted user messages queues one at once.
+
+### The person's own tools (MCP)
+
+Full design: docs/mcp-tools.md. In short: a per-user `mcp_servers` table (token AES-256-GCM
+encrypted with `MCP_SECRET_KEY`, never returned), `GET/POST/PATCH/DELETE /settings/mcp` and
+`POST /settings/mcp/:id/test` (lists the server's tools over streamable HTTP through
+`agentFetch`). On a turn, the enabled servers (≤3, label order, fixed key order) are appended to
+the tools as `{type: "mcp", server_label, server_url, headers?, allowed_tools?, require_approval}`
+(`"always"` unless the person marked tools "run without asking"). `mcp_list_tools` and `mcp_call`
+items are saved and replayed as-is (so tools aren't re-listed each turn). An
+`mcp_approval_request` ends the turn with an `mcp_approval` card; Approve / Decline posts a
+message carrying `mcpApproval`, and that turn's only new input is the `mcp_approval_response`
+item, right after the replayed request. An unanswered request gets a derived decline after it in
+later replays. A response that read a server's output (or its tool list) makes the turn untrusted
+and blocks `hire` / `ask_agent`, like the web. MCP calls are capped per turn
+(`BRAIN_MCP_CALLS_PER_TURN`, 4) and per person per day (`BRAIN_MCP_CALLS_PER_USER_DAY`, 30), via
+`tool_choice` and `max_tool_calls`; each call is a `model_usage` row (`purpose "mcp"`, $0).
+Status: "Connecting to <label>", "Using <label>" + the tool.
 
 ## Out of scope for now (roadmap)
 
