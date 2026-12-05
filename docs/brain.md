@@ -101,6 +101,8 @@ Function tools (`strict: true`):
 - memory: `memory_save`, `memory_forget`, `memory_search`, `chat_search`
 - loops: `create_reminder(title, due_at, rrule?)`, `create_watch(url, what_to_watch, every)`,
   `list_open_loops`, `update_open_loop(id, done|snooze|cancel)`
+- standing orders: `create_standing_order` (proposes a paid lookup on a schedule; runs only after
+  the person taps Start), `stop_standing_order(id)`; see "Standing orders" below
 - tasks: `start_task(goal)` → an `agent_run` (anything >20 s), `get_task`, `cancel_task`
 - market: the existing `find_agents`, `agent_input`, `get_quotes`, `hire`, `ask_agent` (hire only
   after the user clearly chose; never after reading the web in the same turn)
@@ -117,7 +119,7 @@ Function tools (`strict: true`):
 ## Workers and follow-ups
 
 pg-boss (Drizzle adapter, postgres-js, own `pgboss` schema). Queues: `memory.extract`,
-`chat.summarize`, `agent.run`, `followup.fire`, `watch.check`. Workers run inside the backend.
+`chat.summarize`, `agent.run`, `followup.fire`, `watch.check`, `standing.tick`. Workers run inside the backend.
 Run progress: insert `run_events`, `pg_notify('run:'||id, seq)`; `GET /runs/:id/events` (SSE).
 Results post back into the chat as an assistant message (and to Telegram if linked).
 
@@ -262,6 +264,23 @@ blocks `hire` / `ask_agent`, like the web. MCP calls are capped per turn
 (`BRAIN_MCP_CALLS_PER_TURN`, 4) and per person per day (`BRAIN_MCP_CALLS_PER_USER_DAY`, 30), via
 `tool_choice` and `max_tool_calls`; each call is a `model_usage` row (`purpose "mcp"`, $0).
 Status: "Connecting to <label>", "Using <label>" + the tool.
+
+### Standing orders
+
+Full design: docs/standing-orders.md. A standing order pays a lookup agent on a schedule (every N
+minutes, at least 10, or daily at a local time) within a budget, a run count and an end date, and
+tells the person when a number in the answer goes below or above a threshold (once, then it stops),
+crosses it (each time), or every run (a report). `create_standing_order` only proposes: it saves
+the order (`standing_orders`, status `proposed`) and shows a `standing_order` card. Start on the
+card is a message carrying `standingOrder: { id, start }`; that turn is answered by the server with
+no model call (`standing/answer.ts`): the order becomes active and its first check runs at once.
+Each run goes through the same lookup asker as `ask_agent` (sealed, demo caps, passkey limits); a
+passkey account with no limit gets a limit card on the order's own terms. Runs are `standing.tick`
+jobs, each claimed in one transaction (unique per order and due time) before anything is paid, so
+a retried job never pays twice. Every cap is checked in code: 5 orders a person, 0.20 test USDC a
+person a day, 0.50 a day for all demo accounts, 3 failures in a row pause it. Messages are
+proactive assistant messages in the order's chat (and Telegram), with the value, the condition and
+the HashScan link. Refused in a turn that read the web, a file or a connected tool.
 
 ## Out of scope for now (roadmap)
 

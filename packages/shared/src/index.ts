@@ -5,4 +5,5 @@ export * from "./inperson";
 export * from "./live";
 export * from "./market";
 export * from "./mcp";
+export * from "./standing";
 export { formatUsdc, parseUsdc, USDC_DECIMALS } from "./usdc";

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Card, McpApproval } from "@app/shared";
+import type { Card } from "@app/shared";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { api, type ChatMessage, type ChatSummary } from "./api";
 import { ApiError, friendly } from "./errors";
@@ -9,7 +9,7 @@ import type { Photo } from "./photos";
 import { frameBatcher } from "./smooth";
 import { type Outgoing, type StreamEvent, sendMessage, sleep } from "./stream";
 import { isBusy, reduce, replyingNow, type ThreadAction, turnIdOf } from "./thread";
-import type { Payload, Saved } from "./thread-types";
+import type { CardAnswer, Payload, Saved } from "./thread-types";
 import { type Outcome, TurnRunner } from "./turn-runner";
 import {
   backoff,
@@ -80,7 +80,7 @@ export function useChatThread(
   const busyNow = () => (runner.current?.size ?? 0) > 0 || held.current.length > 0;
   const outgoing = (key: string): Outgoing => {
     const p: Payload = payloads.current.get(key) ?? { text: "", photos: [], files: [] };
-    return { ...p, files: p.files.map((f) => f.file), clientId: key }; // with any mcpApproval
+    return { ...p, files: p.files.map((f) => f.file), clientId: key }; // with any card answer
   };
   /** Saved messages on screen now, or once nothing is running (unless they're what's shown). */
   const show = (got: Saved, force = true) => {
@@ -158,12 +158,12 @@ export function useChatThread(
         void ctl.load(); // the saved conversation: real ids, the final text
       }
     },
-    send(text: string, photos: Photo[] = [], files: Attachment[] = [], mcpApproval?: McpApproval) {
+    send(text: string, photos: Photo[] = [], files: Attachment[] = [], answer?: CardAnswer) {
       const r = runner.current;
       if (!r) return;
       const key = newClientId();
       const queue = !busyNow() ? "none" : r.mode === "turns" ? "server" : "local";
-      payloads.current.set(key, { text, photos, files, mcpApproval });
+      payloads.current.set(key, { text, photos, files, ...answer });
       const cards: Card[] = photos.length
         ? [{ type: "photos", thumbs: photos.map((p) => p.thumb) }]
         : [];
@@ -202,7 +202,7 @@ export function useChatThread(
       if (!p.text && !p.photos.length && !p.files.length) return;
       payloads.current.delete(key);
       act({ type: "removed", key });
-      ctl.send(p.text, p.photos, p.files, p.mcpApproval);
+      ctl.send(p.text, p.photos, p.files, p);
     },
   };
   const live = useRef(ctl);
@@ -210,7 +210,7 @@ export function useChatThread(
   // Stable handlers for memoised messages and cards.
   const handlers = useMemo(
     () => ({
-      send: (t: string, p?: Photo[], f?: Attachment[], a?: McpApproval) =>
+      send: (t: string, p?: Photo[], f?: Attachment[], a?: CardAnswer) =>
         live.current.send(t, p, f, a),
       stop: () => live.current.stop(),
       cancel: (key: string) => live.current.cancel(key),

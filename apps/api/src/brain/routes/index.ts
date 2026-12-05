@@ -6,14 +6,16 @@ import type { McpStore } from "../mcp/store";
 import type { McpDeps } from "../mcp/types";
 import type { MemoryStore } from "../memory/store";
 import type { RunService } from "../runs/service";
+import type { StandingStore } from "../standing/store";
 import type { Luna } from "../types";
 import { codeFileRoutes } from "./files";
 import { loopRoutes } from "./loops";
 import { memoryRoutes } from "./memories";
 import { type RunBus, runRoutes } from "./runs";
 import { settingsRoutes } from "./settings";
+import { standingRoutes } from "./standing";
 
-/** All the brain's web routes (memories, settings, loops, runs, files made by code, MCP servers). */
+/** All the brain's web routes (memories, settings, loops, runs, code files, MCP, standing orders). */
 export function brainRoutes(
   db: Db,
   b: {
@@ -24,6 +26,7 @@ export function brainRoutes(
     pollMs?: number;
     deps?: { luna: Pick<Luna, "containerFile"> }; // fetches files the code interpreter made
     mcp?: { store: McpStore; deps: McpDeps }; // the person's own MCP servers
+    standing?: { store: StandingStore }; // standing orders
   },
 ) {
   const app = new Hono();
@@ -33,5 +36,6 @@ export function brainRoutes(
   app.route("/", runRoutes(db, b.runs, b.bus, b.pollMs));
   app.route("/", codeFileRoutes(db, b.deps?.luna));
   if (b.mcp) app.route("/", mcpRoutes(db, b.mcp.store, b.mcp.deps));
+  if (b.standing) app.route("/", standingRoutes(db, b.standing.store));
   return app;
 }

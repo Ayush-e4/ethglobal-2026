@@ -1,10 +1,11 @@
 "use client";
 
-import type { McpApproval } from "@app/shared";
+import type { McpApproval, StandingAnswer } from "@app/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Attachment } from "@/lib/files";
 import type { Photo } from "@/lib/photos";
 import { useSession } from "@/lib/session";
+import type { CardAnswer } from "@/lib/thread-types";
 import { NOT_HERE, useChatThread } from "@/lib/useChatThread";
 import { useStickToBottom } from "@/lib/useStickToBottom";
 import { LoadError, ToChat } from "../LoadError";
@@ -35,18 +36,19 @@ export function ChatThread({ chatId }: { chatId: string }) {
 
   // Sending (a message, a suggestion, a card's choice) brings you to the bottom, to watch it go.
   const send = useCallback(
-    (text: string, photos: Photo[] = [], files: Attachment[] = [], answer?: McpApproval) => {
+    (text: string, photos: Photo[] = [], files: Attachment[] = [], answer?: CardAnswer) => {
       sendNow(text, photos, files, answer);
       requestAnimationFrame(() => toBottom(true));
     },
     [sendNow, toBottom],
   );
-  // A connected tool's Approve / Decline goes as a message carrying the answer.
+  // A connected tool's Approve / Decline, a standing order's Start / Not now: a message with it.
   const ctx = useMemo(
     () => ({
       chatId,
       isDemo: me?.isDemo ?? false,
-      onApproval: (text: string, a: McpApproval) => send(text, [], [], a),
+      onApproval: (text: string, a: McpApproval) => send(text, [], [], { mcpApproval: a }),
+      onStanding: (text: string, a: StandingAnswer) => send(text, [], [], { standingOrder: a }),
     }),
     [chatId, me?.isDemo, send],
   );

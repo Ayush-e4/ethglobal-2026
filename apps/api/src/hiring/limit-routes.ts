@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import type { Address } from "viem";
 import { z } from "zod";
 import { currentUser } from "../auth/current";
+import { standingTerms } from "../brain/standing/terms";
 import { chatStore } from "../chats/store";
 import type { Db } from "../db/client";
 import { limits, lookups, merchants, payRequests, quotes, type User } from "../db/schema";
@@ -12,8 +13,12 @@ import { ApprovalSchema, type WalletApprovals, WalletOpError } from "../wallet/o
 import type { WalletService } from "../wallet/service";
 import { LOOKUP_TERMS } from "./limits";
 import type { HiringService } from "./service";
+import { standingFor } from "./standing-limit";
 
-const Prepare = z.object({ payee: z.string().regex(/^0x[0-9a-fA-F]{40}$/) });
+const Prepare = z.object({
+  payee: z.string().regex(/^0x[0-9a-fA-F]{40}$/),
+  standingOrderId: z.uuid().optional(), // a standing order's limit: on its own terms
+});
 const Run = z.object({ opId: z.uuid(), response: ApprovalSchema });
 
 /**
@@ -22,7 +27,8 @@ const Run = z.object({ opId: z.uuid(), response: ApprovalSchema });
  * POST /chats/:id/limits { opId, response } → the wallet sets the limit on Hedera.
  * GET /chats/:id/limits lists the chat's live limits.
  * Only for an agent that quoted in this chat, on our standard terms, or a lookup agent this chat
- * asked something, on the small lookup terms; always for our concierge's key.
+ * asked something, on the small lookup terms, or a standing order's agent, on that order's terms
+ * (what is left of its budget, its cost per run, until its end); always for our concierge's key.
  */
 export function limitRoutes(
   db: Db,
@@ -67,6 +73,11 @@ export function limitRoutes(
     if (w?.status !== "ready")
       return c.json({ error: "no_wallet", message: "Your Face ID wallet isn't ready yet." }, 409);
     const payee = body.data.payee.toLowerCase();
+    const order = body.data.standingOrderId
+      ? await standingFor(db, user.id, chat.id, body.data.standingOrderId, payee)
+      : null;
+    if (body.data.standingOrderId && !order)
+      return c.json({ error: "unknown_agent", message: "That standing order isn't waiting." }, 409);
     const quoted = await db
       .select({ key: quotes.key })
       .from(quotes)
@@ -90,9 +101,12 @@ export function limitRoutes(
             .innerJoin(merchants, eq(merchants.userId, payRequests.merchantUserId))
             .where(and(eq(payRequests.payerChatId, chat.id), eq(merchants.address, payee)))
             .limit(1);
-    if (quoted.length === 0 && asked.length === 0 && paying.length === 0)
+    if (!order && quoted.length === 0 && asked.length === 0 && paying.length === 0)
       return c.json({ error: "unknown_agent", message: "That agent hasn't quoted here." }, 409);
-    const p = hiring.newLimit(payee as Address, asked.length > 0 ? LOOKUP_TERMS : undefined);
+    const p = hiring.newLimit(
+      payee as Address,
+      order ? standingTerms(order, new Date()) : asked.length > 0 ? LOOKUP_TERMS : undefined,
+    );
     const registry = hiring.registryAddress;
     const allowance = await chain.allowance(w.address as Address, registry);
     try {

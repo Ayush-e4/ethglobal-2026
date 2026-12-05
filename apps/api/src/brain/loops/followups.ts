@@ -1,3 +1,4 @@
+import type { Card } from "@app/shared";
 import { and, desc, eq, gt, gte, ne, sql } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { chats, followups, messages, openLoops } from "../../db/schema";
@@ -40,11 +41,12 @@ export type Gate = {
 
 /** Puts an unprompted message in the loop's chat (or the latest one) and, if linked, Telegram. */
 export async function deliver(
-  d: FollowupDeps,
+  d: Pick<FollowupDeps, "db" | "notify">,
   userId: string,
   chatId: string | null,
   text: string,
   runId?: string,
+  cards: Card[] = [], // shown in the app; Telegram gets the text
 ) {
   const { db } = d;
   if (!chatId) {
@@ -63,7 +65,7 @@ export async function deliver(
   if (!chatId) throw new Error("no chat to deliver to");
   const [msg] = await db
     .insert(messages)
-    .values({ chatId, role: "assistant", text, followup: true, runId: runId ?? null })
+    .values({ chatId, role: "assistant", text, cards, followup: true, runId: runId ?? null })
     .returning();
   await db.update(chats).set({ updatedAt: new Date() }).where(eq(chats.id, chatId));
   const told = d.notify ? await d.notify(userId, chatId, text).catch(() => false) : false;

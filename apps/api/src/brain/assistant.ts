@@ -11,6 +11,7 @@ import { marketNote } from "./market-note";
 import { approvalResponse, settleApprovals } from "./mcp/items";
 import { personTools } from "./mcp/tools";
 import { getSettings } from "./settings";
+import { answerStanding } from "./standing/answer";
 import type { Concierge, ConciergeInput, Item } from "./types";
 import { capState } from "./usage";
 
@@ -64,6 +65,9 @@ export function lunaAssistant(d: BrainDeps): Concierge {
   const store = chatStore(db);
   const onMarket = marketNote(d.market?.market);
   return async (input: ConciergeInput) => {
+    // Start / Not now on a standing order card is answered by the server, with no model call.
+    if (input.standingOrder && d.standing)
+      return answerStanding(d.standing.deps, d.standing.store, input);
     const { context, text, emit, mcpApproval: approval } = input;
     const images = input.images ?? [];
     const files = input.files ?? [];

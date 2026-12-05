@@ -4,6 +4,7 @@ import type { Card } from "@app/shared";
 import { useEffect, useState } from "react";
 import { ApiError, api, usdc } from "@/lib/api";
 import { cancelled, withFaceId } from "@/lib/passkey";
+import { getStanding } from "@/lib/standing";
 import { CheckIcon, ShieldIcon } from "../icons";
 import type { CardCtx } from "./Cards";
 
@@ -18,28 +19,37 @@ export function LimitCard({ card, ctx }: { card: LimitCardData; ctx: CardCtx }) 
   const [state, setState] = useState<"idle" | "working" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
 
-  // Reopening the chat: a live limit for this agent means this card was already approved.
+  // Reopening the chat: a live limit for this agent means this card was already approved (for a
+  // standing order: it no longer waits for one, as an older limit may have run out).
   useEffect(() => {
     let stop = false;
-    api<Live[]>(`/chats/${ctx.chatId}/limits`)
-      .then((all) => {
-        const covered = all.some((l) => l.payee.toLowerCase() === card.payee.toLowerCase());
+    const order = card.standingOrderId;
+    (order
+      ? getStanding(order).then((o) => o.status !== "paused" && o.status !== "proposed")
+      : api<Live[]>(`/chats/${ctx.chatId}/limits`).then((all) =>
+          all.some((l) => l.payee.toLowerCase() === card.payee.toLowerCase()),
+        )
+    )
+      .then((covered) => {
         if (covered && !stop) setState((s) => (s === "idle" ? "done" : s));
       })
       .catch(() => {});
     return () => {
       stop = true;
     };
-  }, [ctx.chatId, card.payee]);
+  }, [ctx.chatId, card.payee, card.standingOrderId]);
 
   const approve = async () => {
     setState("working");
     setError(null);
     try {
       const path = `/chats/${ctx.chatId}/limits`;
-      await withFaceId(`${path}/face-id`, { payee: card.payee }, path);
+      const order = card.standingOrderId;
+      await withFaceId(`${path}/face-id`, { payee: card.payee, standingOrderId: order }, path);
       setState("done");
-      ctx.onReply(card.reply);
+      // A standing order's limit starts it (Start, sent again); anything else carries on in words.
+      if (order && ctx.onStanding) ctx.onStanding(card.reply, { id: order, start: true });
+      else ctx.onReply(card.reply);
     } catch (err) {
       setState("idle");
       setError(
@@ -70,12 +80,15 @@ export function LimitCard({ card, ctx }: { card: LimitCardData; ctx: CardCtx }) 
         Up to <strong className="font-mono">{usdc(card.budgetUnits)} USDC</strong> in fees from your
         wallet, at most <span className="font-mono">{usdc(card.capUnits)}</span> a payment, only to{" "}
         <strong>{card.agentName}</strong>, for {card.hours} hours. Hedera enforces it: nobody can
-        spend past it, and you can still undo each payment during its window.
+        spend past it
+        {card.standingOrderId ? "." : ", and you can still undo each payment during its window."}
       </p>
       <p className="text-[13px] leading-relaxed text-[#5C3A00]">
-        {state === "done"
-          ? `Nothing moves yet: each job's fee goes into escrow first, and ${card.agentName} is paid only after the work is done.`
-          : "Approving only sets the ceiling; no money moves until you choose a job. It takes one Face ID check."}
+        {card.standingOrderId
+          ? `This is your standing order's budget. Approving starts it: each run pays ${card.agentName} its test USDC fee within this limit, and you can stop it any time.`
+          : state === "done"
+            ? `Nothing moves yet: each job's fee goes into escrow first, and ${card.agentName} is paid only after the work is done.`
+            : "Approving only sets the ceiling; no money moves until you choose a job. It takes one Face ID check."}
       </p>
       {state === "done" ? (
         <p role="status" className="flex items-center gap-2 text-sm font-semibold text-ok">

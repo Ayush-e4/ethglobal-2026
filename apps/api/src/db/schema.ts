@@ -280,6 +280,7 @@ export * from "./mcp-schema";
 export * from "./oauth-schema";
 // The market's records: agents' signed listings and deliveries, receipts, ratings, disputes.
 export * from "./records-schema";
+export * from "./standing-schema"; // standing orders: a lookup agent paid on a schedule
 export * from "./travel-schema";
 // Face ID approvals waiting to be signed.
 export * from "./wallet-ops-schema";

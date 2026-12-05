@@ -1,6 +1,13 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { agentRuns, type Memory, type OpenLoop, openLoops, type UserSettings } from "../db/schema";
+import {
+  agentRuns,
+  type Memory,
+  type OpenLoop,
+  openLoops,
+  standingOrders,
+  type UserSettings,
+} from "../db/schema";
 import { devItem } from "./items";
 import type { LoopStore } from "./loops/store";
 import { searchMemories, searchSummaries } from "./memory/search";
@@ -103,6 +110,16 @@ export async function turnContextItem(
     .orderBy(desc(agentRuns.createdAt))
     .limit(3);
   const running = tasks.filter((t) => t.status === "queued" || t.status === "running");
+  const orders = await d.db
+    .select()
+    .from(standingOrders)
+    .where(
+      and(
+        eq(standingOrders.userId, o.userId),
+        inArray(standingOrders.status, ["active", "paused"]),
+      ),
+    )
+    .limit(5);
   const parts = [
     `Now: ${when} (${tz}${o.settings.timezone ? "" : ", timezone unknown"}).`,
     due.length
@@ -120,6 +137,9 @@ export async function turnContextItem(
     o.market ?? "",
     running.length
       ? `Tasks running in the background:\n${running.map((t) => `- [${t.id}] ${t.title} (${t.status})`).join("\n")}`
+      : "",
+    orders.length
+      ? `The person's standing orders (paid checks on a schedule):\n${orders.map((s) => `- [${s.id}] ${s.title} (${s.status}, ${s.runs} runs${s.lastText ? `, last: ${s.lastText}` : ""})`).join("\n")}`
       : "",
   ].filter(Boolean);
   return devItem(parts.join("\n\n"));

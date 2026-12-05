@@ -1,4 +1,4 @@
-import type { McpApproval } from "@app/shared";
+import type { McpApproval, StandingAnswer } from "@app/shared";
 import type { ChatMessage, ChatSummary } from "./api";
 import type { MemoryEvent, RunRef } from "./brain";
 import type { Attachment } from "./files";
@@ -67,11 +67,16 @@ export type ThreadAction =
   | { type: "batch"; actions: ThreadAction[] };
 
 /** What a message was sent with: kept to send it later (held here) or again (Try again). */
-export interface Payload {
+export interface Payload extends CardAnswer {
   text: string;
   photos: Photo[];
   files: Attachment[];
+}
+
+/** An answer to a card, sent with the message: the server writes its words. */
+export interface CardAnswer {
   mcpApproval?: McpApproval; // Approve / Decline on a connected tool's card
+  standingOrder?: StandingAnswer; // Start / Not now on a standing order card
 }
 
 /** GET /chats/:id: the chat and its saved messages. */
