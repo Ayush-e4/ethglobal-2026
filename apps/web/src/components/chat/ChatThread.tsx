@@ -161,7 +161,7 @@ export function ChatThread({ chatId }: { chatId: string }) {
         if (pending) {
           sessionStorage.removeItem(PENDING_KEY(chatId));
           const p = readPending(pending);
-          void send(p.text, p.photos, p.files);
+          void resend.current(p.text, p.photos, p.files);
         }
       })
       .catch((err) => {
@@ -173,7 +173,7 @@ export function ChatThread({ chatId }: { chatId: string }) {
       live = false;
       abort.current?.abort();
     };
-  }, [chatId, send, attempt]);
+  }, [chatId, attempt]); // `send` is read through a ref: its identity must never reload the chat
 
   // Agents finish later (a delivery, a fare drop, a payment to review) and the server posts it
   // here: look for new messages every few seconds while this chat is open and idle.
