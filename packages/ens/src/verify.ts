@@ -6,13 +6,14 @@ import { interopAddress, registrationKey } from "./erc7930";
 import { cleanName } from "./names";
 import { HEDERA_CHAIN_ID, PAYMENT_KEY, parsePaymentPreference } from "./payment";
 import type { EnsReads } from "./reader";
+import { sealKeyCheck } from "./seal-key";
 
 /** The ERC-8004 registry, as far as the verifier reads it. */
 export interface RegistryReads {
   ownerOf(agentId: bigint): Promise<Address>;
 }
 
-export type CheckId = "name" | "key" | "registration" | "owner" | "consent" | "payment";
+export type CheckId = "name" | "key" | "registration" | "owner" | "consent" | "payment" | "seal";
 export interface Check {
   id: CheckId;
   /** true: passed. false: contradicted. null: couldn't be checked (a lookup failed). */
@@ -43,6 +44,8 @@ export interface VerifyInput {
   /** The chain the name's records are on (default Sepolia): ENSIP-28 binds consent to it. */
   recordsChainId?: number;
   now?: number; // unix seconds
+  /** The fingerprint of the sealing key the buyer will use: checked against the name's record. */
+  sealFingerprint?: string;
 }
 
 const attempt = async <T>(f: () => Promise<T>): Promise<{ v: T } | null> => {
@@ -141,6 +144,10 @@ export async function verifyAgentName(
 
   checks.push(await consentCheck(d.ens, name, input.signer, recordsChainId, input.now));
   checks.push(await paymentCheck(d.ens, name));
+  if (input.sealFingerprint) {
+    const { state: _state, ...check } = await sealKeyCheck(d.ens, name, input.sealFingerprint);
+    checks.push(check);
+  }
 
   const required = checks.filter((c) => c.required);
   const bad = required.find((c) => c.ok === false);

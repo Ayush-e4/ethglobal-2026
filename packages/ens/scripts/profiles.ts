@@ -1,4 +1,5 @@
 import { type AgentProfile, agentEnsName } from "@app/ens";
+import { fingerprint } from "@app/seal";
 import { formatUnits } from "viem";
 import { need } from "./lib";
 
@@ -15,7 +16,9 @@ interface ListedAgent {
 interface AgentPage {
   hederaAccount: string | null;
   erc8004: { agentId: string } | null;
-  signedListing: { record: { endpoint?: string; hederaAccount?: string } } | null;
+  signedListing: {
+    record: { endpoint?: string; hederaAccount?: string; sealKey?: string };
+  } | null;
 }
 
 const get = async <T>(url: string): Promise<T> => {
@@ -56,6 +59,7 @@ export async function loadProfiles(parent: string): Promise<AgentProfile[]> {
       mcpUrl: process.env.MCP_URL ?? `${origin}/mcp`,
       agentId: page.erc8004?.agentId,
       usdcTokenId,
+      ...(record.sealKey ? { sealFingerprint: fingerprint(record.sealKey) } : {}),
     });
   }
   return out;

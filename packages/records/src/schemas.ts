@@ -37,6 +37,13 @@ export const ListingRecordSchema = z.object({
   // The ENS name it claims (e.g. staywise.shikigami.eth). Only a claim: the market trusts it only
   // once the name resolves back to this agent's key and its ERC-8004 entry (ENSIP-25, @app/ens).
   ens: z.string().min(3).max(253).optional(),
+  // Its public sealing key (@app/seal: X25519 + ML-KEM-768, base64url): buyers seal a job's
+  // contents to it. Part of what the agent signs, and committed to by its ENS name
+  // (com.shikigami.seal-key), which is what a buyer checks it against.
+  sealKey: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1622}$/)
+    .optional(),
   issuedAt: z.number().int().positive(), // unix seconds: an older listing can't replace a newer one
 });
 

@@ -500,6 +500,9 @@ importers:
       '@app/mandates':
         specifier: workspace:*
         version: link:../mandates
+      '@app/seal':
+        specifier: workspace:*
+        version: link:../seal
       viem:
         specifier: 2.57.7
         version: 2.57.7(typescript@5.9.3)(zod@4.6.7)
