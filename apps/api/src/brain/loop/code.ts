@@ -51,7 +51,27 @@ export function codeFiles(items: Item[]): { containerId: string; fileId: string;
             name: (a.filename || a.file_id).split("/").pop()?.slice(0, 120) || a.file_id,
           });
   }
-  return [...seen.values()];
+  return withoutAutoCopies([...seen.values()]);
+}
+
+const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
+const AUTO = /^cfile_[0-9a-f]+\.[a-z0-9]+$/i; // a plot shown by the code, named after its file id
+
+/**
+ * A chart the code both displayed and saved comes back twice: once as an automatic image named
+ * after its file id, once under the name the code gave it. Keep the named one.
+ */
+export function withoutAutoCopies<T extends { containerId: string; name: string }>(
+  files: T[],
+): T[] {
+  return files.filter(
+    (f) =>
+      !(AUTO.test(f.name) && IMAGE.test(f.name)) ||
+      !files.some(
+        (g) =>
+          g !== f && g.containerId === f.containerId && IMAGE.test(g.name) && !AUTO.test(g.name),
+      ),
+  );
 }
 
 /** Code containers expire after about 20 idle minutes, and their files with them. */

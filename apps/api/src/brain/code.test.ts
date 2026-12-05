@@ -5,6 +5,7 @@ import { createApp } from "../app";
 import { createSession, SESSION_COOKIE } from "../auth/session";
 import { chatStore } from "../chats/store";
 import { modelUsage, users } from "../db/schema";
+import { withoutAutoCopies } from "./loop/code";
 import { reply, say, setupBrain } from "./testkit";
 import type { Item } from "./types";
 
@@ -148,5 +149,18 @@ describe("code interpreter", () => {
     expect((await app.request("/code-files/cntr_a/cfile_1")).status).toBe(401);
     t.files.clear(); // the container expired
     expect((await app.request("/code-files/cntr_a/cfile_1", { headers: mine })).status).toBe(410);
+  });
+});
+
+describe("withoutAutoCopies", () => {
+  const f = (containerId: string, name: string) => ({ containerId, name });
+  it("drops the auto-saved copy of a plot the code also saved by name", () => {
+    expect(
+      withoutAutoCopies([f("c1", "cfile_69ab12.png"), f("c1", "growth.png"), f("c1", "data.csv")]),
+    ).toEqual([f("c1", "growth.png"), f("c1", "data.csv")]);
+  });
+  it("keeps an auto copy when it is the only image, or the named one is elsewhere", () => {
+    expect(withoutAutoCopies([f("c1", "cfile_69ab12.png"), f("c1", "data.csv")])).toHaveLength(2);
+    expect(withoutAutoCopies([f("c1", "cfile_69ab12.png"), f("c2", "growth.png")])).toHaveLength(2);
   });
 });

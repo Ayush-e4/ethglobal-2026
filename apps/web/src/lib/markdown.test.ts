@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBlocks, partialSafe, thinkingHeadline } from "./markdown";
+import { inlineParts, parseBlocks, partialSafe, thinkingHeadline, tidyLinks } from "./markdown";
 
 describe("parseBlocks", () => {
   it("reads paragraphs, lists and a lead-in line before a list", () => {
@@ -63,5 +63,57 @@ describe("thinkingHeadline", () => {
     expect(thinkingHeadline("**Checking pri")).toBe("Checking pri");
     expect(thinkingHeadline("just some thought")).toBe("just some thought");
     expect(thinkingHeadline("")).toBe("");
+  });
+});
+
+describe("tables", () => {
+  it("reads a header, its alignment and rows, padding short rows", () => {
+    const md = "Year | Balance\n|---|---:|\n| 1 | $1,072.29 |\n| 2 |\n\nAfter";
+    expect(parseBlocks(md)).toEqual([
+      {
+        kind: "table",
+        head: ["Year", "Balance"],
+        align: ["left", "right"],
+        rows: [
+          ["1", "$1,072.29"],
+          ["2", ""],
+        ],
+      },
+      { kind: "p", text: "After" },
+    ]);
+  });
+
+  it("leaves a lone rule or a mismatched rule as text", () => {
+    expect(parseBlocks("a | b\n---").map((b) => b.kind)).not.toContain("table");
+    expect(parseBlocks("a | b | c\n|---|---|").map((b) => b.kind)).not.toContain("table");
+  });
+});
+
+describe("links", () => {
+  it("drops a code container's paths and never loads an image", () => {
+    expect(tidyLinks("See ![Growth](sandbox:/mnt/data/g.png) here")).toBe("See  here");
+    expect(tidyLinks("[Download](sandbox:/mnt/data/a.csv)")).toBe("Download");
+    expect(tidyLinks("![a cat](https://x.test/cat.png)")).toBe("a cat");
+  });
+
+  it("reads http(s) links, bare or named, and nothing else", () => {
+    expect(inlineParts("Read [the docs](https://docs.test/a) now")).toEqual([
+      { kind: "text", text: "Read " },
+      { kind: "link", text: "the docs", href: "https://docs.test/a" },
+      { kind: "text", text: " now" },
+    ]);
+    expect(inlineParts("See https://hashscan.io/testnet/tx/1.")).toEqual([
+      { kind: "text", text: "See " },
+      { kind: "link", text: "hashscan.io/testnet/tx/1", href: "https://hashscan.io/testnet/tx/1" },
+      { kind: "text", text: "." },
+    ]);
+    expect(inlineParts("[x](javascript:alert(1))")).toEqual([
+      { kind: "text", text: "[x](javascript:alert(1))" },
+    ]);
+    expect(inlineParts("**bold** and `https://in.code`")).toEqual([
+      { kind: "bold", text: "bold" },
+      { kind: "text", text: " and " },
+      { kind: "code", text: "https://in.code" },
+    ]);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * The little Markdown the assistant writes, as blocks the chat draws itself (never raw HTML):
- * paragraphs, "-" and "1." lists, headings, fenced code. While a reply streams, `partialSafe`
+ * paragraphs, "-" and "1." lists, headings, fenced code, tables. While a reply streams, `partialSafe`
  * first tidies its unfinished end so nothing flickers: an open code fence is closed, a list
  * marker with nothing after it waits, and a half-written **bold** or `code` is closed.
  */
@@ -10,7 +10,32 @@ export type Block =
   | { kind: "h"; text: string }
   | { kind: "ul"; items: string[] }
   | { kind: "ol"; items: string[]; start: number }
-  | { kind: "code"; lang: string; text: string };
+  | { kind: "code"; lang: string; text: string }
+  | { kind: "table"; head: string[]; align: Align[]; rows: string[][] };
+
+export type Align = "left" | "right" | "center";
+
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
+const alignOf = (rule: string): Align =>
+  rule.startsWith(":") && rule.endsWith(":") ? "center" : rule.endsWith(":") ? "right" : "left";
+
+/**
+ * A code container's own paths (`sandbox:/mnt/data/…`) mean nothing outside it, and images are
+ * never loaded from model text: `![alt](…)` becomes its alt text, a sandbox link its label.
+ */
+export function tidyLinks(text: string): string {
+  return text
+    .replace(/!\[([^\]]*)\]\(sandbox:[^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\(sandbox:[^)]*\)/g, "$1")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1");
+}
 
 const FENCE = /^\s*```\s*([\w+-]*)\s*$/;
 const BULLET = /^\s*[-*•]\s+(.*)$/;
@@ -18,7 +43,7 @@ const NUMBER = /^\s*(\d{1,4})[.)]\s+(.*)$/;
 const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
 
 export function parseBlocks(input: string): Block[] {
-  const lines = input.replace(/\r\n?/g, "\n").split("\n");
+  const lines = tidyLinks(input).replace(/\r\n?/g, "\n").split("\n");
   const blocks: Block[] = [];
   let open: Block | null = null; // the paragraph or list being built
   const close = () => {
@@ -38,6 +63,25 @@ export function parseBlocks(input: string): Block[] {
     }
     if (!line.trim()) {
       close();
+      continue;
+    }
+    // A table: a row of cells, then a rule like |---|:---:|, then rows while lines have pipes.
+    const rule = lines[n + 1] ?? "";
+    if (
+      line.includes("|") &&
+      rule.includes("|") &&
+      TABLE_RULE.test(rule) &&
+      cells(rule).length === cells(line).length
+    ) {
+      close();
+      const head = cells(line);
+      const align = cells(rule).map(alignOf);
+      const rows: string[][] = [];
+      const padded = (row: string[]) => head.map((_, c) => row[c] ?? "");
+      n += 1;
+      while (n + 1 < lines.length && lines[n + 1].includes("|") && lines[n + 1].trim())
+        rows.push(padded(cells(lines[++n])));
+      blocks.push({ kind: "table", head, align, rows });
       continue;
     }
     const bullet = BULLET.exec(line);
@@ -70,6 +114,40 @@ export function parseBlocks(input: string): Block[] {
   }
   close();
   return blocks;
+}
+
+export type Inline =
+  | { kind: "text"; text: string }
+  | { kind: "bold"; text: string }
+  | { kind: "code"; text: string }
+  | { kind: "link"; text: string; href: string };
+
+const INLINE = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>()]+)/g;
+const MD_LINK = /^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/;
+const shortUrl = (href: string) => {
+  const s = href.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  return s.length > 48 ? `${s.slice(0, 47)}…` : s;
+};
+
+/** A line's **bold**, `code` and links. Links are http(s) only; anything else stays text. */
+export function inlineParts(text: string): Inline[] {
+  const out: Inline[] = [];
+  for (const part of text.split(INLINE)) {
+    if (!part) continue;
+    const link = MD_LINK.exec(part);
+    if (link) out.push({ kind: "link", text: link[1], href: link[2] });
+    else if (/^https?:\/\//.test(part)) {
+      const trail = /[.,;:!?'"]+$/.exec(part)?.[0] ?? ""; // a sentence's end isn't the link's
+      const href = part.slice(0, part.length - trail.length);
+      out.push({ kind: "link", text: shortUrl(href), href });
+      if (trail) out.push({ kind: "text", text: trail });
+    } else if (part.length > 4 && part.startsWith("**") && part.endsWith("**"))
+      out.push({ kind: "bold", text: part.slice(2, -2) });
+    else if (part.length > 2 && part.startsWith("`") && part.endsWith("`"))
+      out.push({ kind: "code", text: part.slice(1, -1) });
+    else out.push({ kind: "text", text: part });
+  }
+  return out;
 }
 
 /** Text outside `code` spans, to count markers in. */
