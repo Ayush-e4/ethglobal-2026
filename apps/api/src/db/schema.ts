@@ -259,6 +259,8 @@ export type Limit = typeof limits.$inferSelect;
 export type Chat = typeof chats.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 
+// Public requests for quotes: how many bid, who won, a hash of the bids.
+export * from "./auction-schema";
 // The brain: transcript items, memory, loops, runs, settings, usage.
 export * from "./brain-schema";
 // The (mock) card issuer's ledger: agents pay hotels and airlines with one-time cards.

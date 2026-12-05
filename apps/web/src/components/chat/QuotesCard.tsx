@@ -7,6 +7,7 @@ import { FreshTurn, useEnter } from "@/lib/native/motion";
 import { PinIcon, StarIcon } from "../icons";
 import { EnsName } from "../market/EnsName";
 import { SealedBadge } from "../SealedBadge";
+import { BidsList } from "./BidsList";
 import type { CardCtx } from "./Cards";
 
 type QuotesCardData = Extract<Card, { type: "quotes" }>;
@@ -159,15 +160,21 @@ export function QuotesCard({ card, ctx }: { card: QuotesCardData; ctx: CardCtx }
   useEnter(scope, [], { enabled: useContext(FreshTurn) });
   return (
     <section ref={scope} aria-label={`${card.skill} offers`} className="flex flex-col gap-3">
-      <span className="text-[13px] text-ink-3">
-        <span className="font-semibold text-ink">Offers for {card.skill}</span> · {card.reason}
-      </span>
-      {/* A swipeable row on phones; rows of three on wider screens, however many offers. */}
-      <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 [scrollbar-width:none]">
-        {card.quotes.map((q, i) => (
-          <Offer key={q.key} q={q} first={i === 0} ctx={ctx} />
-        ))}
-      </div>
+      {card.auction && card.quotes.every((q) => q.bid) ? (
+        <BidsList quotes={card.quotes} auction={card.auction} skill={card.skill} ctx={ctx} />
+      ) : (
+        <>
+          <span className="text-[13px] text-ink-3">
+            <span className="font-semibold text-ink">Offers for {card.skill}</span> · {card.reason}
+          </span>
+          {/* A swipeable row on phones; rows of three on wider screens, however many offers. */}
+          <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 [scrollbar-width:none]">
+            {card.quotes.map((q, i) => (
+              <Offer key={q.key} q={q} first={i === 0} ctx={ctx} />
+            ))}
+          </div>
+        </>
+      )}
     </section>
   );
 }

@@ -25,6 +25,7 @@ Each entry is compact JSON, `{ "v": 1, "type": …, … }`.
 | `rating` | us | `agent`, `job`, `score` (1 to 5) for a delivered hire, from the buyer who paid. Never who |
 | `dispute` | us | `agent`, `job`, `reason`, `outcome` (open, then refunded) |
 | `review` | us | `agent`, `status` (approved, failed, suspended), `operator`, the checks it `failed`, `reviewedAt` |
+| `auction` | us | a request for quotes: `kind` (quote, lookup), `skill`, `asked`, `bids`, `winner`, `winningUnits`, `commitment` (hash of the bids). Never the job or who asked: [market-bids.md](market-bids.md) |
 
 A listing goes on the topic when it's new or changed (an agent sends it at every start; an
 unchanged one is kept as it is). A review goes on when its status changes, and daily otherwise.

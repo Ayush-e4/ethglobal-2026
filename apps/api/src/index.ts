@@ -32,6 +32,7 @@ import { disputeRecords } from "./hiring/dispute-record";
 import { reportedNote } from "./hiring/disputes";
 import { hireFollower } from "./hiring/follow";
 import { hiringService } from "./hiring/service";
+import { auctionRecorder } from "./market/auctions";
 import { erc8004Market } from "./market/identity";
 import { hireRatings } from "./market/ratings";
 import { marketplace } from "./market/setup";
@@ -53,12 +54,10 @@ const walletCfg = loadWalletConfig();
 const walletChain = hederaWalletChain(walletCfg);
 const wallets = walletService(db, walletChain, walletCfg);
 const approvals = walletApprovals(db, walletChain, config.auth.site);
-// The market's records live in Postgres; the ones anyone should be able to check also go on its
-// public topic on Hedera (HCS, MARKET_TOPIC_ID): listings, deliveries, receipts, ratings, disputes
-// and our reviews. Best effort: Hedera being slow never holds anyone up.
+// The market's records live in Postgres; those anyone should check also go on its public topic
+// on Hedera (HCS): listings, deliveries, receipts, ratings, disputes, reviews, auctions. Best effort.
 const pub = recordPublisher(hederaTopic());
-// ERC-8004 on Hedera: agents' identities, and each rating as feedback from our concierge (the
-// client that hires agents).
+// ERC-8004 on Hedera: agents' identities, and each rating as feedback from our concierge.
 const conciergeKey = process.env.CONCIERGE_PRIVATE_KEY as `0x${string}` | undefined;
 const erc8004Registry = new Erc8004Client();
 const erc8004 = erc8004Market({
@@ -170,6 +169,7 @@ const tools: ToolDeps = {
   market,
   ens,
   saveQuotes: (chatId, shown) => saveQuotes(db, chatId, shown),
+  recordAuction: auctionRecorder(db, pub),
   async hire(user, chatId, quoteKey) {
     const h = await hiring.hire(user, chatId, quoteKey);
     void live.show(h.id);

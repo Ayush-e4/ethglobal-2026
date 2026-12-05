@@ -28,6 +28,7 @@ const all = [
   rec("listing", "l"),
   rec("rating", "r"),
   rec("lookup", "q"),
+  rec("auction", "a"),
 ];
 
 describe("filters", () => {
@@ -40,7 +41,8 @@ describe("filters", () => {
   });
   it("keeps what each chip names", () => {
     const ids = (f: Parameters<typeof filterRecords>[1]) => filterRecords(all, f).map((r) => r.id);
-    expect(ids("all")).toHaveLength(7);
+    expect(ids("all")).toHaveLength(8);
+    expect(ids("auctions")).toEqual(["a"]);
     expect(ids("hires")).toEqual(["h", "q"]);
     expect(ids("agents")).toEqual(["s"]);
     expect(ids("deliveries")).toEqual(["d"]);
@@ -48,7 +50,7 @@ describe("filters", () => {
     expect(ids("listings")).toEqual(["l"]);
   });
   it("counts per chip", () => {
-    expect(countsByFilter(all)).toMatchObject({ all: 7, hires: 2, agents: 1, payouts: 1 });
+    expect(countsByFilter(all)).toMatchObject({ all: 8, hires: 2, agents: 1, payouts: 1 });
   });
 });
 

@@ -75,7 +75,7 @@ describe("concierge tools", () => {
     const out = await runTool(deps, ctx, "get_quotes", { skill: "hotels", input: { iata: "GOI" } });
     expect(out.card).toMatchObject({ type: "quotes", skill: "hotels" });
     expect(out.result).toContain("Sea Breeze");
-    expect(out.result).toContain("0.02 USDC");
+    expect(out.result).toContain("0.02 test USDC");
     expect(out.result).toContain("INR 8400");
     expect(saved).toHaveLength(1); // only offers shown here can be hired from this chat
   });

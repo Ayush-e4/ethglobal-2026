@@ -4,6 +4,7 @@ import type { LiveProof, LiveRecord } from "@app/shared";
 export const FILTERS = [
   { id: "all", name: "All", kinds: null },
   { id: "hires", name: "Hires", kinds: ["hire", "lookup"] },
+  { id: "auctions", name: "Auctions", kinds: ["auction"] },
   { id: "agents", name: "Agents hiring agents", kinds: ["subhire"] },
   { id: "deliveries", name: "Deliveries", kinds: ["delivery"] },
   { id: "payouts", name: "Payouts", kinds: ["payout"] },

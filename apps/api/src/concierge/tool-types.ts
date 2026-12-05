@@ -1,12 +1,15 @@
 import type { Answer, Card } from "@app/shared";
 import type { User } from "../db/schema";
 import type { EnsService } from "../ens/service";
+import type { AuctionOutcome } from "../market/auctions";
 import type { Market, MarketAgent, MarketOffer } from "./market";
 
 /** What the tools can reach, and whose chat this is. */
 export interface ToolDeps {
   market: Market;
   saveQuotes: (chatId: string, offers: MarketOffer[]) => Promise<void>;
+  /** Makes an auction's outcome public (absent: not recorded). */
+  recordAuction?: (a: AuctionOutcome) => Promise<void>;
   hire: (
     user: User,
     chatId: string,

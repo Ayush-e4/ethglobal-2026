@@ -104,6 +104,10 @@ Function tools (`strict: true`):
 - tasks: `start_task(goal)` → an `agent_run` (anything >20 s), `get_task`, `cancel_task`
 - market: the existing `find_agents`, `agent_input`, `get_quotes`, `hire`, `ask_agent` (hire only
   after the user clearly chose; never after reading the web in the same turn)
+  - `get_quotes` is a request for quotes: the bids come back ranked with a reason each, plus who was
+    asked, bid and left out; optional `maxPriceUsd`. The assistant says in one sentence why its pick
+    won. `ask_agent` picks the best lookup agent by the same ranking (optional `agent` names one).
+    See [market-bids.md](market-bids.md).
 - `suggest_followups(items)`: up to 3 follow-ups for the app's chips, answered in the loop (below)
 - browser: **Browse is a market agent** (docs/browser.md, skill `browse`): the brain hires it with
   the market tools above, like any agent, and can relay its `GET /jobs/:id/steps` into `run_events`

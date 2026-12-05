@@ -192,6 +192,12 @@ export function marketOf(
       const all = (await agents(skill)).filter((a) => a.form);
       const quoting = rankAgents(all.filter((a) => a.kind !== "lookup")).slice(0, MAX_ASKED);
       const problems: string[] = [];
+      const declined: { agent: string; why: string }[] = []; // asked or skipped, and why
+      let asked = 0; // agents the request was actually sent to
+      const skip = (agent: string, why: string, line = `${agent}: ${why}`) => {
+        problems.push(line);
+        declined.push({ agent, why });
+      };
       if (quoting.length === 0)
         problems.push(
           all.length > 0
@@ -202,15 +208,16 @@ export function marketOf(
         quoting.map(async (agent) => {
           const filled = checkForm(agent.form as Form, input);
           if (!filled.ok) {
-            problems.push(`${agent.name}: ${filled.problems.join("; ")}`);
+            skip(agent.name, filled.problems.join("; "));
             return [];
           }
           // An agent that publishes a sealing key gets the form sealed to it: the request, and so
           // the reply, are unreadable to anything between us (docs/sealed-jobs.md).
           const seal: SealKey = await sealKeys(agent).catch(() => ({ status: "none" }));
           if (seal.status === "mismatch") {
-            problems.push(
-              `${agent.name}: its sealing key is not the one its ENS name commits to, so it wasn't asked.`,
+            skip(
+              agent.name,
+              "its sealing key is not the one its ENS name commits to, so it wasn't asked.",
             );
             return [];
           }
@@ -229,6 +236,7 @@ export function marketOf(
           if (call) url.searchParams.set("sealed", call.param);
           else
             for (const [k, v] of Object.entries(filled.values)) url.searchParams.set(k, String(v));
+          asked++;
           const got = await getJson(url, fetchImpl).catch(() => null);
           const body =
             call && got
@@ -241,7 +249,8 @@ export function marketOf(
                 })()
               : got;
           const reply = QuoteReplySchema.safeParse(body);
-          if (!reply.success) problems.push(`${agent.name} had nothing for that.`);
+          if (!reply.success)
+            skip(agent.name, "had nothing for that.", `${agent.name} had nothing for that.`);
           const sealed: MarketOffer["sealed"] = call
             ? seal.status === "verified"
               ? "verified"
@@ -259,8 +268,12 @@ export function marketOf(
         .filter((_, i) => ok[i])
         .map((o) => ({ ...o, key: o.key as `0x${string}` }));
       for (const name of new Set(offered.filter((_, i) => !ok[i]).map((o) => o.agent.name)))
-        problems.push(`${name}'s offers weren't signed by its key, so they're left out.`);
-      return { task, offers: rankOffers(offers), problems };
+        skip(
+          name,
+          "its offers weren't signed by its key, so they're left out.",
+          `${name}'s offers weren't signed by its key, so they're left out.`,
+        );
+      return { task, offers: rankOffers(offers), problems, asked, declined };
     },
   };
 }
