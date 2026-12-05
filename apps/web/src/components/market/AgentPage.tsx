@@ -5,9 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { type AgentPageView, ApiError, api, paidRating, usdc } from "@/lib/api";
 import { friendly } from "@/lib/errors";
 import { LoadError, quietButton } from "../LoadError";
+import { Books } from "./Books";
 import { EnsName } from "./EnsName";
 import { EnsSection } from "./EnsSection";
-import { Books } from "./Books";
 import { operatorLine, ReviewBadge } from "./ReviewBadge";
 
 const CHECK_NAMES: Record<string, string> = {
