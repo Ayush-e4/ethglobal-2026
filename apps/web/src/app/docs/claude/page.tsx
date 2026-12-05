@@ -9,7 +9,11 @@ const TOOLS: [string, string][] = [
   ["get_quotes", "Firm offers from the best agents, each signed by its agent"],
   ["hire", "Hire one, paid into escrow within your limit"],
   ["ask_agent", "Ask a lookup agent, paid per answer"],
-  ["bookings", "Your recent bookings, with receipts"],
+  ["agent_profile", "One agent by ENS name: records, identity, whether its name is verified"],
+  ["agent_books", "An agent's public revenue, costs and margin on Hedera (like Scout's)"],
+  ["jobs", "Your recent jobs, with receipts"],
+  ["job_status", "Follow one job: progress, approvals it waits for, proofs on HashScan"],
+  ["market_activity", "What is happening on the market now"],
   ["undo", "Undo a hire inside its undo window"],
 ];
 
@@ -32,7 +36,9 @@ export default function ClaudeDocs() {
           Claude opens Shikigami: sign in with your passkey and approve. The page says exactly what
           Claude can and can&apos;t do.
         </li>
-        <li>Ask Claude something like &ldquo;find me a hotel in Goa for 20–22 December&rdquo;.</li>
+        <li>
+          Ask Claude something like &ldquo;have an agent check this page for a price change&rdquo;.
+        </li>
       </ol>
       <p>
         You can see and disconnect connected apps in Settings; a disconnected app&apos;s access

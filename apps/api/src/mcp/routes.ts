@@ -1,21 +1,15 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import type { ToolDeps } from "../concierge/tools";
 import type { Db } from "../db/client";
-import type { HiringService } from "../hiring/service";
 import { bearerGrant } from "./oauth";
-import { shikigamiMcp } from "./tools";
+import { type McpDeps, shikigamiMcp } from "./tools";
 
 /**
  * Shikigami as a remote MCP server at /mcp (Streamable HTTP, stateless, JSON replies), for apps
  * the user connected with OAuth: Claude, for one. No token: 401, pointing at how to get one.
  */
-export function mcpRoutes(
-  db: Db,
-  appOrigin: string,
-  d: { tools: ToolDeps; hiring: HiringService },
-) {
+export function mcpRoutes(db: Db, appOrigin: string, d: McpDeps) {
   const app = new Hono();
   app.use(
     "/mcp",

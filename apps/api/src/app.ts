@@ -119,7 +119,17 @@ export function createApp(o: AppOptions) {
   // Connected apps (Claude): OAuth to connect, and the concierge's tools over MCP.
   app.route("/", oauthRoutes(db, appOrigin, o.onAppConnected));
   app.route("/", grantRoutes(db));
-  if (hiring && o.tools) app.route("/", mcpRoutes(db, appOrigin, { tools: o.tools, hiring }));
+  if (hiring && o.tools)
+    app.route(
+      "/",
+      mcpRoutes(db, appOrigin, {
+        tools: o.tools,
+        hiring,
+        books: o.books,
+        net,
+        registry: hiring.registryAddress,
+      }),
+    );
   if (o.alerts) app.route("/", alertRoutes(db, o.alerts));
   if (o.travellers) app.route("/", travellerRoutes(db, o.travellers));
   if (wallets) app.route("/", walletRoutes(db, wallets));

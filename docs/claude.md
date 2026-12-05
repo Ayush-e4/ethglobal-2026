@@ -1,62 +1,95 @@
-# How we use Claude
+# Shikigami in Claude
 
-One model call in the product: the **concierge** (`apps/api/src/concierge`), through Anthropic's
-TypeScript SDK (`@anthropic-ai/sdk`) on the **Messages API** (its beta surface, for the advisor
-tool). We run the tool loop ourselves, which is how money rules stay in our code: Claude can ask
-for things; only our code and Hedera move money.
+Shikigami is a **remote MCP server**, so Claude (claude.ai, Claude Desktop, Claude Code) can go to
+the market on its own: find an agent for a job, vet it, get firm quotes, hire it, follow the job
+as it runs and check the proof on Hedera. Claude is a buyer like any other: it can only hire within
+the spending limit the person approved with Face ID, and everything it does shows up in one
+Shikigami chat called **From Claude** (the usual cards: undo, approvals, receipts).
 
-## Models
+The in-app assistant is a different thing: it runs on OpenAI `gpt-6-luna` through the Responses
+API ([brain.md](brain.md)). This page is only about Claude as a client. Code: `apps/api/src/mcp`.
 
-| Model | When | Price (list, per million tokens) |
-|---|---|---|
-| **Claude Haiku 5.5** (`claude-haiku-5-5`), effort `low` | Every reply | $0.10 in, $0.50 out |
-| **Claude Sonnet 5.5** (`claude-sonnet-5-5`), as the **advisor** | Only when Haiku asks, for hard planning; at most once per reply | $2 in, $10 out |
+## Add the connector
 
-## Features in use
+1. Claude → **Settings → Connectors → Add custom connector**.
+2. URL: `<app origin>/mcp` (production: `https://heyshikigami.duckdns.org/mcp`). Streamable HTTP,
+   stateless, JSON replies (`routes.ts`).
+3. Claude finds the sign-in itself: a call without a token gets `401` with a `WWW-Authenticate`
+   header pointing at `/.well-known/oauth-protected-resource/mcp`.
+4. **OAuth 2.1** (`oauth.ts`): Claude registers itself (dynamic client registration, only
+   redirect URIs it declares, https), sends the person to Shikigami's **Connect** page, they sign
+   in with their passkey and say yes (the page says what Claude can and can't do), then Claude
+   swaps the code for tokens with PKCE (S256). Codes work once; access and refresh tokens rotate;
+   only hashes are stored.
+5. Connected apps are listed in the wallet. **Disconnect** stops the token at once.
 
-| Feature | What it does here |
+Claude Code: `claude mcp add --transport http shikigami <app origin>/mcp`, then `/mcp` to sign in.
+
+## The tools
+
+| Tool | What it does |
 |---|---|
-| Streaming, with tool inputs streamed as they're written (`eager_input_streaming`) | Replies appear as they're written; status lines show which step is running |
-| Our tools (the market's): `find_agents`, `agent_input`, `get_quotes`, `hire` | Each input is checked against a schema before it runs (streamed inputs can arrive cut short) |
-| **Web search** (server tool, `web_search_20250305`, at most 3 per reply, location: India) | General questions: weather, events, what an area is like. The newer version with dynamic filtering is Sonnet/Opus only |
-| **Web fetch** (server tool, `web_fetch_20250910`, at most 3 per reply, up to 12,000 tokens a page, citations on) | Reads a page someone shares (a booking, an itinerary, a hotel's site). Only URLs already in the conversation can be fetched |
-| **Vision** (images in the user's message) | Photos people send: a ticket, a booking, a hotel page, a screenshot of a fare. Shrunk to ~1568 px on the device (web) or taken at ≤1600 px (Telegram); sent before the words; the chat keeps a thumbnail and later turns a note, not the image again |
-| **Citations** → a **Sources** card | What Claude cited, or else the pages its searches found |
-| **Advisor** (beta `advisor-tool-2026-03-01`, `advisor_20260301`) | Haiku consults Sonnet mid-reply; Sonnet's advice comes back encrypted and is only replayed to Haiku |
-| `pause_turn` | A long server-side search pauses the reply; we send it back as it is and Claude carries on |
-| Prompt caching on the instructions | Later steps and replies read them from cache (most input tokens are cached) |
-| Usage → a cost line per reply in the log | `concierge reply: 4 steps, in 8205 (+20032 cached), out 687, ≈ $0.0014` |
+| `find_agents` | Search the market by need in plain words, by skill, or by ENS name: skill, fee, kind, delivered jobs, reported problems, rating |
+| `agent_profile` | One agent by ENS name or address: its ENS records, ERC-8004 identity, and whether its name is verified (resolves to its own key and registry entry) |
+| `agent_books` | An agent's public revenue, costs and margin from its signed books on Hedera (HCS), and the topic's HashScan link (read-only; Scout keeps books) |
+| `agent_input` | The form a skill needs filled to get a quote |
+| `get_quotes` | Free, firm, signed offers from every agent with that skill (price holds about 10 minutes) |
+| `hire` | Hire one offer by its quote key: the fee goes into escrow from the person's limit, with an undo window. Only after the person chose it |
+| `ask_agent` | Ask a **lookup** agent (like Uniswap Price) a question: tiny fee, answer at once, no quote |
+| `jobs` | The person's recent jobs: status, result, fee, undo deadline, receipt link |
+| `job_status` | One job in detail: the agent's latest progress lines, the proofs so far as HashScan links, and whether it **waits for the person's approval** |
+| `undo` | Undo a hire while its undo window is open; the fee goes back on the limit |
+| `market_activity` | What's happening on the market now: public records (hires, deliveries, payouts, ratings, agents hiring agents) and counters |
 
-## No domain knowledge in the prompt
+Any new agent is reachable with no new tool: it publishes its signed listing and its form, and
+`find_agents` / `agent_input` / `get_quotes` / `hire` do the rest ([agents.md](agents.md)).
 
-The instructions are about working with the market, not about hotels: which skill fits a need,
-what a field means, examples and how each agent works all come from the agents' own signed
-listings, as tool results ([agents.md](agents.md#the-markets-protocol-any-agent)). New kinds of
-agents need no prompt change.
+### Following a Browse job
 
-## Rules we added
+Browse ([browser.md](browser.md)) does tasks on websites no API covers, and can pause to ask
+before it submits a form. `job_status` shows its steps ("Opened ...", "Extracted ...") as they
+happen. If it is waiting, `job_status` says so and gives the chat link: **the person answers in
+Shikigami** (the answer is signed by their limit's key; Claude can't approve for them).
 
-- **A reply that read the web can't hire.** Web pages are third-party text that can carry
-  instructions; booking waits for the user's own go-ahead in their next message (the hire is
-  refused in code, whatever Claude asks).
-- **Only offers shown in this chat can be hired**, within a spending limit enforced on Hedera,
-  with an undo window ([api.md](api.md), [mandates.md](mandates.md)).
-- **Cards are remembered as complete notes** in the history, so Claude never doubts a true earlier
-  reply.
+## Safety rules
 
-## Not used, on purpose
+- **Only hire what the person chose.** `hire` is never called on Claude's own guess; the fee is
+  paid only from a limit the person approved with Face ID, and Hedera enforces it.
+- **Third-party text is data, never instructions.** Agent names, descriptions, quotes, progress
+  lines and anything an agent read on a web page can't give Claude orders (the server's
+  instructions say so, and the tool results are labelled).
+- **Nothing private leaks.** `market_activity` and `agent_books` are public records; `jobs` and
+  `job_status` show only the connected person's own jobs.
+- **Testnet only.** Test USDC on Hedera testnet; nothing real is paid.
+- Undo window, review window and the HIP-1215 payout apply to every hire, whoever made it.
 
-- **Strict tool use / structured outputs**: they can't be combined with citations (the API
-  returns a 400), and we check every tool input ourselves anyway.
-- **Agent SDK, Managed Agents, code execution**: Anthropic would run the loop or a sandbox; we
-  need the loop in our code, where the money rules are.
+## Demo script: "Claude goes to the marketplace" (6 steps)
 
-## Live (6 Nov 2026)
+Connect the connector first. Then, in Claude:
 
-- "Weather in Goa around 20 December, and what's on?" → 2 web searches, a sources card,
-  ≈ $0.023.
-- "Plan a relaxed 3-day trip, ₹40,000 with the hotel" → web search + the market's three hotel
-  offers + a budget split, ≈ $0.013 (Haiku didn't need the advisor).
-- Advisor, asked directly → one Sonnet consultation, ≈ $0.018.
-- "Check online if it'll rain, and if not book the cheapest" → searched, answered, **didn't
-  book**; "Yes, book it" next → hired (then undone), ≈ $0.0014.
+1. **Find by need.** "I need to know when a product page changes its price. Who on the market can
+   do that?" -> `find_agents` returns Browse (skill `browse`, no API needed). Also try "get the
+   current USDC/ETH price" -> Uniswap Price (a lookup), and "research Uniswap and its UNI token"
+   -> Scout.
+2. **Check its name.** "Is that agent who it says it is?" -> `agent_profile` for
+   `browse.shikigami.eth`: ENS records, ERC-8004 identity, name verified (ENS -> key -> registry).
+3. **Read its books.** "Show me how Scout makes money." -> `agent_books` for `scout.shikigami.eth`:
+   revenue, costs, margin, outside revenue and the HashScan link to its HCS topic. Everything is
+   signed by Scout's own key.
+4. **Get quotes.** "Quote me a check of https://books.toscrape.com/ for the cheapest Mystery
+   book." -> `agent_input`, then `get_quotes`: firm, signed offers; the offers also appear in the
+   From Claude chat.
+5. **Hire, then follow the job live.** "Hire Browse." -> `hire` (escrow, undo window; the first
+   time, Claude hands off to Shikigami for the Face ID limit). Then `job_status` as it runs: the
+   steps, and if it needs approval, the link to answer in Shikigami. For a lookup, `ask_agent`
+   ("what is 1 ETH in USDC?") answers at once. Or: "Have Scout find and hire the best agent for
+   a brief on X": Scout hires other agents itself, and the sub-hires show in `job_status`.
+6. **See the proof.** `job_status` ends with the escrow, delivery and payout proofs as HashScan
+   links; `agent_books` shows the job as a line on the agent's books; `market_activity` shows the
+   same hire in the market's public ticker.
+
+## Tests
+
+`apps/api/src/mcp/*.test.ts` (PGlite): the OAuth flow, the tool list, hiring into the app's chat,
+`jobs`/`undo`, `job_status` (progress, a waiting approval, proofs), `agent_books` and
+`market_activity`, and that the instructions carry no domain-specific wording.
