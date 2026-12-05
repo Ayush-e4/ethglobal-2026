@@ -1,5 +1,5 @@
 import type { Card } from "@app/shared";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { ConciergeReply, Item } from "../brain/types";
 import type { Db } from "../db/client";
 import { agentRuns, type Chat, chats, messageItems, messages } from "../db/schema";
@@ -46,8 +46,18 @@ export function chatStore(db: Db) {
         .from(messages)
         .where(eq(messages.chatId, chatId))
         .orderBy(asc(messages.createdAt)),
-    async add(chatId: string, role: "user" | "assistant", text: string, cards: Card[] = []) {
-      const [m] = await db.insert(messages).values({ chatId, role, text, cards }).returning();
+    /** `at`: when it was said, if not now (a queued chat's reply goes right after its question). */
+    async add(
+      chatId: string,
+      role: "user" | "assistant",
+      text: string,
+      cards: Card[] = [],
+      at?: SQL,
+    ) {
+      const [m] = await db
+        .insert(messages)
+        .values({ chatId, role, text, cards, ...(at ? { createdAt: at } : {}) })
+        .returning();
       await db.update(chats).set({ updatedAt: new Date() }).where(eq(chats.id, chatId));
       if (!m) throw new Error("could not save the message");
       return m;
@@ -57,7 +67,7 @@ export function chatStore(db: Db) {
      * replay. The user's side (context note, message) hangs off the user's message, the model's
      * output off the reply. A reply without items (an error, a cap) is just text.
      */
-    async saveReply(chatId: string, reply: ConciergeReply) {
+    async saveReply(chatId: string, reply: ConciergeReply, at?: SQL) {
       const [m] = await db
         .insert(messages)
         .values({
@@ -66,6 +76,7 @@ export function chatStore(db: Db) {
           text: reply.text,
           cards: reply.cards,
           memoryIds: reply.memoryIds ?? [],
+          ...(at ? { createdAt: at } : {}),
         })
         .returning();
       if (!m) throw new Error("could not save the message");
