@@ -91,6 +91,13 @@ services:
       SCOUT_ACCOUNT_ID: ${SCOUT_ACCOUNT_ID:-}
       SCOUT_BOOKS_TOPIC_ID: ${SCOUT_BOOKS_TOPIC_ID:-}
       BUILDER_ACCOUNTS: ${BUILDER_ACCOUNTS:-}
+      # ENS (docs/ens.md): the agents claim <name>.<ENS_PARENT_NAME> in their listing; the API
+      # verifies names on Sepolia (SEPOLIA_RPC_URL; empty = a public RPC) and shows badges.
+      ENS_PARENT_NAME: ${ENS_PARENT_NAME:-}
+      SEPOLIA_RPC_URL: ${SEPOLIA_RPC_URL:-}
+      ENS_DISABLED: ${ENS_DISABLED:-}
+      ENS_ENFORCE: ${ENS_ENFORCE:-}
+      ENS_STRICT: ${ENS_STRICT:-}
     volumes:
       - agentdata:/app/apps/agents/.data
     restart: unless-stopped
