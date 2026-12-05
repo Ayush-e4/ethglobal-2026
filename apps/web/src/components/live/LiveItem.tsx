@@ -39,7 +39,10 @@ export function LiveItem({
   const left = e.endsAt ? Math.round((Date.parse(e.endsAt) - now) / 1000) : null;
   const counting = e.state === "now" && left !== null && left > 0;
   return (
-    <li data-live-id={e.id} className="relative flex gap-3 pb-5 last:pb-1">
+    <li
+      data-live-id={e.id}
+      className={`relative flex gap-3 pb-5 last:pb-1 ${e.state === "next" ? "is-next" : ""}`}
+    >
       {!last && (
         <span aria-hidden data-rail className="absolute top-9 bottom-0 left-4 w-px bg-line-2" />
       )}

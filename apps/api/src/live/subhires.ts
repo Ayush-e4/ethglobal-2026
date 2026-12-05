@@ -83,7 +83,7 @@ export const subHireEvents: LiveSource = async ({ db, chatId, net }) => {
       detail: "An agent paying an agent, through the same escrow.",
       amountUnits: r.amountUnits.toString(),
       direction: "out",
-      parent: `hire:${parent.id}`,
+      parent: `delivered:${parent.id}`, // it happens while the agent does the job
       proofs: [
         ...txProofs(net, r.hederaTx, "Escrow payment"),
         ...topicProofs(net, r.hcsSeq, r.hcsTx),

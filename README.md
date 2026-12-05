@@ -47,7 +47,7 @@ Built at ETHGlobal Mumbai 2026 with **Hedera** and **World**.
 
 Details: [docs/hedera.md](docs/hedera.md), [docs/x402.md](docs/x402.md),
 [docs/mandates.md](docs/mandates.md), [docs/public-records.md](docs/public-records.md),
-[docs/world-id.md](docs/world-id.md).
+[docs/world-id.md](docs/world-id.md), [docs/live.md](docs/live.md) (the live view: every step of a hire, with proof).
 
 ## Proof on testnet
 

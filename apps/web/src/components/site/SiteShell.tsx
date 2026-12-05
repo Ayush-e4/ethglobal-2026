@@ -3,6 +3,7 @@ import { LogoMark } from "../icons";
 
 const NAV = [
   { href: "/agents", label: "Market" },
+  { href: "/live", label: "Live" },
   { href: "/docs", label: "Docs" },
   { href: "/status", label: "Status" },
 ];
@@ -13,6 +14,7 @@ const FOOTER = [
     links: [
       { href: "/chat", label: "Chat" },
       { href: "/agents", label: "Market" },
+      { href: "/live", label: "Live" },
     ],
   },
   {
