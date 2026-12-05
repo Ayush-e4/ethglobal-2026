@@ -176,38 +176,50 @@ const IN_ESCROW = ["held", "delivered", "disputed"] as const;
  */
 export async function counters(db: Db, books = 0): Promise<LiveMarket["counters"]> {
   const n = async (q: Promise<{ n: number }[]>) => (await q)[0]?.n ?? 0;
-  const [agents, jobs, moved, held, subs, payouts, listings, receipts, deliveries, ratings, ds, rv] =
-    await Promise.all([
-      n(db.select({ n: count() }).from(agentReviews).where(eq(agentReviews.status, "approved"))),
-      n(
-        db
-          .select({ n: count() })
-          .from(hires)
-          .where(inArray(hires.status, ["held", "delivered", "released", "disputed", "refunded"])),
-      ),
+  const [
+    agents,
+    jobs,
+    moved,
+    held,
+    subs,
+    payouts,
+    listings,
+    receipts,
+    deliveries,
+    ratings,
+    ds,
+    rv,
+  ] = await Promise.all([
+    n(db.select({ n: count() }).from(agentReviews).where(eq(agentReviews.status, "approved"))),
+    n(
       db
-        .select({ v: sql<string>`coalesce(sum(${marketReceipts.amountUnits}), 0)::text` })
-        .from(marketReceipts),
-      db
-        .select({
-          v: sql<string>`coalesce(sum(${hires.feeUnits} + coalesce(${hires.priceUnits}, 0)), 0)::text`,
-        })
+        .select({ n: count() })
         .from(hires)
-        .where(inArray(hires.status, [...IN_ESCROW])),
-      n(
-        db
-          .select({ n: count() })
-          .from(marketReceipts)
-          .where(like(marketReceipts.task, `${SUBHIRE_PREFIX}%`)),
-      ),
-      n(db.select({ n: count() }).from(hires).where(eq(hires.status, "released"))),
-      n(db.select({ n: count() }).from(marketListings).where(isNotNull(marketListings.hcsSeq))),
-      n(db.select({ n: count() }).from(marketReceipts).where(isNotNull(marketReceipts.hcsSeq))),
-      n(db.select({ n: count() }).from(marketDeliveries).where(isNotNull(marketDeliveries.hcsSeq))),
-      n(db.select({ n: count() }).from(marketRatings).where(isNotNull(marketRatings.hcsSeq))),
-      n(db.select({ n: count() }).from(marketDisputes).where(isNotNull(marketDisputes.hcsSeq))),
-      n(db.select({ n: count() }).from(agentReviews).where(isNotNull(agentReviews.hcsSeq))),
-    ]);
+        .where(inArray(hires.status, ["held", "delivered", "released", "disputed", "refunded"])),
+    ),
+    db
+      .select({ v: sql<string>`coalesce(sum(${marketReceipts.amountUnits}), 0)::text` })
+      .from(marketReceipts),
+    db
+      .select({
+        v: sql<string>`coalesce(sum(${hires.feeUnits} + coalesce(${hires.priceUnits}, 0)), 0)::text`,
+      })
+      .from(hires)
+      .where(inArray(hires.status, [...IN_ESCROW])),
+    n(
+      db
+        .select({ n: count() })
+        .from(marketReceipts)
+        .where(like(marketReceipts.task, `${SUBHIRE_PREFIX}%`)),
+    ),
+    n(db.select({ n: count() }).from(hires).where(eq(hires.status, "released"))),
+    n(db.select({ n: count() }).from(marketListings).where(isNotNull(marketListings.hcsSeq))),
+    n(db.select({ n: count() }).from(marketReceipts).where(isNotNull(marketReceipts.hcsSeq))),
+    n(db.select({ n: count() }).from(marketDeliveries).where(isNotNull(marketDeliveries.hcsSeq))),
+    n(db.select({ n: count() }).from(marketRatings).where(isNotNull(marketRatings.hcsSeq))),
+    n(db.select({ n: count() }).from(marketDisputes).where(isNotNull(marketDisputes.hcsSeq))),
+    n(db.select({ n: count() }).from(agentReviews).where(isNotNull(agentReviews.hcsSeq))),
+  ]);
   return {
     agents,
     jobs,
