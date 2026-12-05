@@ -6,6 +6,7 @@ import type { Db } from "../db/client";
 import { type Hire, hires, marketAgents, quotes } from "../db/schema";
 import { agentFetcher } from "../net/agent-fetch";
 import { HireError } from "./errors";
+import { jobAuth } from "./job-token";
 
 /** The skill of the agent that browses websites for you (apps/agents/src/browser). */
 export const BROWSE_SKILL = "browse";
@@ -124,6 +125,7 @@ export function browseApprovals(d: {
     const have = seen.get(hire.id);
     if (have && now() - have.at < 1500) return have.list;
     const res = await getFor(hire)(`${hire.jobUrl}/steps`, {
+      headers: jobAuth(hire),
       signal: AbortSignal.timeout(5000),
     }).catch(() => null);
     // An agent that can't be reached for a moment: what we last saw stands.
@@ -208,6 +210,7 @@ export function browseApprovals(d: {
       const hire = await ofHire(hireId);
       if (!hire || hire.chatId !== chatId || !hire.jobUrl) return null;
       const steps = await getFor(hire)(`${hire.jobUrl}/steps`, {
+        headers: jobAuth(hire),
         signal: AbortSignal.timeout(5000),
       })
         .then((r) => (r.ok ? r.json() : null))
@@ -219,6 +222,7 @@ export function browseApprovals(d: {
       const fetchShot =
         d.fetchImpl ?? agentFetcher({}, endpoints.get(hire.id) ?? hire.jobUrl, MAX_SHOT_BYTES);
       const res = await fetchShot(`${hire.jobUrl}/steps/${seq}/shot`, {
+        headers: jobAuth(hire),
         signal: AbortSignal.timeout(8000),
       }).catch(() => null);
       if (!res?.ok) return null;

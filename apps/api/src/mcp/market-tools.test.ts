@@ -32,7 +32,9 @@ describe("Shikigami over MCP: following jobs and vetting agents", () => {
       done: false,
       waiting: [{ id: "a1", what: "Submit the form?" }],
     };
-    const fetchImpl = vi.fn(async () => Response.json(steps)) as unknown as typeof fetch;
+    const fetchImpl = vi.fn(async (_u: unknown, _i?: unknown) =>
+      Response.json(steps),
+    ) as unknown as typeof fetch;
     const s = await setup({ fetchImpl });
     const t = await token(s);
     await call(s.mcp, t, "hire", { quote: `0x${"ab".repeat(32)}` });
@@ -49,11 +51,24 @@ describe("Shikigami over MCP: following jobs and vetting agents", () => {
     });
     await s.db
       .update(hires)
-      .set({ jobUrl: "https://browse.example/jobs/0x1", payTx: "0.0.5@1800000000.000000001" })
+      .set({
+        jobUrl: "https://browse.example/jobs/0x1",
+        jobToken: "ab".repeat(32),
+        payTx: "0.0.5@1800000000.000000001",
+      })
       .where(eq(hires.id, h?.id ?? ""));
     const out = JSON.parse(
       (await call(s.mcp, t, "job_status", { job: h?.id })).content[0]?.text ?? "{}",
     );
+    // The agent's private steps are read with the job's token.
+    const sent = (fetchImpl as unknown as { mock: { calls: [string, { headers: unknown }][] } })
+      .mock.calls[0];
+    expect(sent?.[0]).toBe("https://browse.example/jobs/0x1/steps");
+    expect(
+      new Headers(sent?.[1].headers as ConstructorParameters<typeof Headers>[0]).get(
+        "authorization",
+      ),
+    ).toBe(`Bearer ${"ab".repeat(32)}`);
     expect(out).toMatchObject({ agent: "Browse", status: "held" });
     expect(out.progress).toEqual([
       "step: Opened https://books.toscrape.com/",

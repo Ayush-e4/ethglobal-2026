@@ -205,6 +205,9 @@ export const hires = pgTable(
     reviewUntil: at("review_until"), // after delivery: the buyer can report a problem until then
     bookingCancelledAt: at("booking_cancelled_at"), // the guest cancelled it afterwards
     jobUrl: text("job_url"),
+    // The agent's read token for this one job (a Browse job's steps, screenshots and answer).
+    // A capability: sent only to that job's agent, never shown to the app.
+    jobToken: text("job_token"),
     bookingRef: text("booking_ref"),
     note: text("note"),
     guestName: text("guest_name"), // who it's booked for, for its receipt and confirmation

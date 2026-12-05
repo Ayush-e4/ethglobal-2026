@@ -6,6 +6,7 @@ import type { ChatStore } from "../chats/store";
 import type { Db } from "../db/client";
 import { type Hire, hires } from "../db/schema";
 import { agentFetch } from "../net/agent-fetch";
+import { jobAuth } from "./job-token";
 
 const Rebook = z.object({
   from: z.number(),
@@ -100,7 +101,10 @@ export function hireFollower(
         return;
       }
       const res = hire.jobUrl
-        ? await agentFetch(hire.jobUrl, { signal: AbortSignal.timeout(10_000) }).catch(() => null)
+        ? await agentFetch(hire.jobUrl, {
+            headers: jobAuth(hire),
+            signal: AbortSignal.timeout(10_000),
+          }).catch(() => null)
         : null;
       const job = Job.safeParse(res?.ok ? await res.json() : null);
       // Delivered when Hedera says so (the agent marked our escrow delivered), not on its word.
@@ -142,7 +146,10 @@ export function hireFollower(
     } else if (hire.status === "disputed" && escrow.state === "refunded") {
       // The agent settled the buyer's report by giving the fee back.
       const res = hire.jobUrl
-        ? await agentFetch(hire.jobUrl, { signal: AbortSignal.timeout(10_000) }).catch(() => null)
+        ? await agentFetch(hire.jobUrl, {
+            headers: jobAuth(hire),
+            signal: AbortSignal.timeout(10_000),
+          }).catch(() => null)
         : null;
       const note = (
         (res?.ok ? await res.json().catch(() => null) : null) as { note?: string } | null
@@ -173,7 +180,10 @@ export function hireFollower(
   /** A watching agent's work after delivery: each rebook is told in the chat, once. */
   async function watchStep(hire: Hire) {
     const res = hire.jobUrl
-      ? await agentFetch(hire.jobUrl, { signal: AbortSignal.timeout(10_000) }).catch(() => null)
+      ? await agentFetch(hire.jobUrl, {
+          headers: jobAuth(hire),
+          signal: AbortSignal.timeout(10_000),
+        }).catch(() => null)
       : null;
     const job = Job.safeParse(res?.ok ? await res.json() : null);
     const w = job.success ? job.data.watch : undefined;

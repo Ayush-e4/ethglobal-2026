@@ -19,7 +19,7 @@ const ORIGIN = "http://localhost:3000";
 type Posted = { path: string; body: { approve: boolean; signature: `0x${string}` } };
 
 /** A browsing agent's job log, as `GET <jobUrl>/steps` serves it, and its answer endpoint. */
-function fakeAgent(o: { answer?: number; shot?: number[] } = {}) {
+function fakeAgent(o: { answer?: number; shot?: number[]; token?: string } = {}) {
   const state = {
     events: [
       { seq: 1, at: 1_800_000_000_000, type: "status", text: "Opening" },
@@ -38,8 +38,17 @@ function fakeAgent(o: { answer?: number; shot?: number[] } = {}) {
     done: false,
   };
   const posts: Posted[] = [];
-  const fetchImpl = (async (url: string, init?: { method?: string; body?: string }) => {
+  const seen: { path: string; auth: string | null }[] = [];
+  const fetchImpl = (async (
+    url: string,
+    init?: { method?: string; body?: string; headers?: Record<string, string> },
+  ) => {
     const path = url.replace(JOB, "");
+    const auth = init?.headers?.authorization ?? null;
+    seen.push({ path, auth });
+    // A private job: without its read token the agent shows no steps and no pictures.
+    if (o.token && init?.method !== "POST" && auth !== `Bearer ${o.token}`)
+      return Response.json({ error: "read_token_required" }, { status: 401 });
     if (init?.method === "POST") {
       posts.push({ path, body: JSON.parse(init.body ?? "{}") });
       return Response.json({ ok: true }, { status: o.answer ?? 200 });
@@ -49,16 +58,19 @@ function fakeAgent(o: { answer?: number; shot?: number[] } = {}) {
       return new Response(new Uint8Array(o.shot ?? [0xff, 0xd8, 0xff, 1]));
     return new Response("", { status: 404 });
   }) as unknown as typeof fetch;
-  return { state, posts, fetchImpl };
+  return { state, posts, seen, fetchImpl };
 }
 
-async function world(agent = fakeAgent(), skill = "browse") {
+async function world(agent = fakeAgent(), skill = "browse", jobToken: string | null = null) {
   const s = await setup("held");
   await s.db
     .update(marketAgents)
     .set({ skill, name: "Browse" })
     .where(eq(marketAgents.address, AGENT));
-  await s.db.update(hires).set({ jobUrl: JOB, agentName: "Browse" }).where(eq(hires.id, s.hire.id));
+  await s.db
+    .update(hires)
+    .set({ jobUrl: JOB, agentName: "Browse", jobToken })
+    .where(eq(hires.id, s.hire.id));
   const approvals = browseApprovals({
     db: s.db,
     concierge,
@@ -142,6 +154,26 @@ describe("a browsing agent's questions", () => {
       w.approvals.answer("00000000-0000-4000-8000-000000000000", w.hire.id, "aaaaaaaaaaaa", true),
     ).rejects.toThrow("No such job");
     expect(w.agent.posts).toEqual([]);
+  });
+});
+
+describe("a private job's read token", () => {
+  const TOKEN = "ab".repeat(32);
+
+  it("is sent with every read of the steps and the screenshot, and reads them", async () => {
+    const agent = fakeAgent({ token: TOKEN });
+    const { approvals, chat, hire } = await world(agent, "browse", TOKEN);
+    expect((await approvals.forChat(chat.id)).map((a) => a.id)).toEqual(["aaaaaaaaaaaa"]);
+    expect((await approvals.shot(chat.id, hire.id, "aaaaaaaaaaaa"))?.length).toBeGreaterThan(0);
+    const reads = agent.seen.filter((s) => s.path.startsWith("/steps"));
+    expect(reads.map((r) => r.path)).toContain("/steps/2/shot");
+    expect(reads.every((r) => r.auth === `Bearer ${TOKEN}`)).toBe(true);
+  });
+
+  it("without it (an old job) the agent shows nothing, and the chat just has no questions", async () => {
+    const { approvals, chat, hire } = await world(fakeAgent({ token: TOKEN }), "browse", null);
+    expect(await approvals.forChat(chat.id)).toEqual([]);
+    expect(await approvals.shot(chat.id, hire.id, "aaaaaaaaaaaa")).toBeNull();
   });
 });
 
