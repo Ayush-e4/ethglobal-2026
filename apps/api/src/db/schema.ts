@@ -1,4 +1,5 @@
 import type { Card } from "@app/shared";
+import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
@@ -78,36 +79,6 @@ export const passkeys = pgTable(
 
 export type WalletStatus = "creating" | "ready" | "failed";
 
-/** What a prepared Face ID approval is for, so its second step can be checked against it. */
-export type WalletOpMeta =
-  | {
-      kind: "limit";
-      chatId: string;
-      payee: string;
-      budgetUnits: string;
-      expiresAt: string; // ISO, the limit's
-    }
-  | { kind: "revoke"; limitId: string }
-  | { kind: "device"; passkeyId: string; add: boolean }; // let a device approve, or shut it out
-
-/**
- * A move a Face ID wallet is about to make: the batch, and the digest its passkey signs. Kept
- * here (not in memory) so an approval survives a restart; each one works once, for 5 minutes.
- */
-export const walletOps = pgTable("wallet_ops", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  wallet: text("wallet").notNull(),
-  calls: jsonb("calls").$type<{ to: string; value: string; data: string }[]>().notNull(),
-  deadline: bigint("deadline", { mode: "bigint" }).notNull(), // unix seconds
-  digest: text("digest").notNull(),
-  meta: jsonb("meta").$type<WalletOpMeta>().notNull(),
-  expiresAt: at("expires_at").notNull(),
-  usedAt: at("used_at"),
-});
-
 /**
  * Each passkey account's Face ID wallet on Hedera: a contract only its passkeys control. Made at
  * sign-up by the sponsor (which pays the gas and gives `giftUnits` of test USDC to start).
@@ -133,6 +104,7 @@ export const chats = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     travellerId: uuid("traveller_id"), // who this chat's bookings are for (travel-schema.ts)
+    memoryThrough: at("memory_through"), // memory was extracted from messages up to here
     createdAt: at("created_at").notNull().defaultNow(),
     updatedAt: at("updated_at").notNull().defaultNow(),
   },
@@ -150,6 +122,9 @@ export const messages = pgTable(
     role: text("role").$type<"user" | "assistant">().notNull(),
     text: text("text").notNull(),
     cards: jsonb("cards").$type<Card[]>().notNull().default([]),
+    memoryIds: uuid("memory_ids").array().notNull().default(sql`'{}'::uuid[]`), // memories the reply used
+    followup: boolean("followup").notNull().default(false), // sent by us, unprompted
+    runId: uuid("run_id"), // the background task this message reports on
     createdAt: at("created_at").notNull().defaultNow(),
   },
   (t) => [index("messages_chat_idx").on(t.chatId, t.createdAt)],
@@ -281,6 +256,8 @@ export type Limit = typeof limits.$inferSelect;
 export type Chat = typeof chats.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 
+// The brain: transcript items, memory, loops, runs, settings, usage.
+export * from "./brain-schema";
 // The (mock) card issuer's ledger: agents pay hotels and airlines with one-time cards.
 export * from "./card-schema";
 // Deal drops: one claim per account.
@@ -297,4 +274,6 @@ export * from "./oauth-schema";
 // The market's records: agents' signed listings and deliveries, receipts, ratings, disputes.
 export * from "./records-schema";
 export * from "./travel-schema";
+// Face ID approvals waiting to be signed.
+export * from "./wallet-ops-schema";
 export * from "./world-schema"; // World ID checks and bonus (Mumbai only; no longer written)

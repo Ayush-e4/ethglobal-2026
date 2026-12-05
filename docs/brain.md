@@ -117,13 +117,67 @@ send only if ≥0.7. One-tap Done / Snooze / Stop.
 
 ## API additions (web app)
 
-- SSE events added to `ConciergeEvent`: `memory` `{op, id, content}`; `run` `{id, title, status}`;
-  `followup` (on reconnect, new follow-up messages arrive as normal messages with a flag).
-- `GET/PATCH/DELETE /memories[/:id]` (edit, pin, delete), `POST /memories/:id/restore`
-- `GET/PUT /settings` (memory_mode, proactive_level, quiet hours, timezone, custom_instructions)
-- `GET /loops`, `PATCH /loops/:id` (done/snooze/cancel)
-- `GET /runs/:id`, `GET /runs/:id/events` (SSE)
-- Files: `POST /chats/:id/messages` accepts `files` (PDF/text/docs, size-capped) besides `images`.
+All JSON is camelCase. Everything is owner-scoped (401 signed out, 404 not yours).
+
+- SSE `ConciergeEvent` additions (in `packages/shared/src/chat.ts`):
+  `{type:"memory", op:"add"|"update"|"supersede"|"delete"|"restore", id, content}` (undo of an add is
+  `DELETE /memories/:id`; undo of a delete is `POST /memories/:id/restore`) and
+  `{type:"run", id, title, status}` with status `queued|running|awaiting_approval|succeeded|failed|cancelled`.
+- `GET /memories` → `{memories: MemoryView[]}` (active + pending_confirm), `MemoryView = {id, kind,
+  subject, subjectName, content, tags, source: "explicit"|"inferred"|"user_edit", status, pinned,
+  createdAt, updatedAt, lastUsedAt}`.
+  `PATCH /memories/:id` body is one of `{content}` (edit, becomes `user_edit`), `{pinned}`,
+  `{status:"active"}` (confirm a pending note); returns the `MemoryView`. `DELETE /memories/:id`
+  (soft: `{ok:true}`), `POST /memories/:id/restore` → `MemoryView`.
+- `GET /settings` → `{memoryMode:"on"|"paused"|"off", proactiveLevel:"off"|"low"|"normal",
+  quietStart:"HH:MM"|null, quietEnd:"HH:MM"|null, timezone:string|null, customInstructions:string}`;
+  `PUT /settings` takes the full object and returns the saved one. `timezone` is null until the browser
+  sets it; with null the assistant uses UTC and says the zone is unknown.
+- `GET /loops` → `{loops: LoopView[]}` (open and snoozed), `LoopView = {id, kind, title, detail, status,
+  dueAt, nextCheckAt, rrule, chatId, createdAt}`. `PATCH /loops/:id` body `{action:"done"|"snooze"|"cancel",
+  until?: ISO}` (snooze uses `until`, default +1 day) → the `LoopView`.
+- `GET /runs/:id` → `{id, title, status, output, error, stepCount}`; the final text is `output.text`.
+  `GET /runs/:id/events` is SSE with `id: <seq>` and `data: {"seq", "type", "payload"}` (no `event:`
+  field: use `EventSource.onmessage`). Step text is `payload.label`, status events `payload.status`,
+  message events `payload.text`, error events `payload.message`. Honours `Last-Event-ID` (replays
+  `seq` greater than it) and ends after the run reaches a final status. Woken by `pg_notify('run:<id>')`,
+  with a 1 s poll as fallback.
+- `GET /chats/:id` messages gain `proactive: boolean` (we sent it unprompted: a follow-up or a task
+  result) and `runs?: {id, title, status}[]` (the tasks started by that reply, or reported by that
+  message), so task cards survive a reload.
+- `POST /chats/:id/messages` accepts `files: [{name, mediaType, data}]` (base64, `application/pdf`
+  or `text/*`, one per message, 4 MB of file at most) besides `images`.
+
+## As built (what the code does)
+
+Code is in `apps/api/src/brain/`; start at `assistant.ts` (the turn), `tool-defs.ts` (the tools),
+`memory/` (write and read paths), `loops/` (reminders, watches, follow-up gating), `runs/` (tasks).
+
+Request to the Responses API, every round of a chat turn: `{instructions (constant), input: [profile
+developer item?, ...history items, this turn's context developer item, the user item, ...items made
+this turn], tools: [web_search, ...function tools] (constant), tool_choice ("auto", an
+`allowed_tools` list without web_search once the caps are used, or "none" on the last round),
+reasoning.effort ("low", "none" for a greeting), max_output_tokens 1200, max_tool_calls (min(3,
+searches left)), include ["reasoning.encrypted_content"], prompt_cache_key "chat:<id>",
+safety_identifier (hash of the user id), store: false}`. The model name is attached only inside
+`luna.ts`, from the one constant in `config.ts`.
+
+Where things deviate from the text above, on purpose:
+
+- A photo or file is sent to the model for the turn it arrives in; the saved user item keeps a note
+  ("the user sent the file ...") instead of the base64, so history stays small.
+- Market tools with a free-form `input` form (`get_quotes`, `ask_agent`) can't be `strict`; every
+  other function tool is.
+- `update_open_loop` also takes `accept` (the person agreed to be checked in on), which sets consent
+  to `accepted` and schedules the first check-in.
+- Spec says per-user "exact search": vector search is an exact scan filtered by `user_id` (no ANN
+  index). Chat summaries and memories are searched the same way.
+- Tests run PGlite 0.4.6 (the newest release that bundles `@electric-sql/pglite/vector` and is older
+  than two weeks); 0.5.x moved the extension into a package published too recently to use.
+- Background tasks make one capped model call per round (web search included), up to 3 rounds,
+  continuing only if the answer ran out of output room. Browser use is not built.
+- `memory.extract` and `chat.summarize` use pg-boss `short` queues with a key per chat, so a burst of
+  messages queues one job; a chat with six unextracted user messages queues one at once.
 
 ## Out of scope for now (roadmap)
 
