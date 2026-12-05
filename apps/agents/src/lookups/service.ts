@@ -13,6 +13,7 @@ import { sealedHttp } from "../sealed-http";
 import { agentSealing } from "../sealing";
 import { JsonStore } from "../store";
 import { BANKCHECK_FORM, ifscAnswer, type loadBankCheckConfig } from "./bankcheck";
+import { type loadTwapConfig, twapAnswer, viemPools } from "./twap";
 import { type loadUniswapPriceConfig, priceAnswer, UNISWAP_FORM, viemQuoter } from "./uniswap";
 
 /** What every lookup agent is: who it is, and how it answers. */
@@ -112,6 +113,24 @@ export const startUniswapPrice = (config: ReturnType<typeof loadUniswapPriceConf
     what: "Price a token on Uniswap.",
     answer: (v) =>
       priceAnswer(
+        {
+          base: String(v.base),
+          quote: v.quote as string | undefined,
+          amount: v.amount as number | undefined,
+        },
+        reader,
+      ),
+  });
+};
+
+/** Uniswap TWAP: the same question as Uniswap Price, answered with the pool oracle's 30-minute average. */
+export const startUniswapTwap = (config: ReturnType<typeof loadTwapConfig>) => {
+  const reader = viemPools(config.rpcUrls);
+  return startLookupAgent(config, {
+    form: UNISWAP_FORM,
+    what: "Price a token on Uniswap, averaged over 30 minutes.",
+    answer: (v) =>
+      twapAnswer(
         {
           base: String(v.base),
           quote: v.quote as string | undefined,
