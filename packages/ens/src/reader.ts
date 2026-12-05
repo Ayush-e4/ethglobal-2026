@@ -1,6 +1,16 @@
-import { type Address, createPublicClient, type Hex, http, type PublicClient } from "viem";
+import {
+  type Address,
+  createPublicClient,
+  decodeAbiParameters,
+  encodeFunctionData,
+  type Hex,
+  http,
+  type PublicClient,
+  parseAbi,
+  toHex,
+} from "viem";
 import { sepolia } from "viem/chains";
-import { namehash, toCoinType } from "viem/ens";
+import { namehash, packetToBytes, toCoinType } from "viem/ens";
 
 /**
  * What the verifier reads from ENS. Every method resolves to null when the record is simply not
@@ -28,6 +38,10 @@ const dataAbi = [
   },
 ] as const;
 
+const resolveAbi = parseAbi([
+  "function resolve(bytes name, bytes data) view returns (bytes result, address resolver)",
+]);
+
 /** Sepolia, read-only. SEPOLIA_RPC_URL if set, else viem's public default. */
 export function sepoliaClient(rpcUrl = process.env.SEPOLIA_RPC_URL): PublicClient {
   return createPublicClient({
@@ -50,6 +64,28 @@ export function viemEnsReads(client: PublicClient = sepoliaClient()): EnsReads {
       return (await client.getEnsAddress({ name, coinType: toCoinType(chainId) })) || null;
     },
     async data(name, key) {
+      // An ENSv2 PermissionedResolver answers only through the Universal Resolver (a direct
+      // `data(node, key)` call reverts), so ask that first, as getEnsText does for text records.
+      const ur = client.chain?.contracts?.ensUniversalResolver?.address;
+      if (ur) {
+        const viaUr = await client
+          .readContract({
+            address: ur,
+            abi: resolveAbi,
+            functionName: "resolve",
+            args: [
+              toHex(packetToBytes(name)),
+              encodeFunctionData({
+                abi: dataAbi,
+                functionName: "data",
+                args: [namehash(name), key],
+              }),
+            ],
+          })
+          .then(([result]) => decodeAbiParameters([{ type: "bytes" }], result)[0])
+          .catch(() => null);
+        if (viaUr && viaUr !== "0x") return viaUr;
+      }
       const resolver = await client.getEnsResolver({ name }).catch(() => null);
       if (resolver) {
         const raw = await client
