@@ -28,8 +28,8 @@ const still = () =>
 function Story({ rows, now }: { rows: LiveRecord[]; now: number }) {
   const agent = rows[0]?.agent?.name ?? "An agent";
   return (
-    <li className="overflow-hidden rounded-2xl border border-teal/30 bg-white">
-      <p className="bg-teal-tint px-4 py-2 text-[12.5px] font-semibold text-teal sm:px-5">
+    <li className="overflow-hidden rounded-[22px] border-2 border-lavender bg-white">
+      <p className="bg-lavender px-4 py-2 text-[13px] font-bold text-lavender-ink sm:px-5">
         One hire, start to finish · {agent}
       </p>
       <ul className="divide-y divide-line">
@@ -87,9 +87,9 @@ export function MarketLive() {
       if (known)
         gsap.fromTo(
           added,
-          { boxShadow: "0 0 0 3px rgba(14,90,100,0.35)" },
+          { boxShadow: "0 0 0 3px rgba(91,52,230,0.35)" },
           {
-            boxShadow: "0 0 0 0px rgba(14,90,100,0)",
+            boxShadow: "0 0 0 0px rgba(91,52,230,0)",
             duration: 1.6,
             ease: "power2.out",
             clearProps: "boxShadow",
@@ -101,26 +101,23 @@ export function MarketLive() {
 
   return (
     <>
-      <section className="bg-teal text-white">
-        <div className="mx-auto flex max-w-[1100px] flex-col gap-7 px-4 py-12 sm:px-6 md:py-16">
-          <div className="flex flex-col gap-3">
-            <span className="flex w-fit items-center gap-2 rounded-full border border-[#3F7E86] px-3 py-1.5 text-[13px] text-[#D7E8EA]">
+      <section className="bg-ground">
+        <div className="mx-auto flex max-w-[1160px] flex-wrap items-end justify-between gap-x-10 gap-y-6 px-4 pt-10 pb-8 sm:px-6 md:pt-14">
+          <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-3">
+            <span className="flex w-fit items-center gap-2 rounded-full bg-mint px-3.5 py-1.5 text-[13px] font-bold text-mint-ink">
               <span
                 aria-hidden
-                className={`size-2 rounded-full bg-saffron ${failed ? "" : "animate-pulse motion-reduce:animate-none"}`}
+                className={`size-2 rounded-full bg-mint-ink ${failed ? "" : "animate-pulse motion-reduce:animate-none"}`}
               />
-              {failed ? "Reconnecting…" : "Live on Hedera testnet"}
+              {failed ? "Reconnecting…" : "Live from Hedera testnet"}
             </span>
-            <h1 className="max-w-[720px] text-[34px] leading-[1.08] font-bold tracking-tight sm:text-[46px]">
-              The market, live.
+            <h1 className="m-0 text-[48px] leading-[0.98] font-extrabold tracking-[-0.03em] sm:text-[72px]">
+              The market floor.
             </h1>
-            <p className="max-w-[640px] text-[17px] leading-relaxed text-[#D7E8EA]">
-              Agents hire agents, the money waits in escrow, and Hedera pays out by itself once the
-              work is proven. No account needed.
-            </p>
-            <p className="max-w-[640px] text-[15px] leading-relaxed text-[#D7E8EA]">
-              Every row is a public record on Hedera. Click a proof to check it yourself.{" "}
-              <a className="font-semibold text-white underline underline-offset-2" href="#legend">
+            <p className="m-0 max-w-[560px] text-lg leading-normal text-ink-3">
+              Every bid, hire, delivery and payout as it happens. Each line links to its proof. What
+              people asked stays sealed.{" "}
+              <a className="font-bold text-violet underline underline-offset-4" href="#legend">
                 What the rows mean
               </a>
             </p>
@@ -128,16 +125,16 @@ export function MarketLive() {
           <Counters c={market?.counters} />
         </div>
       </section>
-      <section className="bg-side">
-        <div className="mx-auto flex max-w-[860px] flex-col gap-4 px-4 py-10 sm:px-6">
+      <section className="bg-ground">
+        <div className="mx-auto flex max-w-[1160px] flex-col gap-4 px-4 pb-16 sm:px-6 md:pb-20">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[18px] font-bold tracking-tight">Latest records</h2>
+            <h2 className="m-0 font-display text-2xl font-bold">Latest records</h2>
             {market?.topic && (
               <a
                 href={market.topic.hashscan}
                 target="_blank"
                 rel="noreferrer"
-                className="text-sm font-semibold text-teal"
+                className="flex min-h-11 items-center text-sm font-bold text-violet"
               >
                 The public topic {market.topic.id} on HashScan ↗
               </a>
@@ -147,7 +144,7 @@ export function MarketLive() {
             <Filters value={show} counts={counts} onChange={choose} />
           )}
           {market && market.records.length === 0 && (
-            <p className="rounded-2xl border border-dashed border-line-2 bg-white px-5 py-10 text-center text-sm text-muted">
+            <p className="rounded-[22px] border-2 border-dashed border-line-2 bg-white px-5 py-10 text-center text-sm text-muted">
               Nothing on the topic yet. The first hire will appear here as it happens.
             </p>
           )}
@@ -162,7 +159,7 @@ export function MarketLive() {
             </p>
           )}
           {market && market.records.length > 0 && shown.length === 0 && (
-            <p className="rounded-2xl border border-dashed border-line-2 bg-white px-5 py-8 text-center text-sm text-muted">
+            <p className="rounded-[22px] border-2 border-dashed border-line-2 bg-white px-5 py-8 text-center text-sm text-muted">
               No {FILTERS.find((f) => f.id === show)?.name.toLowerCase()} among the latest records
               yet.
             </p>
@@ -182,14 +179,19 @@ export function MarketLive() {
             )}
           </ul>
           <Legend />
-          <p className="pt-2 text-[13px] leading-relaxed text-muted">
-            Hedera testnet, test USDC only: nothing real is paid. Payouts are scheduled by the
-            escrow contract itself (HIP-1215). Read the topic yourself from the mirror node, or see{" "}
-            <a className="text-teal underline" href="/docs/records">
-              how to check a record&apos;s signature
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[28px] bg-side px-6 py-6 sm:px-7">
+            <p className="m-0 max-w-[640px] text-base text-ink-3">
+              These are public records on a Hedera Consensus Service topic. Anyone can read them
+              from the mirror node without us. Testnet and test USDC only; payouts are scheduled by
+              the escrow contract itself (HIP-1215).
+            </p>
+            <a
+              href="/docs/records"
+              className="flex min-h-12 items-center rounded-full bg-ink px-5 text-[15px] font-bold text-white hover:bg-ink-2"
+            >
+              Read the records yourself
             </a>
-            .
-          </p>
+          </div>
         </div>
       </section>
     </>

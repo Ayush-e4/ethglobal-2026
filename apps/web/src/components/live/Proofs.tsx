@@ -12,7 +12,7 @@ export function Proofs({
   const look =
     tone === "dark"
       ? "border-white/20 text-white/85 hover:bg-white/10"
-      : "border-line text-teal hover:border-teal hover:bg-teal-tint";
+      : "border-line text-violet hover:border-violet hover:bg-lavender";
   return (
     <ul className="flex flex-wrap gap-1.5">
       {proofs.map((p) => (

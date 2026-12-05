@@ -5,12 +5,13 @@ import { useEffect, useState } from "react";
 import { ApiError, api } from "@/lib/api";
 import { cancelled, passkeysSupported, signInWithPasskey, signUpWithPasskey } from "@/lib/passkey";
 import { safeNext } from "@/lib/safe-next";
+import { openChatWith, peekAsk, takeAsk } from "@/lib/start-job";
 import { PasskeyIcon } from "../icons";
 
 const primary =
-  "flex min-h-[52px] w-full flex-col items-center justify-center gap-0.5 rounded-xl bg-teal px-5 py-2 text-white hover:bg-teal-dark disabled:opacity-60";
+  "flex min-h-[60px] w-full flex-col items-center justify-center gap-0.5 rounded-[18px] bg-violet px-5 py-2 text-white hover:bg-violet-dark disabled:opacity-60";
 const secondary =
-  "flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-line-2 bg-white text-[15px] font-semibold disabled:opacity-60";
+  "flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[18px] border-2 border-ink bg-white text-[15px] font-bold text-ink hover:bg-side disabled:opacity-60";
 
 /** New here: make a passkey (that's the account). Been here: sign in with it. Or try the demo. */
 export function LoginCard() {
@@ -19,16 +20,24 @@ export function LoginCard() {
   const [supported, setSupported] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => setSupported(passkeysSupported()), []);
+  const [ask, setAsk] = useState<string | null>(null);
+  useEffect(() => {
+    setSupported(passkeysSupported());
+    setAsk(peekAsk());
+  }, []);
 
-  // Only paths inside the app (never "//elsewhere"), so the link can't send people off-site.
-  const done = () => router.replace(safeNext(next, window.location.origin));
+  // A job typed on the home page opens its chat; otherwise only paths inside the app (never
+  // "//elsewhere"), so the link can't send people off-site.
+  const done = async () => {
+    const job = takeAsk();
+    router.replace(job ? await openChatWith(job) : safeNext(next, window.location.origin));
+  };
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     try {
       await fn();
-      done();
+      await done();
     } catch (err) {
       setError(
         cancelled(err)
@@ -46,13 +55,22 @@ export function LoginCard() {
   };
 
   return (
-    <section aria-label="Sign in" className="flex w-full max-w-[440px] flex-col gap-5">
+    <section
+      aria-label="Sign in"
+      className="flex w-full max-w-[440px] flex-col gap-5 rounded-[32px] bg-white p-6 shadow-[0_1px_0_var(--color-line),0_24px_60px_-30px_rgba(26,20,51,0.25)] sm:p-8"
+    >
       <div className="flex flex-col gap-1.5">
-        <h1 className="text-[26px] font-bold tracking-tight">Sign in</h1>
+        <h1 className="text-[34px] leading-none font-extrabold tracking-[-0.03em]">Sign in</h1>
         <p className="text-[15px] text-ink-3">
           No password and no wallet to install: your device is your key.
         </p>
       </div>
+      {ask && (
+        <p className="rounded-[18px] bg-lavender px-4 py-3 text-sm text-lavender-ink">
+          <span className="font-bold">Your job is saved.</span> Once you&apos;re in, it goes
+          straight to the market: &ldquo;{ask.length > 90 ? `${ask.slice(0, 90)}…` : ask}&rdquo;
+        </p>
+      )}
       {supported ? (
         <div className="flex flex-col gap-3">
           <button
@@ -61,10 +79,10 @@ export function LoginCard() {
             disabled={busy}
             onClick={() => run(signUpWithPasskey)}
           >
-            <span className="flex items-center gap-2 text-[15px] font-semibold">
+            <span className="flex items-center gap-2 text-[15px] font-bold sm:text-base">
               <PasskeyIcon size={20} /> Create an account with a passkey
             </span>
-            <span className="text-xs text-[#D7E8EA]">Face ID, fingerprint or your phone</span>
+            <span className="text-xs text-white/85">Face ID, fingerprint or your phone</span>
           </button>
           <button
             type="button"
@@ -76,7 +94,7 @@ export function LoginCard() {
           </button>
         </div>
       ) : (
-        <p className="rounded-xl bg-side px-4 py-3 text-sm text-ink-3">
+        <p className="rounded-[18px] bg-side px-4 py-3 text-sm text-ink-3">
           This browser can't use passkeys. Open Shikigami in Safari, Chrome or Edge, or try the
           demo.
         </p>
@@ -96,7 +114,7 @@ export function LoginCard() {
         The demo pays agents from a shared test wallet, with a daily cap.
       </p>
       {error && (
-        <p role="alert" className="rounded-xl bg-bad-soft px-4 py-3 text-sm text-bad">
+        <p role="alert" className="rounded-[18px] bg-bad-soft px-4 py-3 text-sm text-bad">
           {error}
         </p>
       )}

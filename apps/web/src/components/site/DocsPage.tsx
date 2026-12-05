@@ -31,7 +31,7 @@ export function DocsPage(p: {
           key={d.href}
           href={d.href}
           aria-current={d.href === p.href ? "page" : undefined}
-          className={`flex min-h-9 items-center rounded-[10px] px-3 text-sm ${d.href === p.href ? "bg-teal-soft font-semibold text-teal" : "text-ink-2 hover:bg-side"}`}
+          className={`flex min-h-9 items-center rounded-full px-3.5 text-sm ${d.href === p.href ? "bg-teal-soft font-semibold text-teal" : "text-ink-2 hover:bg-side"}`}
         >
           {d.label}
         </Link>
@@ -59,9 +59,9 @@ export function DocsPage(p: {
       {next && (
         <Link
           href={next.href}
-          className="mt-6 flex flex-col gap-1 rounded-2xl border border-line p-5 no-underline hover:border-teal"
+          className="mt-6 flex flex-col gap-1 rounded-3xl bg-lavender p-5 no-underline hover:brightness-95"
         >
-          <span className="text-xs text-muted">Next</span>
+          <span className="text-xs font-semibold text-lavender-ink">Next</span>
           <span className="font-semibold text-teal">{next.label} →</span>
         </Link>
       )}

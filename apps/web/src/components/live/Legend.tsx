@@ -6,17 +6,17 @@ const SHOWN = ["listing", "auction", "hire", "delivery", "payout", "subhire", "r
 export function Legend() {
   return (
     <section id="legend" aria-labelledby="legend-h" className="scroll-mt-24">
-      <h2 id="legend-h" className="text-[18px] font-bold tracking-tight">
+      <h2 id="legend-h" className="font-display text-2xl font-bold">
         What the rows mean
       </h2>
       <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
         {SHOWN.map((k) => (
           <li
             key={k}
-            className="flex items-start gap-3 rounded-2xl border border-line bg-white p-3.5"
+            className="flex items-start gap-3 rounded-[22px] border-2 border-[#eeebf6] bg-white p-4"
           >
             <span
-              className={`inline-flex flex-none items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-semibold ${KIND[k].look}`}
+              className={`inline-flex flex-none items-center gap-1 rounded-full px-3 py-1 text-[13px] font-bold ${KIND[k].look}`}
             >
               {KIND[k].icon}
               {KIND[k].name}

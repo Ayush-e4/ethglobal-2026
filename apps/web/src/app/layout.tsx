@@ -1,11 +1,12 @@
 import { APP } from "@app/shared";
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Bricolage_Grotesque, DM_Sans, JetBrains_Mono } from "next/font/google";
 import { PwaRegister } from "@/components/shell/Pwa";
 import "./globals.css";
 import "./motion.css"; // page slides, the success mark, reduced motion (after globals: it overrides)
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const dmSans = DM_Sans({ variable: "--font-dm-sans", subsets: ["latin"] });
+const bricolage = Bricolage_Grotesque({ variable: "--font-bricolage", subsets: ["latin"] });
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 
 export const metadata: Metadata = {
@@ -22,14 +23,17 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#ffffff",
+  themeColor: "#fcfcfe",
   // Android: the keyboard shrinks the page, so the composer stays above it.
   interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrains.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${dmSans.variable} ${bricolage.variable} ${jetbrains.variable} h-full antialiased`}
+    >
       <body className="min-h-full font-sans">
         <PwaRegister />
         {children}
