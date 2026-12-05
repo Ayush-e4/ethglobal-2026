@@ -38,7 +38,6 @@ export const WHY: Record<string, string> = {
   max_runs: "Done: it ran as many times as you allowed.",
   expired: "Done: it reached its end date.",
   stopped: "Stopped by you.",
-  declined: "Not started.",
   ceiling: "Waiting: today's cap for standing orders is used up. It carries on tomorrow.",
 };
 
@@ -210,7 +209,7 @@ export function standingStore(
         .update(standingOrders)
         .set({
           status: proposed ? "declined" : "stopped",
-          why: proposed ? "declined" : "stopped",
+          why: proposed ? null : "stopped",
           nextRunAt: null,
           updatedAt: now(),
         })
