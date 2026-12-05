@@ -42,6 +42,7 @@ import { hederaWalletChain } from "./wallet/chain";
 import { loadWalletConfig } from "./wallet/config";
 import { walletApprovals } from "./wallet/ops";
 import { walletService } from "./wallet/service";
+import { watchdogFromEnv } from "./watchdog/setup";
 
 const config = loadConfig();
 const { db, sql: pgSql } = await connectDb(config.databaseUrl);
@@ -209,7 +210,10 @@ startTelegramBot(alerts, (line) => console.error(line), {
   onText: tgChat.turn,
   onNew: tgChat.fresh,
 });
+// Gas watchdog: balances of every gas-paying account, and (WATCHDOG=on) top-ups from the operator.
+const gas = watchdogFromEnv();
 const app = createApp({
+  watchdog: gas?.dog ?? null,
   appOrigin: config.appOrigin,
   db,
   auth: config.auth,
@@ -253,6 +257,7 @@ const app = createApp({
     test: confirm.test,
   },
 });
+gas?.start();
 reviews.start(); // our own agents first, then every approved agent hourly
 // Follows every open hire to the end, from the database: restarts lose nothing.
 await hireFollower(
