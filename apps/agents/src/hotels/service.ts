@@ -48,6 +48,7 @@ export async function startHotelAgent(config: HotelAgentConfig) {
     feeUnits: parseUsdc(config.feeUsd.replace("$", "")).toString(),
     input: HOTEL_FORM,
     service: config.service,
+    guest: [], // it books a room in someone's name: their name, email and phone, nothing more
   });
   const listed = await keepListed(
     { arkiv, reader },

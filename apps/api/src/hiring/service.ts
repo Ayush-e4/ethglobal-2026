@@ -43,7 +43,7 @@ export function hiringService(
   cfg: HiringConfig,
   ownWallet?: OwnWallet,
   gates: {
-    guest?: GuestGate; // who it's for: the chat's chosen traveller (asked first)
+    guest?: GuestGate; // who it's for, when the agent books in someone's name (asked first)
     onDispute?: DisputeHook; // a reported problem, for the public record
     onPaid?: (receipt: Receipt) => void; // every payment, for the public record (Arkiv)
   } = {},
@@ -86,13 +86,19 @@ export function hiringService(
       const total = quote.feeUnits + (quote.priceUnits ?? 0n);
       const blocked = demo ? await demoCapsAllow(db, user.id, total, cfg.caps) : null;
       if (blocked) throw new HireError(blocked);
-      const guest: Guest =
-        (await gates.guest?.(user, chatId, {
-          key: quoteKey,
-          agentName: quote.agentName,
-          summary: quote.summary,
-        })) ?? TEST_TRAVELLER;
-      const sent = guestFor(guest, quote.guestFields ?? []); // only what this agent needs
+      // Who it's for, asked only when the agent books in someone's name (its listing asks for a
+      // guest: a hotel, a flight). Most jobs need nobody's details, so there's no traveller step.
+      const needs = quote.guestFields;
+      const guest: Guest | null = needs.length
+        ? ((await gates.guest?.(user, chatId, {
+            key: quoteKey,
+            agentName: quote.agentName,
+            summary: quote.summary,
+          })) ?? TEST_TRAVELLER)
+        : null;
+      // POST /book always carries a guest: a job for nobody gets the test placeholder, never a
+      // real person's details.
+      const sent = guestFor(guest ?? TEST_TRAVELLER, needs); // only what this agent needs
       const payee = quote.agentAddress as `0x${string}`;
       let own: Limit | null = null;
       if (!demo) {
@@ -123,8 +129,8 @@ export function hiringService(
           feeUnits: quote.feeUnits,
           priceUnits: quote.priceUnits,
           demo,
-          guestName: `${guest.firstName} ${guest.lastName}`,
-          guestEmail: guest.email,
+          guestName: guest ? `${guest.firstName} ${guest.lastName}` : null,
+          guestEmail: guest?.email ?? null,
         })
         .returning();
       if (!hire) throw new Error("could not save the hire");

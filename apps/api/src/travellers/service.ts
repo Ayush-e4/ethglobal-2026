@@ -2,7 +2,7 @@ import type { Card } from "@app/shared";
 import { and, asc, count, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client";
-import { chats, type Traveller, travellers, type User } from "../db/schema";
+import { chats, type GuestField, type Traveller, travellers, type User } from "../db/schema";
 
 export const MAX_TRAVELLERS = 5;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,10 +37,19 @@ export const guestOf = (t: Traveller): Guest => ({
 });
 
 /**
+ * What an agent gets of whoever the job is for, from its listing's `guest`. Left out: the job
+ * needs nobody's details (most jobs), so nobody is asked for. Present, even empty: it books in
+ * someone's name, so it gets their name, email and phone ("contact"), plus the extras it lists
+ * (an airline: the birth date and gender).
+ */
+export const guestFieldsOf = (listed?: readonly ("bornOn" | "gender")[]): GuestField[] =>
+  listed ? ["contact", ...listed] : [];
+
+/**
  * What an agent gets of a traveller: name, email and phone, plus the birth date and gender only
  * if its listing says it needs them (an airline does; a hotel doesn't).
  */
-export const guestFor = (g: Guest, needs: readonly ("bornOn" | "gender")[]): Guest => ({
+export const guestFor = (g: Guest, needs: readonly GuestField[]): Guest => ({
   firstName: g.firstName,
   lastName: g.lastName,
   email: g.email,
@@ -56,7 +65,10 @@ export class NeedsTraveller extends Error {
   }
 }
 
-/** Asked by hiring before it pays: the chat's chosen traveller, or NeedsTraveller. */
+/**
+ * Asked by hiring before it pays, only for an agent that books in someone's name: the chat's
+ * chosen traveller, or NeedsTraveller.
+ */
 export type GuestGate = (
   user: User,
   chatId: string,

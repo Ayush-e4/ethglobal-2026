@@ -7,7 +7,10 @@ import { z } from "zod";
 import { MIN_REVIEW_SECONDS } from "../market/checks";
 import type { Guest } from "../travellers/service";
 
-/** Who a booking is for when no traveller was chosen (scripts and tests): a test traveller. */
+/**
+ * A test traveller: who a booking is for when no traveller was chosen (scripts and tests), and
+ * the placeholder sent to an agent whose job needs nobody's details (POST /book carries a guest).
+ */
 export const TEST_TRAVELLER = {
   firstName: "Test",
   lastName: "Traveller",

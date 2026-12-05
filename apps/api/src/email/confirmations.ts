@@ -61,13 +61,15 @@ export function confirmations(
   const fee = (h: Hire) => `${formatUsdc(h.feeUnits)} USDC`;
   const first = (h: Hire) => h.guestName?.split(" ")[0] ?? "there";
 
-  /** To the guest, and a copy to the account's email if it's someone else's address. */
+  /**
+   * To the guest, and a copy to the account's email if it's someone else's address. A job for
+   * nobody in particular (no guest): to the account's email only.
+   */
   const guest = async (h: Hire, subject: string, rows: [string, string][], intro: string) => {
     const mine = await accountEmail(h.userId).catch(() => null);
-    const sent = h.guestEmail
-      ? await send(compose(h.guestEmail, subject, rows, intro, links(h)))
-      : false;
-    if (!mine || mine.toLowerCase() === h.guestEmail?.toLowerCase()) return sent;
+    if (!h.guestEmail) return mine ? send(compose(mine, subject, rows, intro, links(h))) : false;
+    const sent = await send(compose(h.guestEmail, subject, rows, intro, links(h)));
+    if (!mine || mine.toLowerCase() === h.guestEmail.toLowerCase()) return sent;
     const copy = await send(
       compose(
         mine,

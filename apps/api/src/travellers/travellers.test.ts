@@ -4,7 +4,7 @@ import type { Db } from "../db/client";
 import { chats, users } from "../db/schema";
 import { testDb } from "../test/db";
 import { travellerRoutes } from "./routes";
-import { guestFor, NeedsTraveller, parseGuest, travellerService } from "./service";
+import { guestFieldsOf, guestFor, NeedsTraveller, parseGuest, travellerService } from "./service";
 
 const ASHA = {
   firstName: "Asha",
@@ -116,8 +116,14 @@ describe("saved travellers", () => {
 describe("what an agent gets of a traveller", () => {
   it("the birth date and gender only if its listing asks for them", () => {
     const asha = { ...ASHA, bornOn: "1990-05-14", gender: "f" as const };
-    expect(guestFor(asha, [])).toEqual(ASHA); // a hotel
-    expect(guestFor(asha, ["bornOn", "gender"])).toEqual(asha); // an airline
+    expect(guestFor(asha, ["contact"])).toEqual(ASHA); // a hotel
+    expect(guestFor(asha, ["contact", "bornOn", "gender"])).toEqual(asha); // an airline
+  });
+
+  it("nobody is asked for unless its listing books in someone's name", () => {
+    expect(guestFieldsOf(undefined)).toEqual([]); // most jobs: no "who is it for"
+    expect(guestFieldsOf([])).toEqual(["contact"]); // a hotel: name, email, phone
+    expect(guestFieldsOf(["bornOn", "gender"])).toEqual(["contact", "bornOn", "gender"]);
   });
 });
 

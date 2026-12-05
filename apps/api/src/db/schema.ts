@@ -154,6 +154,12 @@ export const messages = pgTable(
   (t) => [index("messages_chat_idx").on(t.chatId, t.createdAt)],
 );
 
+/**
+ * What a hired agent gets of whoever the job is for: "contact" is the name, email and phone
+ * (anyone booking in someone's name, like a hotel); an airline also gets "bornOn" and "gender".
+ */
+export type GuestField = "contact" | "bornOn" | "gender";
+
 /** Quotes the concierge showed in a chat: only these can be booked from it. */
 export const quotes = pgTable("quotes", {
   key: text("key").primaryKey(), // the quote's Arkiv entity
@@ -166,8 +172,9 @@ export const quotes = pgTable("quotes", {
   feeUnits: bigint("fee_units", { mode: "bigint" }).notNull(),
   summary: text("summary").notNull(),
   image: text("image"), // the offer's first photo (https), for alerts
-  // The traveller's details this agent needs besides name, email, phone (its listing says).
-  guestFields: jsonb("guest_fields").$type<("bornOn" | "gender")[]>().notNull().default([]),
+  // What this agent gets of the traveller (its listing says). Empty: the job is for nobody in
+  // particular, so hiring it asks no "who is it for" (most jobs).
+  guestFields: jsonb("guest_fields").$type<GuestField[]>().notNull().default([]),
   priceUnits: bigint("price_units", { mode: "bigint" }), // the trip price, paid into escrow with the fee
   expiresAt: at("expires_at").notNull(),
 });
