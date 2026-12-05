@@ -40,7 +40,7 @@ async function setup(o: { perDay?: number; giftFails?: boolean; noWorld?: boolea
     : worldChecks(
         db,
         await fakeWorld(async () => answer),
-        onWorldVerified({ bonus, ratings: null }),
+        onWorldVerified({ bonus }),
         tick,
         () => {},
       );

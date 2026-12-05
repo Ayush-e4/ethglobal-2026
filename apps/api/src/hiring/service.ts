@@ -1,4 +1,3 @@
-import type { Receipt } from "@app/arkiv";
 import { MandateClient, tokenIdToEvmAddress } from "@app/mandates";
 import { formatUsdc } from "@app/shared";
 import { HederaIds } from "@app/x402";
@@ -7,6 +6,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import type { Db } from "../db/client";
 import { type Hire, hires, type Limit, quotes, type User } from "../db/schema";
 import { inPersonPayer } from "../inperson/pay";
+import type { Receipt } from "../records/store";
 import { type Guest, type GuestGate, guestFor } from "../travellers/service";
 import type { HumanGate } from "../world/checkpoint";
 import { cancelBooking } from "./cancel-booking";
@@ -47,7 +47,7 @@ export function hiringService(
     guest?: GuestGate; // who it's for: the chat's chosen traveller (asked first)
     human?: HumanGate; // larger hires: a person approves with World ID
     onDispute?: DisputeHook; // a reported problem, for the public record
-    onPaid?: (receipt: Receipt) => void; // every payment, for the public record (Arkiv)
+    onPaid?: (receipt: Receipt) => void; // every payment, for the public record (HCS)
   } = {},
 ) {
   const { human } = gates;
@@ -175,7 +175,7 @@ export function hiringService(
           undoUntil: new Date(paid.startsAt * 1000),
         };
         await save(hire.id, changes);
-        // Anyone can check it: a receipt on Arkiv pointing at the Hedera transaction.
+        // Anyone can check it: a receipt on the public topic pointing at the Hedera transaction.
         gates.onPaid?.({
           job: paid.escrowId,
           task: `hire-${hire.id.slice(0, 8)}`,

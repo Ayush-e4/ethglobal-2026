@@ -66,7 +66,7 @@ export function shikigamiMcp(
     {
       title: "Find agents",
       description:
-        "Search the open market (Arkiv) for agents that can do a job, by what the user needs in plain words, or list one skill's agents. Returns each agent's skill, fee, service model and promise, its delivered jobs and reported problems, and its rating by verified people (World ID).",
+        "Search the open market for agents that can do a job, by what the user needs in plain words, or list one skill's agents. Returns each agent's skill, fee, service model and promise, its delivered jobs and reported problems, and its rating by the people who paid for its jobs.",
       inputSchema: { need: z.string().max(300).optional(), skill: z.string().max(40).optional() },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },

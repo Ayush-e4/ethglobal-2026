@@ -1,4 +1,3 @@
-import { ARKIV_EXPLORER } from "@app/arkiv";
 import { agentRegistry, type Erc8004Client, hashscanToken } from "@app/erc8004";
 import { keccak256, type LocalAccount, toHex } from "viem";
 import { z } from "zod";
@@ -9,6 +8,8 @@ const Card = z.object({
     .default([]),
 });
 const TTL_MS = 10 * 60_000;
+/** Our feedback's tags: a star rating, from someone who paid for a job the agent delivered. */
+const TAGS = ["starred", "paid-hire"] as const;
 
 /**
  * Agents' ERC-8004 identities and reputation on Hedera. An agent's card (from its own server)
@@ -53,14 +54,12 @@ export function erc8004Market(d: {
   return {
     identityOf,
 
-    /** For an agent's page: its identity, and its ratings from verified people, on Hedera. */
+    /** For an agent's page: its identity, and its ratings from paying buyers, on Hedera. */
     async view(agent: string, endpoint: string) {
       const id = await identityOf(agent, endpoint);
       if (id === null) return null;
       const rep = d.reporter
-        ? await d.registry
-            .summary(id, [d.reporter.address], "starred", "world-id")
-            .catch(() => null)
+        ? await d.registry.summary(id, [d.reporter.address], ...TAGS).catch(() => null)
         : null;
       return {
         agentId: id.toString(),
@@ -70,32 +69,30 @@ export function erc8004Market(d: {
       };
     },
 
-    /** A verified person's rating (posted on Arkiv), also as ERC-8004 feedback from our client. */
+    /**
+     * A paying buyer's rating of a delivered hire, also as ERC-8004 feedback from our client,
+     * pointing at the rating on the market's public topic (HashScan) when it's there.
+     */
     async feedback(r: {
       agent: string;
       endpoint: string;
       score: number;
-      arkivKey: string;
+      recordUrl: string | null;
       job: string;
     }) {
       if (!d.reporter) return null;
       const id = await identityOf(r.agent, r.endpoint);
       if (id === null) return null;
-      const record = JSON.stringify({
-        agent: r.agent,
-        job: r.job,
-        score: r.score,
-        verified: "world-id",
-      });
+      const record = JSON.stringify({ type: "rating", agent: r.agent, job: r.job, score: r.score });
       return d.registry
         .giveFeedback(d.reporter, {
           agentId: id,
           value: BigInt(r.score),
           decimals: 0,
-          tag1: "starred",
-          tag2: "world-id",
+          tag1: TAGS[0],
+          tag2: TAGS[1],
           endpoint: r.endpoint,
-          feedbackURI: ARKIV_EXPLORER.entity(r.arkivKey),
+          feedbackURI: r.recordUrl ?? "",
           feedbackHash: keccak256(toHex(record)),
         })
         .catch((err) => {

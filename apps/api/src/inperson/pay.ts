@@ -1,4 +1,3 @@
-import type { Receipt } from "@app/arkiv";
 import type { MandateClient } from "@app/mandates";
 import { checkLive, decodeRequest, fromHex, verifyTag } from "@app/shared";
 import type { HederaIds } from "@app/x402";
@@ -12,6 +11,7 @@ import { HireError } from "../hiring/errors";
 import { demoLimitFor, LIMIT_TERMS, liveLimit, NeedsLimit } from "../hiring/limits";
 import { PayError } from "../hiring/pay";
 import type { OwnWallet } from "../hiring/service";
+import type { Receipt } from "../records/store";
 import { liveKeyFor, worldVerified } from "./merchants";
 import { payMerchant } from "./settle";
 
@@ -34,7 +34,7 @@ export function inPersonPayer(d: {
   token: `0x${string}`;
   demo: { owner: LocalAccount; accountId: string; caps: { perUser: bigint; total: bigint } };
   ownWallet?: OwnWallet;
-  onPaid?: (receipt: Receipt) => void; // for the public record (Arkiv)
+  onPaid?: (receipt: Receipt) => void; // for the public record (HCS)
 }) {
   const facilitatorUrl = process.env.FACILITATOR_URL ?? "http://localhost:8790";
   // A live code is good for 3 s (a photo can't keep up), but a person taps Pay later than

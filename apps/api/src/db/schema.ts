@@ -156,7 +156,7 @@ export const messages = pgTable(
 
 /** Quotes the concierge showed in a chat: only these can be booked from it. */
 export const quotes = pgTable("quotes", {
-  key: text("key").primaryKey(), // the quote's Arkiv entity
+  key: text("key").primaryKey(), // the agent's id for the quote (its signed offer)
   chatId: uuid("chat_id")
     .notNull()
     .references(() => chats.id, { onDelete: "cascade" }),
@@ -292,6 +292,8 @@ export * from "./lookup-schema";
 export * from "./market-schema";
 // Apps connected to an account (OAuth): Claude, for one.
 export * from "./oauth-schema";
+// The market's records: agents' signed listings and deliveries, receipts, ratings, disputes.
+export * from "./records-schema";
 export * from "./travel-schema";
-// World ID: checks, the welcome bonus, verified ratings.
+// World ID: checks and the welcome bonus.
 export * from "./world-schema";

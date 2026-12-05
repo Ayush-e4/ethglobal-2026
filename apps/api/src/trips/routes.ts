@@ -1,12 +1,12 @@
-import { ARKIV_EXPLORER } from "@app/arkiv";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
 import { currentUser } from "../auth/current";
 import type { Db } from "../db/client";
-import { chats, hires, ratings } from "../db/schema";
+import { chats, hires, marketDeliveries, marketRatings, marketReceipts } from "../db/schema";
 import { show } from "../hiring/routes";
 import type { HiringService } from "../hiring/service";
+import type { RecordPublisher } from "../records/publisher";
 
 const hashscan = (kind: "transaction" | "contract", id: string) =>
   `https://hashscan.io/testnet/${kind}/${id}`;
@@ -20,9 +20,11 @@ const initials = (name: string | null) =>
 /**
  * GET /trips: all your bookings, newest first, across chats. GET /receipts/:id: a booking's proof,
  * public by its unguessable id, for anyone to check: the fee's escrow as Hedera holds it now, the
- * payment, and the records on Arkiv. Who it's for shows as initials, the reference only in part.
+ * payment, and its records on the market's public topic on Hedera (HCS): the receipt, the agent's
+ * own signed delivery, the buyer's rating. Who it's for shows as initials, the reference only in
+ * part.
  */
-export function tripRoutes(db: Db, hiring: HiringService) {
+export function tripRoutes(db: Db, hiring: HiringService, pub?: RecordPublisher) {
   const app = new Hono();
 
   app.get("/trips", async (c) => {
@@ -46,10 +48,19 @@ export function tripRoutes(db: Db, hiring: HiringService) {
     const escrow = h.escrowId
       ? await hiring.registry.getEscrow(h.escrowId as `0x${string}`).catch(() => null)
       : null;
-    const [rating] = await db
-      .select({ score: ratings.score, key: ratings.arkivKey })
-      .from(ratings)
-      .where(eq(ratings.hireId, h.id));
+    const job = h.escrowId ?? "";
+    const [[receipt], deliveries, [rating]] = await Promise.all([
+      db
+        .select()
+        .from(marketReceipts)
+        .where(and(eq(marketReceipts.job, job), eq(marketReceipts.kind, "hire"))),
+      db.select().from(marketDeliveries).where(eq(marketDeliveries.escrowId, job)),
+      db.select().from(marketRatings).where(eq(marketRatings.hireId, h.id)),
+    ]);
+    const onTopic = (label: string, r?: { hcsSeq: number | null; hcsTx: string | null }) => {
+      const at = pub?.link(r?.hcsSeq, r?.hcsTx);
+      return at ? [{ label, url: at.hashscan }] : [];
+    };
     return c.json({
       title: h.title,
       agentName: h.agentName,
@@ -86,15 +97,16 @@ export function tripRoutes(db: Db, hiring: HiringService) {
           label: "The escrow contract (Hedera)",
           url: hashscan("contract", hiring.registryAddress),
         },
-        { label: "The agent's signed offer (Arkiv)", url: ARKIV_EXPLORER.entity(h.quoteKey) },
-        ...(rating?.key
-          ? [
-              {
-                label: `A verified person's ${rating.score}★ rating (Arkiv)`,
-                url: ARKIV_EXPLORER.entity(rating.key),
-              },
-            ]
-          : []),
+        ...onTopic("Its receipt on the public record (HCS)", receipt),
+        ...deliveries.flatMap((d) =>
+          onTopic(
+            d.status === "delivered"
+              ? "The agent's signed delivery (HCS)"
+              : "The agent's signed refund (HCS)",
+            d,
+          ),
+        ),
+        ...onTopic(`The buyer's ${rating?.score}★ rating (HCS)`, rating),
       ],
     });
   });

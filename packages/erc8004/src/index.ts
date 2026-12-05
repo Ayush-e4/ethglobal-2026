@@ -34,7 +34,7 @@ export function agentCard(a: {
   description: string;
   endpoint: string; // its API
   agentId?: bigint | string; // once registered
-  arkivProfile?: string; // where the market lists it
+  listing?: string; // where the market lists it (its public page)
 }) {
   return {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
@@ -42,7 +42,7 @@ export function agentCard(a: {
     description: a.description,
     services: [
       { name: "web", endpoint: a.endpoint },
-      ...(a.arkivProfile ? [{ name: "shikigami-listing", endpoint: a.arkivProfile }] : []),
+      ...(a.listing ? [{ name: "shikigami-listing", endpoint: a.listing }] : []),
     ],
     x402Support: true,
     active: true,
@@ -59,7 +59,7 @@ export interface Feedback {
   tag1: string;
   tag2: string;
   endpoint: string;
-  feedbackURI: string; // where the full record is (e.g. the rating on Arkiv)
+  feedbackURI: string; // where the full record is (e.g. the rating on the market's HCS topic)
   feedbackHash: Hex; // keccak256 of that record
 }
 

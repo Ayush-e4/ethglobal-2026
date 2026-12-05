@@ -1,13 +1,6 @@
-import {
-  type ArkivReader,
-  disputesByAgent,
-  findAgents,
-  findListings,
-  liveQuotes,
-  recentDeliveries,
-  verifiedRatings,
-} from "@app/arkiv";
+import { offerSigned } from "@app/records";
 import { checkForm, type Form, type Offer, QuoteReplySchema, type Service } from "@app/shared";
+import type { MarketReads } from "../records/reads";
 
 export interface MarketAgent {
   name: string;
@@ -19,20 +12,19 @@ export interface MarketAgent {
   form?: Form; // what it needs filled to quote
   service?: Service; // how it does the job, in its own words
   title?: string; // its listing's title
-  delivered: number; // jobs it completed recently, by its own Arkiv records
-  rating?: { average: number; count: number }; // from verified people (World ID), on Arkiv
-  disputes?: number; // its jobs a buyer reported a problem with, on Arkiv (written by us)
+  delivered: number; // paid jobs it delivered, by its own signed records
+  rating?: { average: number; count: number }; // from the people who paid for its jobs
+  disputes?: number; // its jobs a paying buyer reported a problem with
   hederaAccount?: string; // where it's paid
   guestFields?: ("bornOn" | "gender")[]; // the traveller's details it needs besides name, email, phone
   kind: "booking" | "lookup"; // a job with a quote and escrow, or an answer paid per lookup
-  profileKey?: `0x${string}`; // its Arkiv entities
-  listingKey?: `0x${string}`;
+  listingOnTopic?: { seq: number; tx: string }; // its signed listing on the market's HCS topic
 }
 
 /** At most this many agents are asked for one job: the best rated and most reliable first. */
 export const MAX_ASKED = 10;
 
-/** A firm offer, with the agent that made it (and signed it on Arkiv). */
+/** A firm offer, with the agent that made it (and signed its terms). */
 export type MarketOffer = Offer & { key: `0x${string}`; agent: MarketAgent };
 
 /** Third-party endpoints: http(s) only, a time limit and a size cap. */
@@ -42,17 +34,6 @@ async function getJson(url: URL, fetchImpl: typeof fetch): Promise<unknown> {
   const text = await res.text();
   if (!res.ok || text.length > 128_000) throw new Error(`HTTP ${res.status}`);
   return JSON.parse(text);
-}
-
-/** The newest record per agent: an update is a new record, and the old one expires later. */
-function newestByAgent<T extends { expiresAt: bigint; record: { agent: string } }>(rows: T[]) {
-  const best = new Map<string, T>();
-  for (const r of rows) {
-    const id = r.record.agent.toLowerCase();
-    const seen = best.get(id);
-    if (!seen || r.expiresAt > seen.expiresAt) best.set(id, r);
-  }
-  return best;
 }
 
 /**
@@ -65,7 +46,7 @@ export const ratingScore = (r?: { average: number; count: number }) =>
 /** Its record: jobs delivered, with each reported problem counting against it as three. */
 export const track = (a: MarketAgent) => a.delivered - 3 * (a.disputes ?? 0);
 
-/** Best rated by verified people first, then the best record, then the lower fee. */
+/** Best rated by the people who paid for its jobs first, then the best record, then the lower fee. */
 export const rankAgents = (agents: MarketAgent[]) =>
   [...agents].sort(
     (a, b) =>
@@ -101,10 +82,7 @@ export function matchScore(a: MarketAgent, need: string) {
   );
 }
 
-/**
- * Cheapest first, then the lower fee. (Where reliability comes in later: how often each agent
- * delivered, from its Arkiv record.)
- */
+/** Cheapest first, then the lower fee. */
 export const rankOffers = (offers: MarketOffer[]) =>
   [...offers].sort(
     (a, b) =>
@@ -114,77 +92,56 @@ export const rankOffers = (offers: MarketOffer[]) =>
   );
 
 /**
- * The market as the concierge sees it: agents listed on Arkiv with the form each needs, and
- * live offers from their own APIs. An offer only counts if the agent also signed it on Arkiv
- * (same key, written by that agent), so an agent's API can't claim a price it didn't commit to.
+ * The market as the concierge sees it: agents listed with the form each needs (their signed
+ * listings, kept in Postgres), and live offers from their own APIs. An offer only counts if the
+ * agent's own key signed its terms for this task, so an agent's API can't claim a price its key
+ * didn't commit to.
  */
-export function arkivMarket(
-  reader: ArkivReader,
+export function marketOf(
+  reads: MarketReads,
   fetchImpl: typeof fetch = fetch,
-  platform?: `0x${string}`, // our Arkiv writer: the only one whose ratings count
   shown?: () => Promise<Set<string>>, // the agents our review let in (lowercase addresses)
 ) {
-  /** The agents on Arkiv: only those our review let in, unless `all` (for the review itself). */
+  /** The listed agents: only those our review let in, unless `all` (for the review itself). */
   async function agents(skill?: string, all = false): Promise<MarketAgent[]> {
-    const [found, done, rated, disputed] = await Promise.all([
-      findAgents(reader, skill),
+    const hint = <T>(what: string, p: Promise<Map<string, T>>) =>
       // Reliability and ratings are ranking hints: without them, the market still works.
-      recentDeliveries(reader).catch((err) => {
-        console.error(`market: deliveries unavailable: ${String(err).slice(0, 120)}`);
-        return [];
-      }),
-      platform
-        ? verifiedRatings(reader, platform).catch((err) => {
-            console.error(`market: ratings unavailable: ${String(err).slice(0, 120)}`);
-            return new Map<string, { average: number; count: number }>();
-          })
-        : new Map<string, { average: number; count: number }>(),
-      platform
-        ? disputesByAgent(reader, platform).catch(() => new Map<string, number>())
-        : new Map<string, number>(),
+      p.catch((err) => {
+        console.error(`market: ${what} unavailable: ${String(err).slice(0, 120)}`);
+        return new Map<string, T>();
+      });
+    const [found, delivered, rated, disputed] = await Promise.all([
+      reads.agents(skill),
+      hint("deliveries", reads.delivered()),
+      hint("ratings", reads.ratings()),
+      hint("disputes", reads.disputes()),
     ]);
-    const profiles = newestByAgent(found);
-    const skills = [...new Set([...profiles.values()].map((p) => p.record.skill))];
-    const listings = newestByAgent(
-      (await Promise.all(skills.map((s) => findListings(reader, s)))).flat(),
-    );
-    const delivered = new Map<string, number>();
-    for (const d of done) {
-      const id = d.record.agent.toLowerCase();
-      delivered.set(id, (delivered.get(id) ?? 0) + 1);
-    }
     const allowed = all || !shown ? null : await shown();
-    const listed = [...profiles.values()].filter(
-      (p) => !allowed || allowed.has(p.record.agent.toLowerCase()),
-    );
-    return listed.map(({ record: a, key }) => {
-      const found = listings.get(a.agent.toLowerCase());
-      const l = found?.record;
-      return {
+    return found
+      .filter((r) => !allowed || allowed.has(r.agent.address))
+      .map(({ agent: a, hcsSeq, hcsTx }) => ({
         name: a.name,
         skill: a.skill,
         description: a.description,
-        agent: a.agent as `0x${string}`,
+        agent: a.address as `0x${string}`,
         endpoint: a.endpoint,
-        feeUnits: l?.feeUnits ?? "0",
-        form: l?.input,
-        service: l?.service,
-        title: l?.title,
-        delivered: delivered.get(a.agent.toLowerCase()) ?? 0,
-        rating: rated.get(a.agent.toLowerCase()),
-        disputes: disputed.get(a.agent.toLowerCase()) ?? 0,
+        feeUnits: a.feeUnits.toString(),
+        form: a.form ?? undefined,
+        service: a.service ?? undefined,
+        title: a.title,
+        delivered: delivered.get(a.address) ?? 0,
+        rating: rated.get(a.address),
+        disputes: disputed.get(a.address) ?? 0,
         hederaAccount: a.hederaAccount,
-        guestFields: l?.guest,
-        kind: l?.kind ?? "booking",
-        profileKey: key,
-        listingKey: found?.key,
-      };
-    });
+        guestFields: a.guest.length ? a.guest : undefined,
+        kind: a.kind,
+        listingOnTopic: hcsSeq && hcsTx ? { seq: hcsSeq, tx: hcsTx } : undefined,
+      }));
   }
 
   return {
     agents,
-    /** Every agent on Arkiv, reviewed or not: for the review and the agent pages. */
+    /** Every listed agent, reviewed or not: for the review and the agent pages. */
     all: () => agents(undefined, true),
 
     /**
@@ -242,21 +199,16 @@ export function arkivMarket(
         }),
       );
       const offered = replies.flat();
-      if (offered.length === 0) return { task, offers: [] as MarketOffer[], problems };
-      // Arkiv can lag a block behind the agent's reply: check, and once more after a moment.
-      let signed = new Set<string>();
-      for (let i = 0; i < 2 && signed.size < offered.length; i++) {
-        if (i) await new Promise((r) => setTimeout(r, 2500));
-        signed = new Set(
-          (await liveQuotes(reader, task)).map((x) => `${x.key}|${x.creator}`.toLowerCase()),
-        );
-      }
+      // Only offers whose terms the agent's own key signed, for this task, still valid.
+      const ok = await Promise.all(offered.map((o) => offerSigned(o, o.agent.agent, task)));
       const offers = offered
-        .filter((o) => signed.has(`${o.key}|${o.agent.agent}`.toLowerCase()))
+        .filter((_, i) => ok[i])
         .map((o) => ({ ...o, key: o.key as `0x${string}` }));
+      for (const name of new Set(offered.filter((_, i) => !ok[i]).map((o) => o.agent.name)))
+        problems.push(`${name}'s offers weren't signed by its key, so they're left out.`);
       return { task, offers: rankOffers(offers), problems };
     },
   };
 }
 
-export type Market = ReturnType<typeof arkivMarket>;
+export type Market = ReturnType<typeof marketOf>;
