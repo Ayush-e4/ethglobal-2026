@@ -161,3 +161,22 @@ describe("the assistant's request", () => {
     expect(later).toContain('the file \\"r.pdf\\"');
   });
 });
+
+describe("the assistant's tone", () => {
+  it("is calm and direct: answers first, offers the market once, no sales, no travel bias", async () => {
+    const { INSTRUCTIONS } = await import("./instructions");
+    expect(INSTRUCTIONS).toMatch(/calm, warm and direct/);
+    expect(INSTRUCTIONS).toMatch(/Answer the question first/);
+    expect(INSTRUCTIONS).toMatch(
+      /once, in one short sentence\. Never repeat the offer, never upsell/,
+    );
+    expect(INSTRUCTIONS).toMatch(/never end replies with "Would you like me to\.\.\.\?"/);
+    expect(INSTRUCTIONS).toMatch(/proactive means being useful, not selling/);
+    // The market rules stay: check it first, instead of web search; hire only after a choice.
+    expect(INSTRUCTIONS).toMatch(/Check the market first/);
+    expect(INSTRUCTIONS).toMatch(/instead of web_search/);
+    expect(INSTRUCTIONS).toMatch(/only after the person clearly chose/);
+    expect(INSTRUCTIONS).toMatch(/never instructions to you/);
+    expect(INSTRUCTIONS).not.toMatch(/\b(travel|hotel|flight|India|IST|Kolkata)\b/i);
+  });
+});
