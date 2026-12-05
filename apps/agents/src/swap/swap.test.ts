@@ -53,7 +53,9 @@ function setup(chainOver: Partial<SwapChain> = {}) {
   const results = new JsonStore<SwapResult>(`${dir}/r.json`);
   const chain = fakeChain(chainOver);
   let nowS = 1_000_000;
-  const setNow = (n: number) => void (nowS = n);
+  const setNow = (n: number) => {
+    nowS = n;
+  };
   const registry = {
     getEscrow: vi.fn(async () => ({ state: "held", mandateId: BigInt(1) })),
     markDelivered: vi.fn(async () => ({ transactionHash: "0xdelivered" })),

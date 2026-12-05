@@ -7,7 +7,7 @@ import { agentIdentity } from "../identity";
 import type { PaidJob } from "../jobs/types";
 import { JobWorker } from "../jobs/worker";
 import { keepListed } from "../listing";
-import { JsonStore } from "../store";
+import { JsonStore, quoteLimits } from "../store";
 import { swapApp } from "./app";
 import { viemChain } from "./chain";
 import { SWAP_FORM, type SwapConfig } from "./config";
@@ -20,7 +20,10 @@ export function startSwap(config: SwapConfig) {
   const market = marketClient({ url: config.marketUrl, account: agent });
   const registry = new MandateClient(registryAddress());
   const chain = viemChain(agent, config.rpcUrls);
-  const quotes = new JsonStore<SwapQuote>(`${config.dataDir}/${config.id}-quotes.json`);
+  const quotes = new JsonStore<SwapQuote>(
+    `${config.dataDir}/${config.id}-quotes.json`,
+    quoteLimits<SwapQuote>(),
+  );
   const jobs = new JsonStore<PaidJob>(`${config.dataDir}/${config.id}-jobs.json`);
   const results = new JsonStore<SwapResult>(`${config.dataDir}/${config.id}-results.json`);
   const supplier = swapSupplier({ chain, results, deadlineSeconds: config.deadlineSeconds });

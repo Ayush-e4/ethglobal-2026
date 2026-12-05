@@ -1,6 +1,7 @@
 import type { MandateClient } from "@app/mandates";
 import { Hono } from "hono";
 import type { LocalAccount } from "viem";
+import { guard } from "../guard";
 import { paidJobRoutes } from "../jobs/routes";
 import type { PaidJob } from "../jobs/types";
 import type { JobWorker } from "../jobs/worker";
@@ -29,6 +30,7 @@ export function swapApp(d: {
   worker: JobWorker<SwapQuote>;
 }) {
   const app = new Hono();
+  guard(app);
   app.get("/health", async (c) =>
     c.json({
       ok: true,

@@ -8,7 +8,7 @@ import { agentIdentity } from "../identity";
 import { cardIssuer } from "../jobs/cards";
 import { JobWorker } from "../jobs/worker";
 import { keepListed } from "../listing";
-import { JsonStore } from "../store";
+import { JsonStore, quoteLimits } from "../store";
 import { flightAgentApp } from "./app";
 import type { FlightAgentConfig } from "./config";
 import { FLIGHT_FORM } from "./form";
@@ -21,7 +21,10 @@ export async function startFlightAgent(config: FlightAgentConfig) {
   const market = marketClient({ url: config.marketUrl, account: agent });
   const registry = new MandateClient(registryAddress());
   const duffel = new DuffelClient(config.duffelToken);
-  const quotes = new JsonStore<FlightQuote>(`${config.dataDir}/${config.id}-quotes.json`);
+  const quotes = new JsonStore<FlightQuote>(
+    `${config.dataDir}/${config.id}-quotes.json`,
+    quoteLimits<FlightQuote>(),
+  );
   const jobs = new JsonStore<FlightJob>(`${config.dataDir}/${config.id}-jobs.json`);
   const worker = new JobWorker<FlightQuote>({
     registry,

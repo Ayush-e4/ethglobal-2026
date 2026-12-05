@@ -3,6 +3,7 @@ import { checkForm } from "@app/shared";
 import { Hono } from "hono";
 import type { LocalAccount } from "viem";
 import { z } from "zod";
+import { guard } from "../guard";
 import { paidJobRoutes } from "../jobs/routes";
 import type { JobWorker } from "../jobs/worker";
 import type { JsonStore } from "../store";
@@ -29,6 +30,7 @@ export function scoutApp(d: {
   ledger: Ledger;
 }) {
   const app = new Hono();
+  guard(app);
   const NOT_MINE =
     "Scout briefs only on crypto tokens it can price on Uniswap (ETH, WBTC, UNI, LINK, AAVE…) or Indian bank branches by IFSC code. It doesn't visit websites: hire Browse for that.";
   app.get("/health", (c) => c.json({ ok: true, agent: d.agent.address }));

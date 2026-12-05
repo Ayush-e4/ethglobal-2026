@@ -4,6 +4,7 @@ import type { DuffelClient } from "@app/travel";
 import { Hono } from "hono";
 import type { LocalAccount } from "viem";
 import { z } from "zod";
+import { guard } from "../guard";
 import { paidJobRoutes } from "../jobs/routes";
 import type { JobWorker } from "../jobs/worker";
 import type { JsonStore } from "../store";
@@ -27,6 +28,7 @@ export function flightAgentApp(d: {
   worker: JobWorker<FlightQuote>;
 }) {
   const app = new Hono();
+  guard(app);
   const inrRate = inrRates();
   app.get("/health", (c) => c.json({ ok: true, agent: d.agent.address }));
 
