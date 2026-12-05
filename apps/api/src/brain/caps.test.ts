@@ -35,11 +35,12 @@ describe("cost caps", () => {
     const req = t.requests[0];
     const tools = (req?.tools ?? []) as { type: string; name?: string }[];
     expect(tools[0]?.type).toBe("web_search"); // still listed: same bytes, same cache
-    const choice = req?.tool_choice as { type: string; tools: { name: string }[] };
+    const choice = req?.tool_choice as { type: string; tools: { type: string; name?: string }[] };
     expect(choice.type).toBe("allowed_tools");
-    expect(choice.tools.map((x) => x.name)).not.toContain("web_search");
+    expect(choice.tools.map((x) => x.type)).not.toContain("web_search");
+    expect(choice.tools.map((x) => x.type)).toContain("code_interpreter"); // its own caps hold
     expect(choice.tools.length).toBe(tools.length - 1);
-    expect(req).not.toHaveProperty("max_tool_calls");
+    expect(req?.max_tool_calls).toBe(3); // code calls in one response; searches can't happen
   });
 
   it("the global daily cap limits everyone", async () => {

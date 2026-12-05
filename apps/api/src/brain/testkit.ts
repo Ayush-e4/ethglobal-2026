@@ -1,4 +1,5 @@
 import type { ConciergeEvent } from "@app/shared";
+import type { ToolDeps } from "../concierge/tool-types";
 import { chats, users } from "../db/schema";
 import { testDb } from "../test/db";
 import { brainLimits } from "./config";
@@ -41,41 +42,95 @@ export function fakeEmbedding(text: string): number[] {
   return v.map((x) => x / norm);
 }
 
-type Step = LunaResponse | ((req: LunaRequest) => LunaResponse);
+/** A step that streams `text` and then fails with `error` (a model error mid-stream, or before). */
+export const fail = (error: unknown, text = "") => ({ fail: error, text });
+/** A step that streams `text`, then hangs until the turn is stopped. */
+export const hang = (text = "") => ({ hang: true as const, text });
+/** An error the way the OpenAI SDK reports an HTTP status. */
+export const httpError = (status: number) =>
+  Object.assign(new Error(`status ${status}`), { status });
 
-/** A scripted model: each request gets the next step. It records every request it was sent. */
+type Step =
+  | LunaResponse
+  | ((req: LunaRequest) => LunaResponse | Promise<LunaResponse>)
+  | ReturnType<typeof fail>
+  | ReturnType<typeof hang>;
+
+const aborted = () => Object.assign(new Error("aborted"), { name: "AbortError" });
+
+/**
+ * A scripted model: each request gets the next step. It records every request it was sent. Its
+ * stream behaves like luna.ts: reasoning summaries as thinking, searches with their query, code
+ * runs, then text; it stops with an error as soon as the turn's signal is aborted.
+ */
 export function fakeLuna(steps: Step[] = []) {
   const requests: LunaRequest[] = [];
   const next = (req: LunaRequest) => {
     requests.push(structuredClone(req));
     const s = steps.shift();
     if (!s) throw new Error("the fake model has no more steps");
-    return typeof s === "function" ? s(req) : s;
+    return s;
   };
+  const files = new Map<string, Uint8Array>();
   const luna: Luna = {
-    async *stream(req) {
-      const response = next(req);
+    async *stream(req, signal) {
+      const s = next(req);
+      const check = () => {
+        if (signal?.aborted) throw aborted();
+      };
+      if ("fail" in s || "hang" in s) {
+        if (s.text) yield { type: "text", delta: s.text };
+        check();
+        if ("fail" in s) throw s.fail;
+        await new Promise<void>((resolve) => {
+          if (signal?.aborted) resolve();
+          signal?.addEventListener("abort", () => resolve(), { once: true });
+        });
+        throw aborted();
+      }
+      const response = typeof s === "function" ? await s(req) : s;
       for (const it of response.output) {
+        check();
+        if (it.type === "reasoning")
+          for (const p of (it.summary as { text?: string }[] | undefined) ?? [])
+            if (p.text) yield { type: "thinking", delta: p.text };
+        if (it.type === "web_search_call") {
+          const a = it.action as { query?: string } | undefined;
+          yield { type: "search", detail: a?.query };
+        }
+        if (it.type === "code_interpreter_call") yield { type: "code" };
         const text = messageText(it);
         if (text) yield { type: "text", delta: text };
-        if (it.type === "web_search_call") yield { type: "search" };
       }
+      check();
       yield { type: "done", response };
     },
     async complete(req) {
-      return next(req);
+      const s = next(req);
+      if ("fail" in s) throw s.fail;
+      if ("hang" in s) throw new Error("complete() can't hang");
+      return typeof s === "function" ? s(req) : s;
     },
     async embed(texts) {
       return texts.map(fakeEmbedding);
     },
+    async containerFile(containerId, fileId) {
+      return files.get(`${containerId}/${fileId}`)
+        ? { bytes: files.get(`${containerId}/${fileId}`) as Uint8Array }
+        : null;
+    },
   };
-  return { luna, requests, steps };
+  return { luna, requests, steps, files };
 }
 
 /** A brain over a real (PGlite) database with a scripted model and an in-memory queue. */
 export async function setupBrain(
   steps: Step[] = [],
-  opts: { now?: Date; limits?: Partial<ReturnType<typeof brainLimits>> } = {},
+  opts: {
+    now?: Date;
+    limits?: Partial<ReturnType<typeof brainLimits>>;
+    market?: Partial<ToolDeps>; // e.g. a `hire` or a `market` the test controls
+  } = {},
 ) {
   const db = await testDb();
   const model = fakeLuna(steps);
@@ -83,7 +138,7 @@ export async function setupBrain(
   const hire = async () => {
     throw new Error("hire was called");
   };
-  const market = { market: {}, saveQuotes: async () => {}, hire } as never;
+  const market = { market: {}, saveQuotes: async () => {}, hire, ...opts.market } as never;
   let clock = opts.now ?? new Date("2026-12-05T10:00:00Z");
   const told: { userId: string; chatId: string; text: string }[] = [];
   const brain = createBrain({
@@ -91,7 +146,7 @@ export async function setupBrain(
     luna: model.luna,
     queue: q.queue,
     market,
-    limits: { ...brainLimits({}), ...opts.limits },
+    limits: { ...brainLimits({}), retryBaseMs: 1, ...opts.limits },
     log: () => {},
     now: () => clock,
     notify: async (userId, chatId, text) => {

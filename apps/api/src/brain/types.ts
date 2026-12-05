@@ -24,27 +24,38 @@ export interface LunaRequest {
   input: Item[];
   tools?: Record<string, unknown>[];
   tool_choice?: unknown;
-  reasoning?: { effort: "none" | "low" };
+  // `summary: "auto"` streams the reasoning summary (the app's "Thinking: …" line).
+  reasoning?: { effort: "none" | "low"; summary?: "auto" };
   max_output_tokens: number;
   max_tool_calls?: number;
   include?: string[];
-  text?: { format: Record<string, unknown> };
+  text?: { format?: Record<string, unknown>; verbosity?: "low" | "medium" | "high" };
   prompt_cache_key?: string;
   safety_identifier?: string;
   parallel_tool_calls?: boolean;
+  truncation?: "auto" | "disabled";
   store: false;
 }
 
 export type LunaEvent =
   | { type: "text"; delta: string }
-  | { type: "search" } // the hosted web search started
+  | { type: "thinking"; delta: string } // reasoning summary text
+  | { type: "search"; detail?: string } // the hosted web search started, or its query is known
+  | { type: "code" } // the hosted code interpreter started
   | { type: "done"; response: LunaResponse };
+
+/** A file the code interpreter made, fetched from its container (which expires ~20 min idle). */
+export interface ContainerFile {
+  bytes: Uint8Array;
+}
 
 /** Everything the brain asks of OpenAI. The real one is luna.ts; tests pass a fake. */
 export interface Luna {
   stream(req: LunaRequest, signal?: AbortSignal): AsyncIterable<LunaEvent>;
   complete(req: LunaRequest): Promise<LunaResponse>;
   embed(texts: string[]): Promise<number[][]>;
+  /** null when the file or its container is gone. Optional: fakes may leave it out. */
+  containerFile?(containerId: string, fileId: string): Promise<ContainerFile | null>;
 }
 
 export interface ConciergeInput {
@@ -65,6 +76,10 @@ export interface ConciergeReply {
   memoryIds?: string[]; // the memories this reply drew on
   userMessageId?: string;
   runIds?: string[]; // background tasks this reply started
+  suggestions?: string[]; // follow-ups offered at the end (also emitted as a `suggestions` event)
+  /** Absent when the reply finished normally. "stopped": the person pressed Stop (text ends in
+   * "(stopped)"); "error": the model failed part-way and the text so far is kept, with a note. */
+  ended?: "stopped" | "error";
 }
 
 /** Anything that can answer a chat turn. The real one is the Luna assistant; tests use a fake. */

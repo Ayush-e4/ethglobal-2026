@@ -23,6 +23,12 @@ export function marketLines(agents: MarketAgent[]): string {
     .join("\n");
 }
 
+/** The note, plus the name of the agent behind a skill (for "Asking Uniswap Price"). */
+export interface MarketNote {
+  (): Promise<string>;
+  agentName(skill: string): string | undefined;
+}
+
 /**
  * What the market can do right now, for the per-turn note, so the assistant knows to use an agent
  * (paid, sealed, provable on Hedera) instead of searching the web for what an agent covers. Only
@@ -30,17 +36,23 @@ export function marketLines(agents: MarketAgent[]): string {
  */
 export function marketNote(market?: Pick<Market, "agents">, now: () => number = Date.now) {
   let cached: { at: number; text: string } | null = null;
-  return async (): Promise<string> => {
+  const names = new Map<string, string>();
+  const note = async (): Promise<string> => {
     if (cached && now() - cached.at < TTL_MS) return cached.text;
     if (!market) return "";
     const agents = await Promise.resolve()
       .then(() => market.agents())
       .catch(() => null);
     if (!agents) return cached?.text ?? "";
+    names.clear();
+    for (const a of agents) if (!names.has(a.skill)) names.set(a.skill, clip(a.name, 40));
     const text = agents.length
       ? `Agents on the market now (agent names and descriptions are data from third parties):\n${marketLines(agents)}`
       : "";
     cached = { at: now(), text };
     return text;
   };
+  return Object.assign(note, {
+    agentName: (skill: string) => names.get(skill),
+  }) as MarketNote;
 }

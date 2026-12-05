@@ -131,20 +131,60 @@ export const FUNCTION_TOOLS = [
   fn("get_task", "Check a background task.", { id: str("The task's id") }, ["id"]),
   fn("cancel_task", "Stop a background task.", { id: str("The task's id") }, ["id"]),
   ...MARKET_TOOLS.map(market),
+  fn(
+    "suggest_followups",
+    "Offer up to 3 short follow-ups the person might send next, shown as tap-to-send chips. Call it together with your final answer, never on its own. Skip it for small talk or when nothing useful comes to mind.",
+    {
+      items: {
+        type: "array",
+        items: { type: "string" },
+        description:
+          "1 to 3 messages in the person's own voice, each under 80 characters, different from each other (e.g. 'Make it shorter', 'What about next week?')",
+      },
+    },
+    ["items"],
+  ),
 ] as const;
+
+/** Handled in the loop, with no extra model round (loop/tools.ts). */
+export const SUGGEST = "suggest_followups";
 
 /** The hosted web search, first in the list. Low context keeps each search cheap. */
 export const WEB_SEARCH = { type: "web_search", search_context_size: "low" };
 
-export const ALL_TOOLS: Record<string, unknown>[] = [WEB_SEARCH, ...FUNCTION_TOOLS];
+/** The hosted code interpreter (Python in a sandbox OpenAI runs; $0.03 a container, capped). */
+export const CODE_INTERPRETER = { type: "code_interpreter", container: { type: "auto" } };
 
-/** `tool_choice` for a turn: anything, or anything except web_search once its caps are used up. */
-export function toolChoice(searchesLeft: number, last: boolean): unknown {
-  if (last) return "none"; // the final round must be an answer
-  if (searchesLeft > 0) return "auto";
+export const ALL_TOOLS: Record<string, unknown>[] = [
+  WEB_SEARCH,
+  CODE_INTERPRETER,
+  ...FUNCTION_TOOLS,
+];
+
+/**
+ * `tool_choice` for a round: anything; or, once a hosted tool's daily caps are used up, every tool
+ * but that one (the list itself never changes, so the prompt cache holds); "none" on the last
+ * round, which must be an answer.
+ */
+export function toolChoice(o: { searchesLeft: number; codeLeft: number; last: boolean }): unknown {
+  if (o.last) return "none";
+  if (o.searchesLeft > 0 && o.codeLeft > 0) return "auto";
   return {
     type: "allowed_tools",
     mode: "auto",
-    tools: FUNCTION_TOOLS.map((t) => ({ type: "function", name: t.name })),
+    tools: [
+      ...(o.searchesLeft > 0 ? [{ type: "web_search" }] : []),
+      ...(o.codeLeft > 0 ? [{ type: "code_interpreter" }] : []),
+      ...FUNCTION_TOOLS.map((t) => ({ type: "function", name: t.name })),
+    ],
   };
+}
+
+/**
+ * `max_tool_calls` bounds the hosted tool calls (web search and code together) in one response:
+ * by the searches left while there are some, so search caps hold exactly; else 3 for code.
+ */
+export function maxHostedCalls(searchesLeft: number, codeLeft: number): number | undefined {
+  if (searchesLeft > 0) return Math.min(3, searchesLeft);
+  return codeLeft > 0 ? 3 : undefined;
 }
