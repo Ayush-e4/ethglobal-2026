@@ -160,17 +160,6 @@ export interface Traveller {
   isSelf: boolean;
 }
 
-/** A "prove you're a person" check: approved in the World ID app, judged by our server. */
-export interface WorldCheck {
-  id: string;
-  status: "waiting" | "verified" | "denied" | "expired" | "failed" | "mismatch";
-  reason?: string;
-  used: boolean; // an approval of a hire works once
-  userCode: string;
-  link: string; // World's page for this check (it opens the World ID app)
-  expiresAt: string;
-}
-
 /** GET /wallet/limits: what the concierge may spend from your wallet, and where. */
 export interface WalletLimit {
   id: string;
