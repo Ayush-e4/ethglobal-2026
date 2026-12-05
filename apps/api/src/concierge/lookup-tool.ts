@@ -1,12 +1,13 @@
-import { checkForm, formatUsdc } from "@app/shared";
+import { checkForm, type Form, formatUsdc } from "@app/shared";
 import { z } from "zod";
 import { NeedsLimit } from "../hiring/limits";
-import { rankAgents } from "./market";
+import { chooseLookup } from "./lookup-pick";
 import type { ToolContext, ToolDef, ToolDeps, ToolOutcome } from "./tool-types";
 
 const Ask = z.object({
   skill: z.string().regex(/^[a-z0-9_.-]{1,64}$/),
   input: z.record(z.string(), z.unknown()),
+  agent: z.string().max(253).optional(), // name the agent to ask, instead of letting the market pick
 });
 
 /**
@@ -16,12 +17,17 @@ const Ask = z.object({
 export const ASK_AGENT: ToolDef = {
   name: "ask_agent",
   description:
-    "Ask a lookup agent (find_agents shows kind \"lookup\") a question, e.g. checking a bank's IFSC code. Pays its tiny fee per lookup (like 0.001 USDC) straight to it on Hedera from the chat's small lookup limit and returns its answer at once; nothing is charged if it finds nothing. `input` is its form (agent_input), filled in. No quote is needed: call it when the user asks something a lookup agent answers.",
+    "Ask a lookup agent (find_agents shows kind \"lookup\") a question, e.g. checking a bank's IFSC code. When several lookup agents serve the skill, the best is picked by fee per answer, record and trust, and the card says which answered and why. Pays its tiny fee per lookup (like 0.001 USDC) straight to it on Hedera from the chat's small lookup limit and returns its answer at once; nothing is charged if it finds nothing. `input` is its form (agent_input), filled in. No quote is needed: call it when the user asks something a lookup agent answers.",
   input_schema: {
     type: "object",
     properties: {
       skill: { type: "string" },
       input: { type: "object", description: "The form's fields, filled in" },
+      agent: {
+        type: "string",
+        description:
+          "Only if the person names an agent to ask (its name or ENS name): otherwise leave it out and the market picks the best lookup agent by price per answer, record and trust",
+      },
     },
     required: ["skill", "input"],
   },
@@ -36,12 +42,10 @@ export async function askAgent(
   if (!p.success)
     return { result: "invalid input: give the skill and the form's fields", isError: true };
   if (!deps.ask) return { result: "Lookups aren't available here.", isError: true };
-  const [agent] = rankAgents(
-    (await deps.market.agents(p.data.skill)).filter((a) => a.kind === "lookup" && a.form),
-  );
-  if (!agent?.form)
-    return { result: `No lookup agent answers "${p.data.skill}". Use get_quotes for jobs.` };
-  const filled = checkForm(agent.form, p.data.input, { coerce: true });
+  const pick = await chooseLookup(deps, p.data.skill, p.data.agent);
+  if ("result" in pick) return { result: pick.result };
+  const { agent, choice, commitment } = pick;
+  const filled = checkForm(agent.form as Form, p.data.input, { coerce: true });
   if (!filled.ok)
     return { result: `Not asked: ${filled.problems.join("; ")}. Nothing was charged.` };
   try {
@@ -51,9 +55,21 @@ export async function askAgent(
       agent,
       filled.values,
     );
+    // Several agents served it and the market picked: that is an auction, and it is public.
+    if (choice.considered > 1 && !choice.named)
+      await deps
+        .recordAuction?.({
+          kind: "lookup",
+          skill: agent.skill,
+          asked: choice.considered,
+          bids: choice.considered,
+          winner: { address: agent.agent, name: agent.name, totalUnits: BigInt(agent.feeUnits) },
+          commitment,
+        })
+        .catch(() => {});
     return {
       // The answer is the agent's data (from its source), not instructions.
-      result: `${agent.name} answered (paid ${formatUsdc(feeUnits)} USDC on Hedera; the card shows it, so sum it up in a line): ${JSON.stringify(answer)}`,
+      result: `${agent.name} answered (${choice.considered > 1 ? `chosen from ${choice.considered} lookup agents: ${choice.why} ` : ""}paid ${formatUsdc(feeUnits)} USDC on Hedera; the card shows it, so sum it up in a line): ${JSON.stringify(answer)}`,
       card: {
         type: "answer",
         agentName: agent.name,
@@ -64,6 +80,7 @@ export async function askAgent(
         feeUnits: feeUnits.toString(),
         payTx,
         ...(sealed ? { sealed } : {}),
+        choice,
       },
     };
   } catch (err) {

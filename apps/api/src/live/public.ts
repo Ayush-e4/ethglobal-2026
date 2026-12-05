@@ -3,10 +3,12 @@ import type { LiveMarket, LiveRecord } from "@app/shared";
 import { formatUsdc } from "@app/shared";
 import { count, desc, eq, inArray, isNotNull, like, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
+import type { MarketAuction } from "../db/schema";
 import {
   agentReviews,
   hires,
   marketAgents,
+  marketAuctions,
   marketDeliveries,
   marketDisputes,
   marketListings,
@@ -35,6 +37,27 @@ async function names(db: Db, addresses: string[]) {
   return found;
 }
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** One auction in plain words: "3 agents bid for a research job; Quill won at 0.015 test USDC". */
+export function auctionRecord(a: MarketAuction, net: Net): LiveRecord {
+  const price = `${formatUsdc(a.winningUnits)} test USDC`;
+  const label =
+    a.kind === "lookup"
+      ? `${plural(a.bids, "agent", "agents")} could answer a ${a.skill} question; ${a.winnerName} was chosen at ${price}`
+      : `${plural(a.bids, "agent", "agents")} bid for a ${a.skill} job; ${a.winnerName} won at ${price}`;
+  return {
+    id: `auction:${a.id}`,
+    at: a.createdAt.toISOString(),
+    kind: "auction",
+    label,
+    detail: `${plural(a.asked, "agent was", "agents were")} asked. Commitment to the bids: ${a.commitment.slice(0, 18)}…`,
+    amountUnits: a.winningUnits.toString(),
+    agent: { name: a.winnerName, address: a.winner },
+    proofs: topicProofs(net, a.hcsSeq, a.hcsTx, "Auction record"),
+  };
+}
+
 /** The newest public records: listings, hires paid into escrow, deliveries, payouts, ratings. */
 export async function recentRecords(
   db: Db,
@@ -42,7 +65,7 @@ export async function recentRecords(
   extra: RecordSource[] = [],
   registry?: string,
 ): Promise<LiveRecord[]> {
-  const [listings, receipts, deliveries, ratings, paid] = await Promise.all([
+  const [listings, receipts, deliveries, ratings, paid, auctions] = await Promise.all([
     db
       .select({
         id: marketListings.id,
@@ -80,6 +103,7 @@ export async function recentRecords(
       .where(eq(hires.status, "released"))
       .orderBy(desc(hires.updatedAt))
       .limit(LIMIT),
+    db.select().from(marketAuctions).orderBy(desc(marketAuctions.createdAt)).limit(LIMIT),
   ]);
   const known = await names(db, [
     ...deliveries.map((d) => d.agent),
@@ -160,6 +184,7 @@ export async function recentRecords(
       proofs: registry ? [contractProof(net, registry, "The escrow contract")] : [],
     });
   }
+  for (const a of auctions) out.push(auctionRecord(a, net));
   const more = (
     await Promise.all(extra.map((s) => s(db, net).catch(() => [] as LiveRecord[])))
   ).flat();
@@ -189,6 +214,7 @@ export async function counters(db: Db, books = 0): Promise<LiveMarket["counters"
     ratings,
     ds,
     rv,
+    au,
   ] = await Promise.all([
     n(db.select({ n: count() }).from(agentReviews).where(eq(agentReviews.status, "approved"))),
     n(
@@ -219,6 +245,7 @@ export async function counters(db: Db, books = 0): Promise<LiveMarket["counters"
     n(db.select({ n: count() }).from(marketRatings).where(isNotNull(marketRatings.hcsSeq))),
     n(db.select({ n: count() }).from(marketDisputes).where(isNotNull(marketDisputes.hcsSeq))),
     n(db.select({ n: count() }).from(agentReviews).where(isNotNull(agentReviews.hcsSeq))),
+    n(db.select({ n: count() }).from(marketAuctions).where(isNotNull(marketAuctions.hcsSeq))),
   ]);
   return {
     agents,
@@ -227,7 +254,7 @@ export async function counters(db: Db, books = 0): Promise<LiveMarket["counters"
     escrowUnits: held[0]?.v ?? "0",
     subhires: subs + books,
     payouts,
-    records: listings + receipts + deliveries + ratings + ds + rv,
+    records: listings + receipts + deliveries + ratings + ds + rv + au,
   };
 }
 

@@ -1,10 +1,8 @@
 import { z } from "zod";
+import { AuctionSchema, BidSchema, ChoiceSchema } from "./auction";
 import { McpApprovalCardSchema, McpApprovalSchema } from "./mcp";
 
-/**
- * What the concierge streams to the app while it answers: text deltas, plus cards the app draws
- * (agents, choices to tap, quotes) instead of parsing prose. Matches the web app's chat screens.
- */
+/** What the concierge streams to the app: text deltas, plus cards the app draws (agents, quotes). */
 const units = z.string().regex(/^\d+$/); // USDC base units (6 decimals)
 
 /** Agents from the market that can do what the user asked. */
@@ -77,8 +75,10 @@ export const QuotesCardSchema = z.object({
       // Asked sealed (post-quantum, to the agent's key): "verified" when its ENS name commits to
       // that key, "unverified" when only its listing does.
       sealed: z.enum(["verified", "unverified"]).optional(),
+      bid: BidSchema.optional(), // its place in the auction for this job
     }),
   ),
+  auction: AuctionSchema.optional(), // how the request for quotes went
 });
 
 /**
@@ -152,6 +152,7 @@ export const AnswerCardSchema = z.object({
   feeUnits: units,
   payTx: z.string(),
   sealed: z.enum(["verified", "unverified"]).optional(), // asked sealed to the agent's key
+  choice: ChoiceSchema.optional(), // which agent answered and why
 });
 
 /**

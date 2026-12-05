@@ -1,4 +1,5 @@
 export { APP } from "./app";
+export * from "./auction";
 export * from "./chat";
 export * from "./inperson";
 export * from "./live";

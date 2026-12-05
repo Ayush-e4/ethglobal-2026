@@ -125,6 +125,8 @@ export const OfferSchema = z.object({
   tag: z.string().max(40).optional(), // why it's here: "Cheapest", "Best rated"
   subtitle: z.string().max(160).optional(), // e.g. the room
   summary: z.string().min(1).max(300), // one line, also the hire's title
+  // Minutes until it delivers, as the agent promises it (its claim, not part of the signed terms).
+  etaMinutes: z.number().int().min(1).max(10_080).optional(),
   feeUnits: z.string().regex(/^\d+$/), // the agent's fee in USDC units, held until delivered
   // The trip's price, paid into the same escrow as the fee (test USDC units, at TESTNET_SCALE).
   priceUnits: z.string().regex(/^\d+$/).optional(),

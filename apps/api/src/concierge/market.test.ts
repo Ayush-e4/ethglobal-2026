@@ -154,6 +154,11 @@ describe("asking the market for quotes", () => {
     const r = await marketOf(reads as never, fetchImpl).quotes("hotels", {});
     expect(r.offers.map((o) => o.agent.name)).toEqual(["Honest"]);
     expect(r.problems).toEqual(["Sloppy's offers weren't signed by its key, so they're left out."]);
+    // The auction's counts: both agents were asked; one's bid was dropped, and why.
+    expect(r.asked).toBe(2);
+    expect(r.declined).toEqual([
+      { agent: "Sloppy", why: "its offers weren't signed by its key, so they're left out." },
+    ]);
   });
 });
 

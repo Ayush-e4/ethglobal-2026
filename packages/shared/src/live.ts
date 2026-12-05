@@ -72,7 +72,16 @@ export interface LiveEvent {
 export interface LiveRecord {
   id: string;
   at: string;
-  kind: "listing" | "hire" | "delivery" | "payout" | "rating" | "lookup" | "subhire" | "review";
+  kind:
+    | "listing"
+    | "hire"
+    | "delivery"
+    | "payout"
+    | "rating"
+    | "lookup"
+    | "subhire"
+    | "review"
+    | "auction";
   label: string;
   detail?: string;
   amountUnits?: string;

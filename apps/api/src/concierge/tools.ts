@@ -3,6 +3,7 @@ import { NeedsLimit } from "../hiring/limits";
 import { NeedsTraveller } from "../travellers/service";
 import { AGENT_PROFILE, agentProfile, byName, ensFields, nameIn } from "./ens-tool";
 import { ASK_AGENT, askAgent } from "./lookup-tool";
+import { GET_QUOTES, getQuotes } from "./quotes-tool";
 import type { ToolContext, ToolDef, ToolDeps, ToolOutcome } from "./tool-types";
 
 export type { ToolContext, ToolDef, ToolDeps, ToolOutcome } from "./tool-types";
@@ -14,7 +15,6 @@ const FindAgents = z.object({
   name: z.string().max(253).optional(), // an ENS name
 });
 const AgentInput = z.object({ skill: Skill });
-const GetQuotes = z.object({ skill: Skill, input: z.record(z.string(), z.unknown()) });
 const Hire = z.object({ quote: z.string().regex(/^0x[0-9a-fA-F]{64}$/) });
 
 /**
@@ -47,19 +47,7 @@ export const TOOLS: ToolDef[] = [
       required: ["skill"],
     },
   },
-  {
-    name: "get_quotes",
-    description:
-      "Firm, live offers (free) from every agent with this skill, ranked cheapest first. `input` is the form from agent_input, filled in. Each offer's price is locked for about 10 minutes and has the agent's fee.",
-    input_schema: {
-      type: "object",
-      properties: {
-        skill: { type: "string" },
-        input: { type: "object", description: "The form's fields, filled in" },
-      },
-      required: ["skill", "input"],
-    },
-  },
+  GET_QUOTES,
   {
     name: "hire",
     description:
@@ -187,78 +175,7 @@ export async function runTool(
     }
     return { result: JSON.stringify([...distinct.values()]) };
   }
-  if (name === "get_quotes") {
-    const p = GetQuotes.safeParse(input);
-    if (!p.success) return invalid("give the skill and the form's fields as `input`");
-    const { offers, problems } = await market.quotes(p.data.skill, p.data.input);
-    if (offers.length === 0)
-      return {
-        result: problems.length
-          ? `No offers. ${problems.join(" ")} Fix the input (agent_input shows the form) or ask the user.`
-          : "No offers from the market's agents for that.",
-      };
-    const shown = offers.slice(0, 6);
-    const names = (await deps.ens?.badges(shown.map((o) => o.agent))) ?? new Map();
-    await deps.saveQuotes(ctx.chatId, shown); // only offers shown in this chat can be hired from it
-    return {
-      result: JSON.stringify(
-        shown.map((o) => ({
-          quote: o.key,
-          agent: o.agent.name,
-          why: o.tag,
-          title: o.title,
-          subtitle: o.subtitle,
-          details: o.details?.slice(0, 3), // e.g. a return flight's way back
-          price: o.price ? `${o.price.currency} ${Math.round(o.price.amount)}` : undefined,
-          // Paid with the fee into the same escrow (testnet scale), so undo and reports cover it.
-          priceInEscrow: o.priceUnits
-            ? `${(Number(o.priceUnits) / 1e6).toFixed(6)} test USDC`
-            : undefined,
-          refundable: o.refundable,
-          rating: o.rating,
-          location: o.location,
-          fee: `${usdc(o.feeUnits)} USDC`,
-          agentModel: o.agent.service?.model,
-          agentPromise: o.agent.service?.promise,
-          agentRating: rated(o.agent.rating),
-          agentEns: names.get(o.agent.agent.toLowerCase())?.name,
-          agentEnsVerified: names.get(o.agent.agent.toLowerCase())?.status === "verified",
-          sealed: o.sealed
-            ? `asked sealed (${o.sealed === "verified" ? "key confirmed by its ENS name" : "key from its listing, not confirmed by ENS"})`
-            : undefined,
-        })),
-      ),
-      card: {
-        type: "quotes",
-        skill: p.data.skill,
-        reason: shown.some((o) => o.tag) ? "Each picked for a reason" : "Cheapest first",
-        quotes: shown.map((o) => ({
-          key: o.key,
-          title: `${o.title} · ${o.agent.name}`,
-          note: o.subtitle ?? "",
-          feeUnits: o.feeUnits,
-          itemTotal: o.price ? Math.round(o.price.amount) : undefined,
-          priceUnits: o.priceUnits,
-          itemCurrency: o.price?.currency,
-          reply: `Hire ${o.agent.name}: ${o.title} (quote ${o.key.slice(0, 10)})`,
-          tag: o.tag,
-          images: o.images,
-          rating: o.rating,
-          location: o.location,
-          details: o.details,
-          refundable: o.refundable,
-          model: o.agent.service?.model,
-          promise: o.agent.service?.promise,
-          agentRating: o.agent.rating,
-          ...(o.sealed ? { sealed: o.sealed } : {}),
-          ...(() => {
-            const b = names.get(o.agent.agent.toLowerCase());
-            return b ? { agentEns: b.name, agentEnsStatus: b.status } : {};
-          })(),
-        })),
-      },
-    };
-  }
+  if (name === "get_quotes") return getQuotes(deps, ctx, input);
   if (name === "hire") {
     const p = Hire.safeParse(input);
     if (!p.success) return invalid("give the offer's 0x key");
