@@ -32,6 +32,7 @@ import { marketLiveRoutes } from "./live/public-routes";
 import { liveRoutes } from "./live/routes";
 import { booksSubHires, scoutSubHires } from "./live/scout-books";
 import type { Erc8004Market } from "./market/identity";
+import { jobRoutes } from "./market/job-routes";
 import { ratingRoutes } from "./market/rating-routes";
 import type { HireRatings } from "./market/ratings";
 import type { AgentReviewService } from "./market/reviews";
@@ -108,6 +109,7 @@ export function createApp(o: AppOptions) {
   if (hiring?.approvals) app.route("/", approvalRoutes(db, hiring.approvals));
   if (hiring) app.route("/", tripRoutes(db, hiring, o.market?.pub));
   if (o.market) app.route("/", marketRoutes(db, o.market));
+  if (hiring) app.route("/", jobRoutes(hiring));
   if (o.books) app.route("/", booksRoutes(o.books));
   const { records, ratings, pub } = o.market ?? {};
   if (records && pub) app.route("/", recordRoutes(records, pub));

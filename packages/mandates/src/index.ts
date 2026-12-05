@@ -8,6 +8,15 @@ export {
 } from "./chain";
 export { type Mandate, MandateClient, type MandateParams, revertName } from "./client";
 export {
+  type Erc8183Job,
+  type EscrowLike,
+  erc8183Status,
+  JOB_STATUSES,
+  type JobStatus,
+  type MandateLike,
+  toErc8183Job,
+} from "./erc8183";
+export {
   type Assertion,
   addKeyCalls,
   assertionFromWebAuthn,
