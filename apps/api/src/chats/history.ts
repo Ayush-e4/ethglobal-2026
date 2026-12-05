@@ -39,6 +39,8 @@ export function cardNote(card: Card): string {
       return `[choices shown: ${card.options.map((o) => o.label).join(" / ")}]`;
     case "answer":
       return `[${card.agentName} answered (paid ${usdc(card.feeUnits)}): ${card.title}. ${card.lines.map((l) => `${l.label}: ${l.value}`).join("; ")}. Source: ${card.source}]`;
+    case "files":
+      return `[files made by running code, shown as download links that expire about 20 minutes after the code last ran: ${card.files.map((f) => f.name).join(", ")}]`;
     case "photos":
       return `[the user sent ${card.thumbs.length} photo${card.thumbs.length === 1 ? "" : "s"} with this message: what your reply said about them is what you know of them now]`;
   }

@@ -1,33 +1,16 @@
-import { createHash } from "node:crypto";
-import type { Card, ChatFile, ChatImage } from "@app/shared";
+import type { ChatFile, ChatImage } from "@app/shared";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { chatStore } from "../chats/store";
 import { chats, messages } from "../db/schema";
 import { isTrivial, profileItem, retrieve, turnContextItem } from "./context";
 import type { BrainDeps, Turn } from "./deps";
 import { replay } from "./history";
-import { INSTRUCTIONS } from "./instructions";
-import { citations, closeDanglingCalls, searchCount, userText } from "./items";
+import { userText } from "./items";
+import { runLoop } from "./loop/run";
 import { marketNote } from "./market-note";
 import { getSettings } from "./settings";
-import { ALL_TOOLS, toolChoice } from "./tool-defs";
-import { callTool } from "./tools-run";
-import type { Concierge, ConciergeInput, Item, LunaRequest, LunaResponse } from "./types";
-import { capState, recordUsage } from "./usage";
-
-const STATUS: Record<string, string> = {
-  find_agents: "Looking at the market",
-  agent_profile: "Checking the agent's ENS name",
-  agent_input: "Reading what the agents need",
-  get_quotes: "Asking agents for firm prices",
-  hire: "Paying the agent into escrow",
-  ask_agent: "Asking the agent",
-  web_search: "Searching the web",
-  memory_save: "Saving that",
-  memory_search: "Checking what I remember",
-  chat_search: "Looking back through our chats",
-  start_task: "Starting that in the background",
-};
+import type { Concierge, ConciergeInput, Item } from "./types";
+import { capState } from "./usage";
 
 const OVER_CAP = "You've reached today's message limit. It resets tomorrow (UTC); I'll be here.";
 
@@ -72,8 +55,7 @@ function savedUserItem(text: string, images: ChatImage[], files: ChatFile[]): It
  * The assistant: one chat turn on the Responses API. Postgres holds the transcript (store:false),
  * so each turn rebuilds the input from saved items. The request is built to cache well: the same
  * instructions and tool list every time, per-turn context appended as a saved developer item. The
- * loop is capped (6 round-trips, low reasoning effort, 1200 output tokens), web search is capped
- * per person and per day, and every response's usage is recorded.
+ * model loop itself (rounds, tools, Stop, retries, caps, suggestions) is loop/run.ts.
  */
 export function lunaAssistant(d: BrainDeps): Concierge {
   const { db, luna, limits } = d;
@@ -129,99 +111,30 @@ export function lunaAssistant(d: BrainDeps): Concierge {
       readWeb: files.length > 0,
       runIds: [],
     };
-    const produced: Item[] = [];
-    const cards: Card[] = [];
-    const sources = new Map<string, string>();
-    let reply = "";
-    let searchesLeft = caps.searchesLeft;
-    let cost = 0;
-    let rounds = 0;
-
-    for (let round = 0; round < limits.maxRounds; round++) {
-      rounds++;
-      const req: LunaRequest = {
-        instructions: INSTRUCTIONS,
-        input: [...sent, ...produced],
-        tools: ALL_TOOLS,
-        tool_choice: toolChoice(searchesLeft, round === limits.maxRounds - 1),
-        reasoning: { effort: trivial && round === 0 ? "none" : "low" },
-        max_output_tokens: limits.maxOutputTokens,
-        ...(searchesLeft > 0 ? { max_tool_calls: Math.min(3, searchesLeft) } : {}),
-        include: ["reasoning.encrypted_content"],
-        prompt_cache_key: `chat:${context.chatId}`,
-        safety_identifier: createHash("sha256").update(userId).digest("hex").slice(0, 32),
-        store: false,
-      };
-      let response: LunaResponse | null = null;
-      for await (const e of luna.stream(req, input.signal)) {
-        if (e.type === "text") {
-          reply += e.delta;
-          emit({ type: "text", delta: e.delta });
-        } else if (e.type === "search")
-          emit({ type: "status", label: STATUS.web_search ?? "Working" });
-        else response = e.response;
-      }
-      if (!response) throw new Error("the model sent no response");
-      const searches = searchCount(response);
-      cost += await recordUsage(
-        db,
-        { userId, chatId: context.chatId, purpose: "chat" },
-        response.usage,
-        searches,
-      );
-      searchesLeft = Math.max(0, searchesLeft - searches);
-      if (searches > 0) {
-        turn.untrusted = true;
-        turn.readWeb = true;
-      }
-      produced.push(...response.output);
-      for (const c of citations(response.output)) sources.set(c.url, c.title);
-
-      const calls = response.output.filter((i) => i.type === "function_call");
-      if (calls.length === 0 || response.status === "incomplete") break;
-      const outputs = await Promise.all(
-        calls.map(async (call): Promise<Item> => {
-          const name = String(call.name);
-          emit({ type: "status", label: STATUS[name] ?? "Working" });
-          const out = await callTool(d, turn, name, String(call.arguments ?? "")).catch(() => ({
-            result: "The tool failed; say so briefly and offer to try again.",
-            isError: true,
-            card: undefined,
-          }));
-          if (out.card) {
-            cards.push(out.card);
-            emit({ type: "card", card: out.card });
-          }
-          return { type: "function_call_output", call_id: call.call_id, output: out.result };
-        }),
-      );
-      produced.push(...outputs);
-      if (reply && !reply.endsWith("\n")) {
-        reply += "\n\n";
-        emit({ type: "text", delta: "\n\n" });
-      }
-    }
-
-    if (sources.size > 0) {
-      const card: Card = {
-        type: "sources",
-        sources: [...sources].slice(0, 8).map(([url, title]) => ({ url, title })),
-      };
-      cards.push(card);
-      emit({ type: "card", card });
-    }
-    d.log(`assistant reply: ${rounds} round${rounds === 1 ? "" : "s"}, ≈ $${cost.toFixed(4)}`);
+    const out = await runLoop(d, {
+      turn,
+      sent,
+      history,
+      trivial,
+      searchesLeft: caps.searchesLeft,
+      codeLeft: caps.codeLeft,
+      signal: input.signal,
+      agentName: onMarket.agentName,
+      now,
+    });
+    d.log(
+      `assistant reply: ${out.rounds} round${out.rounds === 1 ? "" : "s"}, ≈ $${out.cost.toFixed(4)}${out.ended ? ` (${out.ended})` : ""}`,
+    );
     void afterTurn(d, context.chatId, userId, settings.memoryMode);
     return {
-      text: reply.trim(),
-      cards,
-      items: {
-        user: [contextItem, savedUserItem(text, images, files)],
-        assistant: closeDanglingCalls(produced),
-      },
+      text: out.text,
+      cards: out.cards,
+      items: { user: [contextItem, savedUserItem(text, images, files)], assistant: out.items },
       memoryIds: retrieved.memories.map((m) => m.id),
       userMessageId: input.messageId,
       runIds: turn.runIds,
+      ...(out.suggestions.length ? { suggestions: out.suggestions } : {}),
+      ...(out.ended ? { ended: out.ended } : {}),
     };
   };
 }

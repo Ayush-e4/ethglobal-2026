@@ -19,8 +19,10 @@ real-world action, paid data or a specialist.
   extraction, summaries, gating. The budget is tiny, so no other model, ever. One constant in code.
 - **Cost guards, enforced in code**: reasoning effort `low` (or `none` for trivial turns),
   `max_output_tokens` 1200 for chat replies, at most 6 model round-trips per turn, hosted
-  `web_search` capped per user per day (default 8) and globally per day (default 150), a daily
-  message cap per user (default 60), background jobs debounced. Every response's usage is recorded.
+  `web_search` capped per user per day (default 8) and globally per day (default 150), hosted
+  `code_interpreter` containers capped per user per day (default 5) and globally per day
+  (default 40), a daily message cap per user (default 60), background jobs debounced. Every
+  response's usage is recorded, and every new code container ($0.03) as its own row.
 - **Postgres is the source of truth.** `store: false`; we replay history ourselves. Never use
   `previous_response_id` or the Conversations API.
 - **Prompt-cache discipline**: `instructions` and the tool list are byte-identical across turns.
@@ -93,13 +95,16 @@ User controls: list/edit/pin/delete memories, pause or turn off memory, custom i
 
 ## Tools
 
-Hosted: `web_search` (capped; citations rendered as links). Function tools (`strict: true`):
+Hosted: `web_search` (capped; citations rendered as links) and `code_interpreter` (Python in an
+OpenAI container, `container: {type: "auto"}`; capped; files it makes become a `files` card).
+Function tools (`strict: true`):
 - memory: `memory_save`, `memory_forget`, `memory_search`, `chat_search`
 - loops: `create_reminder(title, due_at, rrule?)`, `create_watch(url, what_to_watch, every)`,
   `list_open_loops`, `update_open_loop(id, done|snooze|cancel)`
 - tasks: `start_task(goal)` → an `agent_run` (anything >20 s), `get_task`, `cancel_task`
 - market: the existing `find_agents`, `agent_input`, `get_quotes`, `hire`, `ask_agent` (hire only
   after the user clearly chose; never after reading the web in the same turn)
+- `suggest_followups(items)`: up to 3 follow-ups for the app's chips, answered in the loop (below)
 - browser: **Browse is a market agent** (docs/browser.md, skill `browse`): the brain hires it with
   the market tools above, like any agent, and can relay its `GET /jobs/:id/steps` into `run_events`
 
@@ -156,12 +161,65 @@ Code is in `apps/api/src/brain/`; start at `assistant.ts` (the turn), `tool-defs
 
 Request to the Responses API, every round of a chat turn: `{instructions (constant), input: [profile
 developer item?, ...history items, this turn's context developer item, the user item, ...items made
-this turn], tools: [web_search, ...function tools] (constant), tool_choice ("auto", an
-`allowed_tools` list without web_search once the caps are used, or "none" on the last round),
-reasoning.effort ("low", "none" for a greeting), max_output_tokens 1200, max_tool_calls (min(3,
-searches left)), include ["reasoning.encrypted_content"], prompt_cache_key "chat:<id>",
-safety_identifier (hash of the user id), store: false}`. The model name is attached only inside
+this turn], tools: [web_search, code_interpreter, ...function tools] (constant), tool_choice
+("auto"; an `allowed_tools` list without web_search and/or code_interpreter once their caps are
+used; "none" on the last round), parallel_tool_calls: true, reasoning: {effort: "low", summary:
+"auto"} ({effort: "none"} for a greeting's first round), text: {verbosity: "low"},
+max_output_tokens 1200, max_tool_calls (hosted calls in one response: min(3, searches left) while
+searches are left, else 3 if code is allowed), include ["reasoning.encrypted_content"],
+prompt_cache_key "u:<hash of the user id>" (one per person, so all their chats share the cached
+instructions + tools + profile), safety_identifier (hash of the user id), truncation: "auto"
+(a safety net for very long chats), store: false}`. The model name is attached only inside
 `luna.ts`, from the one constant in `config.ts`.
+
+### The model loop (`loop/run.ts`; harness v2)
+
+- **Thinking**: the reasoning summary streams as `thinking {delta}` events
+  (`response.reasoning_summary_text.delta`). Reasoning items keep their `encrypted_content` in the
+  saved items, as before.
+- **Status with detail**: `status {label, detail?}`: "Searching the web" + the query (from the
+  web_search_call's action), "Running code", "Checking the market" + the need, "Asking <agent>" +
+  the skill (agent names from the market note), "Asking agents for firm prices" + the skill, etc.
+  Details are clipped to 80 characters, mask emails and 8+ digit runs, and are never shown for
+  memory saves (`loop/status.ts`).
+- **Parallel tools**: read-only calls next to each other (`memory_search`, `chat_search`,
+  `find_agents`, `agent_input`, `agent_profile`, `list_open_loops`, `get_task`) run concurrently;
+  everything else (hire, ask_agent, get_quotes, memory_save/forget, reminders, watches, tasks)
+  runs alone, in the model's order, after what came before it. Outputs and cards keep the model's
+  order (`loop/tools.ts`).
+- **Stop at a safe point** (the turn's `AbortSignal`): while text or thinking streams (the model
+  stream is aborted), between tool groups, or between rounds; never inside a tool: a payment
+  (`hire`, `ask_agent`) always finishes and is recorded first. The reply keeps the text so far
+  plus "(stopped)", calls not run get a "(not run …)" output (no dangling calls), the reply's
+  `ended` is `"stopped"`, and nothing is thrown.
+- **Retries**: a transient model error (429, 408/409, 5xx, network, a stream quiet for 2 minutes)
+  is retried up to twice with jittered backoff (`BRAIN_RETRY_BASE_MS`, default 500 ms, doubling),
+  only while nothing (text or thinking) has streamed in that round and only if no money tool ran
+  in the turn. The SDK's own retries are off for streams. If the failure comes before anything
+  happened in the turn, the error is thrown (the turn runner may retry the whole turn safely);
+  otherwise the text so far is kept with a short note and `ended: "error"`.
+- **Code interpreter**: each new container id in a response (not already in the replayed history)
+  records one `model_usage` row (`purpose "code"`, `model "code_interpreter"`, $0.03) that the
+  daily caps count. Files its code cites (`container_file_citation`) become a `files` card of links
+  to `GET /code-files/:container/:file` (`routes/files.ts`): only for the person whose chat cited
+  the file, fetched from OpenAI while the container lives (~20 idle minutes, then 410); images are
+  served inline, anything else as a download, with `nosniff` and a sandbox CSP.
+- **Suggestions**: the model may call `suggest_followups` alongside its final answer. The loop
+  answers that call itself (a synthetic `function_call_output`, so the replayed history stays
+  valid) and adds no round when the answer text came with it; the cleaned list (≤3, ≤80 chars, no
+  repeats) is emitted as `suggestions {items}` at the end of the turn, never after a stop or error.
+- **Tone** (`instructions.ts`): calm, warm, direct. Answer the question first; mention the market
+  only when an agent genuinely adds value (live paid data, an action, a specialist), once, in one
+  short sentence; no upsell and no "Would you like me to…?" endings; proactive means useful
+  (reminders, follow-ups, check-ins), not sales. The market-first, hire-after-choice,
+  untrusted-content and memory rules are unchanged.
+
+Cost per turn: the `code_interpreter` and `suggest_followups` tools and the longer instructions add
+~300 tokens to the cached prefix (≈ $0.000003 a round once warm, at $0.01/M cached); a suggestion
+list is ~40 output tokens (≈ $0.00002); reasoning summaries come out of reasoning tokens already
+billed; `text.verbosity: "low"` trims replies; the per-person cache key lets a new chat start warm.
+A code run adds $0.03 per new container plus its tokens (at most 5 per person a day); a web search
+adds $0.01. A typical 1–2 round turn without hosted tools stays ≈ $0.0005–0.002.
 
 Where things deviate from the text above, on purpose:
 

@@ -13,6 +13,8 @@ import type { Usage } from "./types";
 // to the prompt cache costs 1.25x input (30-minute TTL); reading from it 0.1x.
 const PER_MTOK = { input: 0.1, cacheWrite: 0.125, cachedInput: 0.01, output: 0.5 };
 const PER_SEARCH = 10 / 1000; // hosted web search: $10 per 1,000 calls, on top of tokens
+export const PER_CODE_SESSION = 0.03; // hosted code interpreter: $0.03 per container, on top of tokens
+export const CODE_MODEL = "code_interpreter"; // the `model` of a code session's usage row
 
 export function costOf(u: Usage, searches: number): number {
   const input = u.input_tokens ?? 0;
@@ -38,7 +40,8 @@ export type Purpose =
   | "gate"
   | "task"
   | "watch"
-  | "embed";
+  | "embed"
+  | "code"; // one hosted code interpreter container (its tokens are in the chat rows)
 
 export interface UsageTag {
   userId?: string | null;
@@ -86,12 +89,35 @@ export const recordEmbedding = (db: Db, tag: Omit<UsageTag, "purpose">, chars: n
     EMBEDDING_MODEL,
   );
 
+/** One row per new code interpreter container: the daily caps count these rows. Never throws. */
+export async function recordCodeSessions(
+  db: Db,
+  tag: Omit<UsageTag, "purpose">,
+  sessions: number,
+): Promise<number> {
+  if (sessions <= 0) return 0;
+  const row = {
+    userId: tag.userId ?? null,
+    chatId: tag.chatId ?? null,
+    runId: tag.runId ?? null,
+    purpose: "code",
+    model: CODE_MODEL,
+    costUsd: PER_CODE_SESSION.toFixed(6),
+  };
+  await db
+    .insert(modelUsage)
+    .values(Array.from({ length: sessions }, () => row))
+    .catch(() => {});
+  return sessions * PER_CODE_SESSION;
+}
+
 const startOfUtcDay = (now: Date) =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
 export interface CapState {
   messageCapHit: boolean; // today's message cap is used up
   searchesLeft: number; // web searches this person may still run (also bounded by the global cap)
+  codeLeft: number; // code interpreter containers this person may still start today (same)
 }
 
 /** The daily caps, checked before every turn. Messages count the one just sent. */
@@ -117,6 +143,15 @@ export async function capState(
     .select({ n: sql<number>`coalesce(sum(${modelUsage.webSearches}), 0)::int` })
     .from(modelUsage)
     .where(gte(modelUsage.createdAt, since));
+  const isCode = eq(modelUsage.purpose, "code");
+  const [myCode] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(modelUsage)
+    .where(and(eq(modelUsage.userId, userId), isCode, gte(modelUsage.createdAt, since)));
+  const [allCode] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(modelUsage)
+    .where(and(isCode, gte(modelUsage.createdAt, since)));
   return {
     messageCapHit: (sent?.n ?? 0) > limits.messagesPerUserDay,
     searchesLeft: Math.max(
@@ -124,6 +159,13 @@ export async function capState(
       Math.min(
         limits.webSearchesPerUserDay - (mine?.n ?? 0),
         limits.webSearchesPerDay - (all?.n ?? 0),
+      ),
+    ),
+    codeLeft: Math.max(
+      0,
+      Math.min(
+        limits.codeSessionsPerUserDay - (myCode?.n ?? 0),
+        limits.codeSessionsPerDay - (allCode?.n ?? 0),
       ),
     ),
   };

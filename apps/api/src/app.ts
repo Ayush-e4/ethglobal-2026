@@ -12,7 +12,7 @@ import type { MemoryStore } from "./brain/memory/store";
 import { brainRoutes } from "./brain/routes";
 import type { RunBus } from "./brain/routes/runs";
 import type { RunService } from "./brain/runs/service";
-import type { Concierge } from "./brain/types";
+import type { Concierge, Luna } from "./brain/types";
 import type { CardIssuerService } from "./cards/issuer";
 import { chatRoutes, type MirrorReply, type ReplyReady } from "./chats/routes";
 import type { Market } from "./concierge/market";
@@ -68,7 +68,8 @@ export type AppOptions = {
     runs: RunService;
     bus?: RunBus;
     pollMs?: number;
-  }; // memories, settings, loops, runs
+    deps?: { luna: Pick<Luna, "containerFile"> }; // files the code interpreter made
+  }; // memories, settings, loops, runs, code files
   hiring?: HiringService;
   wallets?: WalletService;
   walletChain?: WalletChain; // with `approvals`: Face ID approvals of spending limits
