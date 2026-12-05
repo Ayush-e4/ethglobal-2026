@@ -38,3 +38,50 @@ over a public RPC with viem. No API key, no SDK.
 **Wish list**: an official "quote best route" read endpoint that needs no key (the Trading API
 needs one), a published token list in the contracts docs, and a viem/TypeScript example for the
 non-view quoter calls.
+
+## Round two: Uniswap Swap (a real swap, sold through escrow)
+
+After the read-only price agent we built **Uniswap Swap** (`apps/agents/src/swap/*`, docs/swap.md):
+an agent that does a real swap on Ethereum Sepolia from its own wallet and sends the tokens to the
+buyer, paid for on Hedera through an escrow, delivered with the transaction hash. Honest notes. As
+of this writing the contract-level work is checked against Sepolia (quotes read with `eth_call`, a
+full swap simulated with a state override); **the first real transaction has not been sent yet**,
+so what we say about gas and execution is from simulation.
+
+**What we used.** Uniswap v3 on Sepolia directly: `QuoterV2.quoteExactInputSingle` over the 0.05%,
+0.3% and 1% pools, then `SwapRouter02.multicall(deadline, [exactInputSingle])` with ETH sent as
+`value` (the router wraps it), `amountOutMinimum` from the quote minus 3%, the buyer as
+`recipient`. viem only: no SDK, no API key.
+
+**Smooth**
+- The Sepolia addresses on the v3 deployments page were all correct (code at each, pools at the
+  Factory). Circle's Sepolia USDC has WETH pools at every fee tier, and `getPool` plus
+  `liquidity()` is a quick way to find where liquidity really is. 0.0001 ETH quoted 4.68 USDC.
+- Simulating the whole swap with `eth_call` and a balance state override let us test the exact
+  calldata, deadline and floor without a funded wallet.
+- Paying with native ETH into `exactInputSingle` (tokenIn = WETH, `value` set) is one call, no
+  approval, no separate wrap: very good for an agent that only holds gas money.
+
+**Hard or surprising**
+- **Testnet liquidity is not mainnet.** The pools exist and execute, but prices are skewed
+  (about 46,700 USDC per ETH; 0.0001 ETH buys 0.0000065 Sepolia UNI), and a pool can be a hair
+  away from empty (a Unichain Sepolia WETH/UNI pool quoted a few million wei for 0.0001 ETH). An
+  agent has to quote from the chain before it promises anything, and choose the pair from what is
+  deep today. Nothing in the docs says which testnet pairs are alive.
+- **SwapRouter02's `exactInputSingle` has no `deadline`** (the older SwapRouter did): you wrap it in
+  `multicall(uint256 deadline, bytes[])`. It is in the contracts, not where you'd look first, and
+  the two routers' structs differ by one field, so copy-pasting from old examples fails.
+- QuoterV2 is not `view` (same as before): `simulateContract`, not `readContract`.
+- The addresses page redirected twice (docs.uniswap.org to developers.uniswap.org, then to a
+  `.mdx` page); links in our code comments will rot. A stable, machine-readable deployments file
+  per chain (JSON) would be better than a docs table.
+- The Trading API lists Sepolia, but every request needs an `x-api-key`. For an agent that runs
+  unattended on a server we chose contracts over the API to avoid a key to provision and rotate;
+  we'd happily use the API (routing, Permit2 handling, better quotes) if testnet keys were
+  self-serve and free of review.
+- A swap that lands is not the same as the recipient getting what you quoted: we read the
+  tokenOut `Transfer` log to the recipient from the receipt to report the real amount received.
+
+**Wish list**: a published list of "alive" testnet pools (or a faucet that seeds them), a JSON
+deployments file per chain, a `deadline` example for SwapRouter02 in the v3 docs, and a Trading
+API key that works on testnets without a sign-up step.

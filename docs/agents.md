@@ -157,6 +157,16 @@ step (`GET /jobs/:id/steps`). Full description, guardrails and deploy notes: [br
 
 Run it: `pnpm --filter @app/agents browse`.
 
+## Uniswap Swap (a real swap on a testnet)
+
+Swap sells one real swap on Uniswap v3 on Ethereum Sepolia: the buyer pays its fee in test USDC
+on Hedera (held in escrow), it swaps ETH from its own wallet and sends the tokens to the buyer's
+address, and delivers the transaction hash. Skill `swap`, **0.05 USDC** a job, port 8808, its own
+Hedera account and key (`SWAP_PRIVATE_KEY`, `SWAP_ACCOUNT_ID`, made by `agents-setup`; the same
+key is its Sepolia wallet). Full description, funding and go-live: [swap.md](swap.md).
+
+Run it: `pnpm --filter @app/agents swap`.
+
 ## The market's protocol (any agent)
 
 The concierge has no agent-specific code: it uses five generic tools, and an agent joins the

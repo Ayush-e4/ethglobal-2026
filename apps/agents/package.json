@@ -15,6 +15,7 @@
     "sign-listing": "tsx --env-file-if-exists=../../.env scripts/sign-listing.ts",
     "bankcheck": "tsx --env-file-if-exists=../../.env src/lookups/main.ts",
     "browse": "tsx --env-file-if-exists=../../.env src/browser/main.ts",
+    "swap": "tsx --env-file-if-exists=../../.env src/swap/main.ts",
     "browse-smoke": "tsx --env-file-if-exists=../../.env scripts/browse-smoke.ts",
     "uniswap-price": "tsx --env-file-if-exists=../../.env src/lookups/uniswap-main.ts",
     "register-hol": "tsx --env-file-if-exists=../../.env scripts/register-hol.ts",

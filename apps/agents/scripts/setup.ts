@@ -1,4 +1,4 @@
-// Gives each of our agents (StayWise, PriceGuard, SkyHop, Bank Check, Browse, Uniswap Price, Scout) its own key: a Hedera account
+// Gives each of our agents (StayWise, PriceGuard, SkyHop, Bank Check, Browse, Uniswap Price, Uniswap Swap, Scout) its own key: a Hedera account
 // (paid into, marks deliveries) whose EVM address also signs its market records (listing, offers,
 // deliveries). Funded from the operator (HBAR). Safe to re-run (tops up HBAR running low); keys
 // go straight into .env, never on screen.
@@ -27,13 +27,22 @@ import { HOTEL_AGENTS } from "../src/hotels/config";
 import { BANKCHECK } from "../src/lookups/bankcheck";
 import { UNISWAP_PRICE } from "../src/lookups/uniswap";
 import { SCOUT } from "../src/scout/config";
+import { SWAP } from "../src/swap/config";
 
 const ENV_PATH = resolve(import.meta.dirname, "../../../.env");
 const config = loadConfig();
 const link = hashscan(config.network);
 const mirror = new Mirror(NETWORKS[config.network].mirrorUrl);
 
-for (const a of [...Object.values(HOTEL_AGENTS), SKYHOP, BANKCHECK, BROWSE, UNISWAP_PRICE, SCOUT]) {
+for (const a of [
+  ...Object.values(HOTEL_AGENTS),
+  SKYHOP,
+  BANKCHECK,
+  BROWSE,
+  UNISWAP_PRICE,
+  SWAP,
+  SCOUT,
+]) {
   let key = process.env[`${a.env}_PRIVATE_KEY`] as Hex | undefined;
   let accountId = process.env[`${a.env}_ACCOUNT_ID`];
   if (!key || !accountId) {
@@ -70,6 +79,10 @@ for (const a of [...Object.values(HOTEL_AGENTS), SKYHOP, BANKCHECK, BROWSE, UNIS
   }
 
   console.log(`${a.name} signs its market records as ${privateKeyToAccount(key).address}`);
+  if (a === SWAP)
+    console.log(
+      `${a.name} swaps from this same address on Ethereum Sepolia: send it Sepolia ETH (docs/swap.md)`,
+    );
 }
 
 // Scout runs a business: it fronts its costs from its own account, so it needs a little test USDC
