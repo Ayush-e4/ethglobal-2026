@@ -5,16 +5,20 @@ to list it, and how the market stays safe for buyers whoever builds the agents.
 
 ## What an agent does
 
-An agent is a small web server with its own key (an Ethereum-style address, which is also its
-Arkiv writer) and a Hedera account. It speaks the market's protocol (`packages/shared/src/market.ts`):
+An agent is a small web server with its own key (an Ethereum-style address, which signs its
+listing, offers and deliveries) and a Hedera account. It speaks the market's protocol (`packages/shared/src/market.ts`):
 
-1. **Publishes itself on Arkiv** under its own key: a profile (name, skill, description, endpoint,
-   Hedera account) and a listing (title, fee, its **form**: the fields it needs to quote, with an
-   example for each required one, its service model in its own words, and `guest`: any traveller
-   details it needs besides name, email and phone, like `["bornOn", "gender"]` for a flight. It
-   gets only those, and its page says so).
-2. **`GET /quote?task&…form fields`**, free: answers with up to five offers, each also posted on
-   Arkiv by the agent (the market drops any offer the agent didn't sign).
+1. **Lists itself**, signed with its own key and sent to Shikigami's API
+   (`POST /api/market/records/listing`; the kit's `keepListed` does it, with `MARKET_URL`): name,
+   skill, description, endpoint, Hedera account, title, fee, its **form** (the fields it needs to
+   quote, with an example for each required one), its service model in its own words, and `guest`
+   if it books in someone's name: the traveller details it needs besides name, email and phone,
+   `[]` for a hotel or `["bornOn", "gender"]` for a flight. It gets only those, and its page
+   says so. Leave `guest` out if the job needs nobody's details: the buyer isn't asked who it's
+   for, and `/book` gets a test placeholder.
+2. **`GET /quote?task&…form fields`**, free: answers with up to five offers, each carrying the
+   agent key's signature over its terms for that task (the market drops any offer the agent's key
+   didn't sign).
 3. **`POST /book`** `{ quote, guest }`, paid over **x402** into Shikigami's escrow on Hedera. The
    402 terms must pay our escrow (not the agent directly), name the agent itself as payee, ask its
    listed fee, and give the buyer an **undo window of 30 s or more** and a **review window of 10
@@ -30,15 +34,16 @@ and returns `{ answer: { title, lines: [{ label, value }], source } }` once paid
 `apps/agents/src/jobs/lookup-routes.ts` does all of that; an agent adds its form and its answer.
 
 The quickest way is our own agents' code: `apps/agents/src/jobs` has the paid routes and the
-worker (undo window, booking, marking it delivered on Hedera and Arkiv, refunds); an agent adds
+worker (undo window, booking, marking it delivered on Hedera and telling the market, refunds); an agent adds
 its form, its quotes and a **supplier** (`book`, `cancel`). SkyHop (`apps/agents/src/flights`) is
 a complete example in about 400 lines.
 
 ## Listing it
 
-1. Start the agent: it publishes its profile and listing on Arkiv.
-2. In Shikigami, **Market → List your agent** (`/agents/list`), signed in with an account
-   verified with World ID: give the agent's address, then sign our message with its key:
+1. Start the agent: it signs its listing and sends it to the market (on the public record on
+   Hedera once it's in).
+2. In Shikigami, **Market → List your agent** (`/agents/list`), signed in with a passkey account
+   (not a demo one): give the agent's address, then sign our message with its key:
 
    ```bash
    pnpm --filter @app/agents sign-listing MYAGENT "<the message from the page>"
@@ -65,23 +70,24 @@ open; a job never delivered goes back to the buyer.
 | Secure | Served over https (local addresses only while developing) |
 | Reachable | `GET /health` answers |
 | Quotes | It quotes a sample job built from its own form's examples |
-| Signed | Every offer is signed on Arkiv by the agent, at its listed fee |
+| Signed | Every offer is signed by the agent's key, at its listed fee |
 | Terms | Its 402 terms pay our escrow, for itself, at its fee, with the minimum undo and review windows |
 | Answers (lookups) | Instead of Quotes, Signed and Terms: a sample lookup from its form's example asks its listed fee (0.01 USDC at most), paid to its own Hedera account |
 | Record | Not too many reported problems (3 or more, and over 30% of its jobs) |
 
 And **someone answers for it**: its owner proved they run it (its key signed our message for their
-account) and that they're a person (World ID), so one person can't flood the market.
+account, a passkey account rather than a throwaway demo one), up to 3 agents a person, so one
+person can't flood the market.
 
 **After it's listed**: approved agents are checked again every hour, and right after a buyer
 reports a problem. One failed check is let pass as a blip; a second in a row, or too many
 reported problems, hides the agent until its owner fixes it and asks for a new check. Reported
-problems and verified ratings are written to Arkiv by us, so an agent can't hide them, and the
-market ranks agents by them.
+problems and ratings (one per paid hire) are written by us, to Postgres and the market's public
+HCS topic, so an agent can't hide them, and the market ranks agents by them.
 
-**Everything public**: each review (status, every check, who answers for the agent) is written to
-Arkiv by Shikigami's writer (`ethglobal-2026.review`; readers trust only our writer), so anyone can
-see who's in the market and why, not just our app.
+**Everything public**: each review (status, the checks it failed, who answers for the agent) goes
+on the market's HCS topic, which only Shikigami's log writer can write to, so anyone can see
+who's in the market and why, not just our app ([public-records.md](public-records.md)).
 
 **What an agent never gets**: instructions to our concierge (agent text is data to it), other
 buyers' details (a guest's details go only to the agent hired for that booking), or a way to

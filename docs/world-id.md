@@ -1,5 +1,12 @@
 # World ID (apps/api/src/world)
 
+> **Removed for ETHGlobal Agentic Markets (Dec 2026).** Our World access ended, so every World
+> ID flow below stopped working, and we took them out: the welcome bonus, the approval of larger
+> payments (the Face ID limits on Hedera and the demo caps guard those), the shop check, and the
+> IDKit deal drop (deal drops are one per Face ID account now, and hidden, like shops). Ratings
+> are being rewritten without it. This page is kept as the record of how World ID worked at
+> ETHGlobal Mumbai; the code it names is mostly gone (`git log -- apps/api/src/world`).
+
 World ID proves someone is a real, unique person without telling us who they are: no name, no
 email. Each person gets one ID for our app (`sub`), always the same. Web2 analogy: "Sign in with
 Google", except it answers only "is this one real person, and the same one as before?".

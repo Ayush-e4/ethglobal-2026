@@ -2,9 +2,9 @@ import { z } from "zod";
 
 /**
  * The open market's protocol, shared by the concierge and every agent. An agent publishes, in
- * its Arkiv listing, the form it needs filled to quote a job (a small JSON Schema); the
+ * its signed listing, the form it needs filled to quote a job (a small JSON Schema); the
  * concierge fills it from the conversation; the agent answers GET /quote with one or more
- * offers, each also signed on Arkiv.
+ * offers, each signed with its own key (@app/records).
  */
 
 /**
@@ -111,9 +111,16 @@ export function checkForm(
 
 const https = z.url().refine((u) => u.startsWith("https://"), "https only");
 
-/** One firm offer from an agent: what it is, its price, and its quote key on Arkiv. */
+/** One firm offer from an agent: what it is, its price, and the agent's signature on its terms. */
 export const OfferSchema = z.object({
-  key: z.string().regex(/^0x[0-9a-fA-F]{64}$/), // the agent's quote on Arkiv
+  key: z.string().regex(/^0x[0-9a-fA-F]{64}$/), // the agent's id for this quote
+  // The agent's key signs the terms (key, task, fee, price, summary, expiry): see @app/records.
+  // The market drops offers without a valid signature.
+  sig: z
+    .string()
+    .regex(/^0x[0-9a-fA-F]{130}$/)
+    .optional(),
+  expiresAt: z.number().int().positive().optional(), // unix seconds
   title: z.string().min(1).max(120), // e.g. the hotel
   tag: z.string().max(40).optional(), // why it's here: "Cheapest", "Best rated"
   subtitle: z.string().max(160).optional(), // e.g. the room

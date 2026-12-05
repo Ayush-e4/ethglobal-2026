@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Shell } from "./shell";
 
-export type Merchant = { name: string; account: string; verified: boolean };
+export type Merchant = { name: string; account: string };
 export const btn =
   "flex min-h-12 items-center justify-center rounded-xl px-5 text-[15px] font-semibold";
 
@@ -41,8 +41,7 @@ export function SetUpShop({
         >
           <p className="text-sm text-ink-2">
             Customers pay you by scanning a QR on this screen. The money goes to your Face ID wallet
-            on Hedera. One real person per shop: you verify with World ID once, and your shop&apos;s
-            name is yours alone.
+            on Hedera. Your shop&apos;s name is yours alone: nobody else can take it.
           </p>
           <label className="flex flex-col gap-1 text-sm font-semibold">
             The name customers see
@@ -67,11 +66,6 @@ export function SetUpShop({
         <p role="alert" className="text-sm text-bad">
           {error}
         </p>
-      )}
-      {error?.includes("World ID") && (
-        <Link href="/wallet" className={`${btn} border border-line-2 bg-white text-teal`}>
-          Verify with World ID in Wallet
-        </Link>
       )}
     </Shell>
   );

@@ -32,20 +32,20 @@ describe("ERC-8004 on the market", () => {
         agent: AGENT,
         endpoint: "x",
         score: 5,
-        arkivKey: "0x1",
+        recordUrl: null,
         job: "0x2",
       }),
     ).toBeNull();
     expect(borrowed.registry.giveFeedback).not.toHaveBeenCalled();
   });
 
-  it("a verified rating becomes feedback from our concierge, pointing at the rating on Arkiv", async () => {
+  it("a paying buyer's rating becomes feedback from our concierge, pointing at it on HCS", async () => {
     const { m, registry } = setup(AGENT);
     const tx = await m.feedback({
       agent: AGENT,
       endpoint: "http://localhost:8803",
       score: 4,
-      arkivKey: "0xabc",
+      recordUrl: "https://hashscan.io/testnet/transaction/0.0.9@1.2",
       job: "0x2",
     });
     expect(tx).toBe("0xfeedback");
@@ -56,14 +56,14 @@ describe("ERC-8004 on the market", () => {
         value: 4n,
         decimals: 0,
         tag1: "starred",
-        tag2: "world-id",
-        feedbackURI: "https://rabdi.explorer.arkiv.network/entity/0xabc",
+        tag2: "paid-hire",
+        feedbackURI: "https://hashscan.io/testnet/transaction/0.0.9@1.2",
       }),
     );
     expect(await m.view(AGENT, "http://localhost:8803")).toMatchObject({
       agentId: "157",
       reputation: { count: 2, average: 4.5 },
     });
-    expect(registry.summary).toHaveBeenCalledWith(157n, [reporter.address], "starred", "world-id");
+    expect(registry.summary).toHaveBeenCalledWith(157n, [reporter.address], "starred", "paid-hire");
   });
 });

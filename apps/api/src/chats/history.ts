@@ -1,11 +1,9 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import type { Card } from "@app/shared";
-import type { Message } from "../db/schema";
 
 const usdc = (units: string) => `${(Number(units) / 1e6).toFixed(2)} USDC`;
 
 /**
- * What Claude remembers of a card it showed earlier: it only sees text in the history, so each
+ * What the model remembers of a card it showed earlier: it only sees text in the history, so each
  * note carries every fact the card showed (prices, fees, terms, keys). A fact missing here makes
  * Claude doubt its own earlier reply ("I shouldn't have said 0.10 USDC") on the next turn.
  */
@@ -33,8 +31,6 @@ export function cardNote(card: Card): string {
       return `[agents shown: ${card.agents.map((a) => `${a.name} (${a.skill}, fee ${usdc(a.priceUnits)})`).join(", ")}]`;
     case "limit":
       return `[limit card shown: the user approves with Face ID a spending limit from their own wallet: up to ${usdc(card.budgetUnits)} in this chat, at most ${usdc(card.capUnits)} a payment, only to ${card.agentName}, for ${card.hours} hours]`;
-    case "human":
-      return `[World ID card shown: before paying ${card.agentName} ${usdc(card.feeUnits)}, the user approves it in the World ID app (a real person, nothing about who). Once approved, it covers one payment to ${card.agentName} at that fee in this chat for 10 minutes, fresh quotes from it included: just book, don't ask them to approve again]`;
     case "traveller":
       return `[traveller card shown: the user picks who booking ${card.agentName} is for, from their saved travellers or someone new; the details stay private, so never ask for names, emails or phone numbers in chat]`;
     case "sources":
@@ -46,12 +42,4 @@ export function cardNote(card: Card): string {
     case "photos":
       return `[the user sent ${card.thumbs.length} photo${card.thumbs.length === 1 ? "" : "s"} with this message: what your reply said about them is what you know of them now]`;
   }
-}
-
-/** The chat so far as Claude messages (text, plus notes for the cards). */
-export function toHistory(rows: Message[], max = 30): Anthropic.Beta.Messages.BetaMessageParam[] {
-  return rows.slice(-max).map((m) => ({
-    role: m.role,
-    content: [m.text, ...m.cards.map(cardNote)].filter(Boolean).join("\n\n") || "(no text)",
-  }));
 }

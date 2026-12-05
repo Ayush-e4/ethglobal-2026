@@ -11,20 +11,22 @@ export interface ReviewCheck {
 }
 
 /**
- * The marketplace's review of each agent on Arkiv: the market shows only approved ones. Who
- * answers for it (us, or a person who proved they run it and are human with World ID), its last
- * checks, and how many in a row failed. Each change is also written to Arkiv, for anyone to see.
+ * The marketplace's review of each listed agent: the market shows only approved ones. Who
+ * answers for it (us, or the signed-in person whose agent key signed that they run it), its last
+ * checks, and how many in a row failed. Each change is also written to the market's public topic
+ * on Hedera (HCS), for anyone to see.
  */
 export const agentReviews = pgTable("agent_reviews", {
   agent: text("agent").primaryKey(), // its address, lowercase
   status: text("status").$type<ReviewStatus>().notNull(),
-  operator: text("operator").$type<"agentnet" | "verified-person">().notNull(),
+  operator: text("operator").$type<"agentnet" | "person">().notNull(),
   ownerUserId: uuid("owner_user_id").references(() => users.id, { onDelete: "set null" }),
   checks: jsonb("checks").$type<ReviewCheck[]>().notNull(),
   failures: integer("failures").notNull().default(0), // reviews failed in a row
   note: text("note"),
-  arkivKey: text("arkiv_key"), // its newest review on Arkiv
-  arkivAt: at("arkiv_at"),
+  hcsSeq: integer("hcs_seq"), // its newest entry on the market's public topic
+  hcsTx: text("hcs_tx"),
+  publishedAt: at("published_at"),
   checkedAt: at("checked_at").notNull(),
   createdAt: at("created_at").notNull().defaultNow(),
 });

@@ -1,3 +1,4 @@
+import { offerSigned } from "@app/records";
 import { checkForm, type Form, QuoteReplySchema } from "@app/shared";
 import { decodePaymentRequiredHeader } from "@x402/core/http";
 import { lookupProblems } from "./lookup-check";
@@ -64,7 +65,7 @@ export interface Probed {
 
 /**
  * Checks an agent from the outside, as a buyer would meet it, without paying anything: served
- * over https; up; quotes a sample job; each offer signed on Arkiv by the agent at its listed fee;
+ * over https; up; quotes a sample job; each offer's terms signed by the agent's key at its listed fee;
  * payment terms that hold the fee in our escrow for the agent itself, with an undo window and a
  * review window; and a record without too many reported problems. A lookup agent instead asks
  * its listed fee for a sample lookup, paid to its own account (lookup-check.ts).
@@ -73,7 +74,6 @@ export async function checkAgent(
   a: Probed,
   d: {
     registryId: string; // our escrow (Hedera contract id)
-    signedQuotes: (task: string) => Promise<Set<string>>; // `${key}|${creator}`, lowercase
     allowLocalHttp?: boolean; // our own agents beside the API (or development), on localhost
     fetchImpl?: typeof fetch;
   },
@@ -145,21 +145,17 @@ export async function checkAgent(
     return checks;
   const offers = reply.success ? reply.data.offers : [];
 
-  let signed = await d.signedQuotes(task);
-  if (offers.some((o) => !signed.has(`${o.key}|${a.agent}`.toLowerCase()))) {
-    await new Promise((r) => setTimeout(r, 2500)); // Arkiv can lag a block
-    signed = await d.signedQuotes(task);
-  }
-  const unsigned = offers.filter((o) => !signed.has(`${o.key}|${a.agent}`.toLowerCase()));
+  const signed = await Promise.all(offers.map((o) => offerSigned(o, a.agent, task)));
+  const unsigned = signed.filter((ok) => !ok).length;
   const wrongFee = offers.filter((o) => o.feeUnits !== a.feeUnits);
   add(
     "signed",
-    unsigned.length === 0 && wrongFee.length === 0,
-    unsigned.length
-      ? `${unsigned.length} offers not signed on Arkiv by the agent`
+    unsigned === 0 && wrongFee.length === 0,
+    unsigned
+      ? `${unsigned} offers not signed by the agent's key (or already expired)`
       : wrongFee.length
         ? "An offer's fee differs from its listing"
-        : "Every offer signed on Arkiv by the agent, at its listed fee",
+        : "Every offer signed by the agent's key, at its listed fee",
   );
 
   // Its payment terms: ask to book without paying (the paywall answers 402 with them).

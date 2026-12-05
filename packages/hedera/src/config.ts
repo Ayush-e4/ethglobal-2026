@@ -32,6 +32,7 @@ export interface HederaConfig {
   network: HederaNetwork;
   roles: Partial<Record<Role, Account>>;
   spendLogTopicId?: string;
+  marketTopicId?: string; // the market's public records (listings, receipts, ratings…)
 }
 
 const ID = /^0\.0\.\d+$/;
@@ -50,13 +51,14 @@ export function normalizeKey(key: string): string {
 const optional = (s: z.ZodString) => s.optional().or(z.literal(""));
 
 /**
- * Reads the network, each role's account and the log topic from env. Errors name the setting,
+ * Reads the network, each role's account and the two public topics from env. Errors name the setting,
  * never its value. The operator is required; the others appear after `pnpm setup:testnet`.
  */
 export function loadConfig(e: Record<string, string | undefined> = env): HederaConfig {
   const shape: Record<string, z.ZodType> = {
     HEDERA_NETWORK: z.enum(["testnet", "mainnet"]).default("testnet"),
     SPEND_LOG_TOPIC_ID: optional(z.string().regex(ID, "expected 0.0.<number>")),
+    MARKET_TOPIC_ID: optional(z.string().regex(ID, "expected 0.0.<number>")),
   };
   for (const [role, r] of Object.entries(ROLES)) {
     const required = role === "operator";
@@ -82,6 +84,7 @@ export function loadConfig(e: Record<string, string | undefined> = env): HederaC
     network: v.HEDERA_NETWORK as HederaNetwork,
     roles,
     spendLogTopicId: v.SPEND_LOG_TOPIC_ID || undefined,
+    marketTopicId: v.MARKET_TOPIC_ID || undefined,
   };
 }
 

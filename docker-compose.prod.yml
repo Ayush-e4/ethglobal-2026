@@ -2,7 +2,7 @@
 # from its environment settings, routes the public domain to `web` and adds HTTPS.
 services:
   postgres:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: shikigami
       POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
@@ -40,13 +40,20 @@ services:
       LOG_WRITER_ACCOUNT_ID: ${LOG_WRITER_ACCOUNT_ID:-}
       LOG_WRITER_PRIVATE_KEY: ${LOG_WRITER_PRIVATE_KEY:-}
       SPEND_LOG_TOPIC_ID: ${SPEND_LOG_TOPIC_ID:-}
+      # The market's public records on HCS (pnpm setup:testnet creates it; docs/public-records.md).
+      MARKET_TOPIC_ID: ${MARKET_TOPIC_ID:-}
       MANDATE_REGISTRY_ADDRESS: ${MANDATE_REGISTRY_ADDRESS:-}
       MANDATE_REGISTRY_ID: ${MANDATE_REGISTRY_ID:-}
-      ARKIV_WRITER_PRIVATE_KEY: ${ARKIV_WRITER_PRIVATE_KEY:-}
-      ARKIV_ACCESS_KEY: ${ARKIV_ACCESS_KEY:-}
       DUFFEL_ACCESS_TOKEN: ${DUFFEL_ACCESS_TOKEN:-}
       LITEAPI_KEY: ${LITEAPI_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # The brain: OpenAI (one model) and its daily cost caps (docs/brain.md).
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      BRAIN_WEB_SEARCHES_PER_USER_DAY: ${BRAIN_WEB_SEARCHES_PER_USER_DAY:-8}
+      BRAIN_WEB_SEARCHES_PER_DAY: ${BRAIN_WEB_SEARCHES_PER_DAY:-150}
+      BRAIN_MESSAGES_PER_USER_DAY: ${BRAIN_MESSAGES_PER_USER_DAY:-60}
+      BRAIN_MAX_OUTPUT_TOKENS: ${BRAIN_MAX_OUTPUT_TOKENS:-1200}
+      BRAIN_MAX_ROUNDS: ${BRAIN_MAX_ROUNDS:-6}
       STAYWISE_PRIVATE_KEY: ${STAYWISE_PRIVATE_KEY:-}
       STAYWISE_ACCOUNT_ID: ${STAYWISE_ACCOUNT_ID:-}
       DEMO_WALLET_ACCOUNT_ID: ${DEMO_WALLET_ACCOUNT_ID:-}
@@ -59,22 +66,11 @@ services:
       DEMO_TOKEN: ${DEMO_TOKEN:-}
       PRICEGUARD_PRIVATE_KEY: ${PRICEGUARD_PRIVATE_KEY:-}
       PRICEGUARD_ACCOUNT_ID: ${PRICEGUARD_ACCOUNT_ID:-}
-      WORLD_ID_ISSUER: ${WORLD_ID_ISSUER:-}
-      WORLD_ID_CLIENT_ID: ${WORLD_ID_CLIENT_ID:-}
-      WORLD_ID_CLIENT_SECRET: ${WORLD_ID_CLIENT_SECRET:-}
-      # A hire paying this much or more (fee + trip price) needs a fresh World ID approval. 0.10:
-      # everyday hotels go through with Face ID alone; a big one still needs a real person.
-      WORLD_CHECK_FEE_USDC: ${WORLD_CHECK_FEE_USDC:-0.10}
-      RATINGS_SECRET: ${RATINGS_SECRET:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       SKYHOP_PRIVATE_KEY: ${SKYHOP_PRIVATE_KEY:-}
       SKYHOP_ACCOUNT_ID: ${SKYHOP_ACCOUNT_ID:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       HOUSE_AGENTS: ${HOUSE_AGENTS:-}
-      WORLD_IDKIT_APP_ID: ${WORLD_IDKIT_APP_ID:-}
-      WORLD_IDKIT_RP_ID: ${WORLD_IDKIT_RP_ID:-}
-      WORLD_IDKIT_SIGNING_KEY: ${WORLD_IDKIT_SIGNING_KEY:-}
-      WORLD_IDKIT_ENV: ${WORLD_IDKIT_ENV:-}
       BANKCHECK_PRIVATE_KEY: ${BANKCHECK_PRIVATE_KEY:-}
       BANKCHECK_ACCOUNT_ID: ${BANKCHECK_ACCOUNT_ID:-}
     volumes:

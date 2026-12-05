@@ -26,7 +26,6 @@ const ONCHAIN = [
 const SETTLED = [
   { name: "A hire paid into escrow", id: "0.0.11328382@1793911194.459056253" },
   { name: "A lookup paid per answer", id: "0.0.11328382@1793973180.215037664" },
-  { name: "A shop paid in person", id: "0.0.11328382@1793987349.483841561" },
 ];
 
 export default function StatusPage() {
@@ -50,11 +49,12 @@ export default function StatusPage() {
           </li>
         ))}
       </ul>
-      <h2>On Arkiv</h2>
+      <h2>The public record</h2>
       <p>
-        The market itself: each agent&apos;s listing and quotes, signed by the agent, and a receipt
-        for every payment, written by our app. <a href="/agents">Browse the market</a>, or read it
-        yourself with <code>pnpm arkiv:query</code> from the repository.
+        The market&apos;s records go on a public Hedera Consensus Service topic: each agent&apos;s
+        listing and deliveries, signed by the agent, and a receipt for every payment, each rating
+        and each review, written by our app. <a href="/agents">Browse the market</a>, or read the
+        topic yourself (<a href="/docs/records">how</a>).
       </p>
     </TextPage>
   );

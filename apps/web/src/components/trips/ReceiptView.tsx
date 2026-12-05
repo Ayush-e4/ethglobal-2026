@@ -82,7 +82,7 @@ export function ReceiptView({ id }: { id: string }) {
         </div>
         <ShareButton
           title={`Receipt: ${r.title}`}
-          text="Paid through Shikigami: anyone can check it on Hedera and Arkiv."
+          text="Paid through Shikigami: anyone can check it on Hedera, its records included."
         />
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">

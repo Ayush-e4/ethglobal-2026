@@ -21,10 +21,12 @@ describe("loadConfig", () => {
       LOG_WRITER_ACCOUNT_ID: "0.0.1003",
       LOG_WRITER_PRIVATE_KEY: KEY,
       SPEND_LOG_TOPIC_ID: "0.0.1004",
+      MARKET_TOPIC_ID: "0.0.1005",
     });
     expect(c.roles.relayer?.id).toBe("0.0.1002");
     expect(c.roles.logWriter?.id).toBe("0.0.1003");
     expect(c.spendLogTopicId).toBe("0.0.1004");
+    expect(c.marketTopicId).toBe("0.0.1005");
   });
 
   it("names the bad setting but never prints a key", () => {

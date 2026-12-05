@@ -18,7 +18,7 @@ export const DisputeReasonSchema = z.enum(["not_found", "wrong_details", "other"
 export const reportedNote = (hire: Hire, reason: DisputeReason) =>
   `Reported to ${hire.agentName}: "${DISPUTE_REASONS[reason]}". The ${(Number(hire.feeUnits) / 1e6).toFixed(2)} USDC fee is frozen on Hedera, so ${hire.agentName} isn't paid while it sorts this out.`;
 
-/** A dispute filed or settled, for the public record (Arkiv) and anyone else who listens. */
+/** A dispute filed or settled, for the public record (HCS) and anyone else who listens. */
 export type DisputeHook = (
   hire: Hire,
   reason: DisputeReason,

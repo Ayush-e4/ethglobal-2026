@@ -11,7 +11,7 @@ import {
   users,
 } from "../db/schema";
 import { DISPUTE_REASONS, type DisputeReason, DisputeReasonSchema } from "../hiring/disputes";
-import type { WorldRatings } from "../world/ratings";
+import type { HireRatings } from "../market/ratings";
 import type { TelegramAlerts } from "./telegram";
 
 export interface CallbackQuery {
@@ -25,7 +25,7 @@ export interface LiveHiresDeps {
   t: TelegramAlerts;
   appOrigin: string;
   cancel: (user: User, chatId: string, hireId: string) => Promise<unknown>; // undo
-  ratings: WorldRatings | null;
+  ratings: HireRatings | null;
   /** Report a problem (disputes.ts): from the message's button, while the review is open. */
   dispute?: (user: User, chatId: string, hireId: string, reason: DisputeReason) => Promise<unknown>;
   now?: () => number;
@@ -95,7 +95,7 @@ export function liveHires(d: LiveHiresDeps) {
       status[h.status],
       ...(h.watchNote ? [`📉 ${esc(h.watchNote)}`] : []),
       ...(rated
-        ? [`★ You rated ${esc(h.agentName)} ${rated}/5 (on Arkiv, as a verified person)`]
+        ? [`★ You rated ${esc(h.agentName)} ${rated}/5 (on its public record, on Hedera)`]
         : []),
     ];
     const rows: Button[][] = [];
@@ -126,8 +126,7 @@ export function liveHires(d: LiveHiresDeps) {
   async function update(hireId: string) {
     const r = await load(hireId);
     if (!t.on || !r?.tg) return;
-    const rated =
-      r.agent && d.ratings ? ((await d.ratings.mine(r.hire.userId, r.agent))?.score ?? null) : null;
+    const rated = r.agent && d.ratings ? ((await d.ratings.mine(r.hire.id))?.score ?? null) : null;
     const v = render(r.hire, rated);
     const [card] = await db.select().from(hireAlerts).where(eq(hireAlerts.hireId, hireId));
     if (card?.telegramChatId === r.tg && card.shown === v.shown) return;
@@ -233,17 +232,9 @@ export function liveHires(d: LiveHiresDeps) {
       }
     } else if (kind === "rate") {
       if (!d.ratings) return answer("Ratings are off on this server.", true);
-      if (!user.worldIss || !user.worldSub)
-        return answer(
-          "Ratings count only from verified people: rate it in Shikigami, on the booking's card, with World ID.",
-          true,
-        );
-      const note = await d.ratings.rate(user.id, hireId, Number(n), {
-        iss: user.worldIss,
-        sub: user.worldSub,
-      });
+      const note = await d.ratings.rate(user.id, hireId, Number(n));
       await answer(
-        note ? `${note[0]?.toUpperCase()}${note.slice(1)}.` : `Rated ${n}/5, on Arkiv.`,
+        note ? `${note[0]?.toUpperCase()}${note.slice(1)}.` : `Rated ${n}/5, on its public record.`,
         !!note,
       );
     } else return answer("That button is out of date.");

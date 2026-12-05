@@ -1,4 +1,4 @@
-/** A deal drop: a scarce benefit, one per person, proven with World ID (IDKit). */
+/** A deal drop: a scarce benefit, one per Face ID account. */
 export interface Drop {
   id: string;
   title: string;
@@ -7,9 +7,6 @@ export interface Drop {
   maxFeeUnits: bigint; // the most of a fee it pays back
   endsAt: Date;
 }
-
-/** World ID's action for a drop: the nullifier is one per person per action. */
-export const dropAction = (d: Drop) => `deal-${d.id}`;
 
 /** The drops on offer. */
 export const DROPS: Drop[] = [

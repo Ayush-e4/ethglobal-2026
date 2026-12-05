@@ -1,12 +1,10 @@
 import type { Card } from "@app/shared";
 import { and, desc, eq } from "drizzle-orm";
-import { toHistory } from "../chats/history";
+import type { Concierge } from "../brain/types";
 import { chatStore } from "../chats/store";
-import type { Concierge } from "../concierge/concierge";
 import type { Db } from "../db/client";
 import { alertChannels, chats, messages, users } from "../db/schema";
 import type { TravellerService } from "../travellers/service";
-import type { WorldCheck } from "../world/checks";
 import type { CallbackQuery } from "./live-hires";
 import type { TelegramAlerts, TgPhotos } from "./telegram";
 import { showSlide } from "./telegram-carousel";
@@ -20,31 +18,20 @@ export interface TelegramChatDeps {
   t: TelegramAlerts;
   concierge: Concierge;
   appOrigin: string;
-  /** Starts the World ID approval of a quote's agent and fee (approval-routes.ts). */
-  approve?: (
-    userId: string,
-    chatId: string,
-    quoteKey: string,
-  ) => Promise<{ check: WorldCheck } | { error: string }>;
-  check?: (id: string, userId: string) => Promise<WorldCheck | null>;
   travellers?: TravellerService; // who bookings are for
-  wait?: (ms: number) => Promise<void>;
   log?: (line: string) => void;
 }
-
-const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
  * The concierge in Telegram. A linked Telegram chat talks to one Shikigami chat (the same turns,
  * tools and payments as the web, saved in that chat; /new starts another). The reply streams in
  * as a draft ("Thinking…", then the text as it's written) and is then sent for good; offers come
- * as photos with Book buttons; a World ID approval opens from a button and, once it passes, the
- * booking carries on here. Spending limits need Face ID, so those point to the web.
+ * as photos with Book buttons; "who is it for" is asked here. Spending limits need Face ID, so
+ * those point to the web.
  */
 export function telegramChat(d: TelegramChatDeps) {
   const { db, t } = d;
   const store = chatStore(db);
-  const wait = d.wait ?? sleep;
   const log = d.log ?? ((line: string) => console.error(line));
   const busy = new Set<string>();
   const say = (chatId: string, text: string, extra: Record<string, unknown> = {}) =>
@@ -52,41 +39,6 @@ export function telegramChat(d: TelegramChatDeps) {
   const people = telegramTravellers(t, d.travellers, say);
 
   const { link, chatFor } = telegramLinks(db, store);
-
-  /** A World ID approval from Telegram: a button to World's page; once it passes, carry on. */
-  async function human(
-    tgChatId: string,
-    userId: string,
-    chatId: string,
-    card: Extract<Card, { type: "human" }>,
-  ) {
-    const r = d.approve
-      ? await d.approve(userId, chatId, card.quoteKey)
-      : { error: "World ID isn't set up here" };
-    if ("error" in r) return say(tgChatId, `Couldn't start World ID: ${r.error}.`);
-    await say(
-      tgChatId,
-      `<b>Confirm it's you with World ID</b>\nThis booking puts ${(Number(card.feeUnits) / 1e6).toFixed(2)} USDC into escrow (${esc(card.agentName)}'s fee plus the trip price), a larger payment, so a real person approves it first. Code: <code>${esc(r.check.userCode)}</code>\n\nApprove in the World ID app, then come back to World's page: that finishes it.`,
-      {
-        parse_mode: "HTML",
-        reply_markup: { inline_keyboard: [[{ text: "Approve with World ID", url: r.check.link }]] },
-      },
-    );
-    void (async () => {
-      let c: WorldCheck | null = r.check;
-      while (c?.status === "waiting" && c.expiresAt > Date.now()) {
-        await wait(3000);
-        c = (await d.check?.(c.id, userId)) ?? null;
-      }
-      if (c?.status === "verified") return turn(tgChatId, card.reply);
-      await say(
-        tgChatId,
-        c?.status === "denied"
-          ? "You declined in the World ID app. Nothing was paid."
-          : "The World ID approval didn't go through. Nothing was paid.",
-      );
-    })().catch((err) => log(`telegram chat: ${String(err).slice(0, 120)}`));
-  }
 
   /** One turn with the concierge, as if typed in the app's chat. */
   async function turn(tgChatId: string, text: string, photos?: TgPhotos): Promise<void> {
@@ -114,8 +66,7 @@ export function telegramChat(d: TelegramChatDeps) {
         return;
       }
       const chat = await chatFor(user.id, l.appChatId, text || "A photo");
-      const history = toHistory(await store.messages(chat.id));
-      await store.add(
+      const userMsg = await store.add(
         chat.id,
         "user",
         text,
@@ -137,9 +88,9 @@ export function telegramChat(d: TelegramChatDeps) {
       };
       const reply = await d.concierge({
         context: { user, chatId: chat.id },
-        history,
         text,
         images: photos?.images,
+        messageId: userMsg.id,
         emit: (e) => {
           if (e.type === "text") {
             written += e.delta;
@@ -150,13 +101,9 @@ export function telegramChat(d: TelegramChatDeps) {
           }
         },
       });
-      await store.add(chat.id, "assistant", reply.text, reply.cards);
+      await store.saveReply(chat.id, reply);
       await deliverReply(t, say, tgChatId, reply, `${d.appOrigin}/chat/${chat.id}`, (card) =>
-        card.type === "human"
-          ? human(tgChatId, user.id, chat.id, card)
-          : card.type === "traveller"
-            ? people.ask(tgChatId, user.id, card)
-            : Promise.resolve(),
+        card.type === "traveller" ? people.ask(tgChatId, user.id, card) : Promise.resolve(),
       );
     } catch (err) {
       log(`telegram chat ${tgChatId}: ${String(err).slice(0, 160)}`);

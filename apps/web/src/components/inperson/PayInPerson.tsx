@@ -225,9 +225,7 @@ export function PayInPerson() {
         <div className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-5">
           <span className="text-sm text-ink-2">
             Pay <b>{seen.merchant.name}</b>
-            <span className={`ml-1 text-xs ${seen.merchant.verified ? "text-ok" : "text-muted"}`}>
-              {seen.merchant.verified ? "✓ verified person" : "not verified"}
-            </span>
+            <span className="ml-1 text-xs text-muted">{seen.merchant.account}</span>
           </span>
           <span className="text-[34px] font-bold tracking-tight">
             ₹{seen.inr.toLocaleString("en-IN")}

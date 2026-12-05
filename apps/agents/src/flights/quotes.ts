@@ -1,11 +1,13 @@
-import { postQuotes, type SafeArkivWriter } from "@app/arkiv";
+import { randomBytes } from "node:crypto";
+import { signOffer } from "@app/records";
 import { inrToTestUnits, type Offer, parseUsdc } from "@app/shared";
 import type { DuffelClient, FlightLeg, FlightOffer } from "@app/travel";
+import type { Hex, LocalAccount } from "viem";
 import type { JsonStore } from "../store";
 import { type InrRate, rupees } from "./fx";
 import type { FlightQuote } from "./types";
 
-const QUOTE_SECONDS = 600; // 10 min: long enough for a Face ID limit or a World ID approval in between
+const QUOTE_SECONDS = 600; // 10 min: long enough for a Face ID limit (and choosing who it's for) in between
 const minutes = (o: FlightOffer) => o.legs.reduce((n, l) => n + l.minutes, 0);
 /** The same flights at the same price are one choice, however many fare codes they come in. */
 const same = (o: FlightOffer) => `${o.legs.map((l) => l.flights.join("+")).join("/")}:${o.total}`;
@@ -77,13 +79,13 @@ export const flightSummary = (q: { airline: string; legs: FlightLeg[] }) => {
 };
 
 /**
- * Up to three flights, posted on Arkiv in one transaction, expiring in 10 minutes. Free: the fee
- * is only paid to book. The fare is re-checked when booking.
+ * Up to three flights, each offer's terms signed with the agent's key for this task, expiring in
+ * 10 minutes. Free: the fee is only paid to book. The fare is re-checked when booking.
  */
 export async function makeFlightQuotes(
   d: {
     duffel: DuffelClient;
-    arkiv: SafeArkivWriter;
+    agent: LocalAccount; // signs each offer
     quotes: JsonStore<FlightQuote>;
     feeUsd: string;
     inrRate?: InrRate; // shows fares in rupees
@@ -95,20 +97,10 @@ export async function makeFlightQuotes(
   const rate = shown[0] ? await (d.inrRate?.(shown[0].offer.currency) ?? null) : null;
   const inr = (o: FlightOffer) => (rate ? Math.round(o.total * rate) : undefined);
   const feeUnits = parseUsdc(d.feeUsd.replace("$", "")).toString();
-  const { keys } = await postQuotes(
-    d.arkiv,
-    shown.map(({ offer }) => ({
-      agent: d.arkiv.address,
-      task: q.task,
-      skill: "flights",
-      feeUnits,
-      summary: `${flightSummary(offer)} · ${offer.currency} ${offer.total.toFixed(2)}${rate ? ` (about ${rupees(offer.total * rate)})` : ""}`,
-    })),
-    QUOTE_SECONDS,
-  );
-  return shown.map(({ offer, tag }, i) => {
+  const expiresAtMs = Date.now() + QUOTE_SECONDS * 1000;
+  const made = shown.map(({ offer, tag }) => {
     const stored: FlightQuote = {
-      key: keys[i] as `0x${string}`,
+      key: `0x${randomBytes(32).toString("hex")}` as Hex,
       task: q.task,
       offerId: offer.offerId,
       airline: offer.airline,
@@ -121,12 +113,19 @@ export async function makeFlightQuotes(
       changeable: offer.changeable,
       emissionsKg: offer.emissionsKg,
       feeUnits,
-      expiresAtMs: Date.now() + QUOTE_SECONDS * 1000,
+      expiresAtMs,
       tag,
     };
-    d.quotes.set(stored.key, stored);
     return stored;
   });
+  // Each offer's terms, signed for this task: the market only keeps offers our key committed to.
+  return Promise.all(
+    made.map(async (stored) => {
+      const signed = { ...stored, sig: await signOffer(d.agent, toFlightOffer(stored), q.task) };
+      d.quotes.set(signed.key, signed);
+      return signed;
+    }),
+  );
 }
 
 /** What the market shows of a flight. */
@@ -134,6 +133,8 @@ export function toFlightOffer(q: FlightQuote): Offer {
   const [out, back] = q.legs;
   return {
     key: q.key,
+    sig: q.sig,
+    expiresAt: Math.floor(q.expiresAtMs / 1000),
     title: q.airline, // the app shows "<title> · <agent>": no " · " in it
     tag: q.tag,
     subtitle: out

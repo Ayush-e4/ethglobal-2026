@@ -1,4 +1,5 @@
 import type { Card } from "@app/shared";
+import type { RunRef } from "./brain";
 import { ApiError, noAnswer, SIGNED_OUT_EVENT, saying } from "./errors";
 
 /** Shapes the API returns (apps/api). USDC amounts in base units travel as strings. */
@@ -22,6 +23,8 @@ export interface ChatMessage {
   text: string;
   cards: Card[];
   createdAt: string;
+  proactive?: boolean; // the assistant wrote first: a reminder, a follow-up, a finished task
+  runs?: RunRef[]; // background tasks started in this reply
 }
 
 /** A hire as GET /chats/:id/hires shows it: the hire card's live status. */
@@ -50,7 +53,6 @@ export interface HireView {
     | "failed"
     | "disputed";
   payTx: string | null; // the Hedera transaction that holds the fee
-  offerUrl: string | null; // the agent's signed offer on Arkiv (its explorer page)
   undoUntil: string | null;
   bookingRef: string | null;
   note: string | null;
@@ -97,14 +99,14 @@ export interface Receipt {
 /** The marketplace's review of an agent: shown only when approved. */
 export interface AgentReviewView {
   status: "approved" | "failed" | "suspended";
-  operator: "agentnet" | "verified-person";
+  operator: "agentnet" | "person";
   checks: { id: string; ok: boolean; note: string }[];
   note: string | null;
   checkedAt: string;
-  arkiv: string | null;
+  record: string | null; // this review on the market's public topic (HashScan)
 }
 
-/** GET /market/agents: an agent on Arkiv, its record and our review of it. */
+/** GET /market/agents: an agent from its signed listing, its record and our review of it. */
 export interface MarketAgentView {
   address: string;
   name: string;
@@ -131,7 +133,7 @@ export type AgentPageView = MarketAgentView & {
   erc8004: {
     agentId: string;
     url: string;
-    reputation: { count: number; average: number } | null; // verified people's ratings
+    reputation: { count: number; average: number } | null; // paying buyers' ratings
     reporter: string | null; // who gave that feedback: our concierge
   } | null;
   links: { label: string; url: string }[];
@@ -161,26 +163,6 @@ export interface Traveller {
   isSelf: boolean;
 }
 
-/** A "prove you're a person" check: approved in the World ID app, judged by our server. */
-export interface WorldCheck {
-  id: string;
-  status: "waiting" | "verified" | "denied" | "expired" | "failed" | "mismatch";
-  reason?: string;
-  used: boolean; // an approval of a hire works once
-  userCode: string;
-  link: string; // World's page for this check (it opens the World ID app)
-  expiresAt: string;
-}
-
-/** GET /world: World ID on this account, and its welcome bonus. */
-export interface WorldInfo {
-  available: boolean; // false: World ID isn't set up on this server
-  verified?: boolean;
-  bonusUnits?: string;
-  bonus?: { units: string; status: "sending" | "sent" | "failed"; tx: string | null } | null;
-  check?: WorldCheck | null; // the newest bonus check
-}
-
 /** GET /wallet/limits: what the concierge may spend from your wallet, and where. */
 export interface WalletLimit {
   id: string;
@@ -194,6 +176,7 @@ export interface WalletLimit {
   status: "active" | "expired" | "cancelled";
 }
 
+export * from "./brain";
 export { ApiError } from "./errors";
 
 /** A blip worth a quiet second try: no answer, or the API restarting behind the proxy. */
@@ -254,9 +237,9 @@ export const usdc = (units: string | bigint) => {
   const n = Number(units) / 1e6;
   return n > 0 && n < 0.01 ? String(Number(n.toFixed(4))) : n.toFixed(2);
 };
-/** "★ 4.0 · 3 verified people": an agent's ratings by people who proved it with World ID. */
-export const verifiedRating = (r: { average: number; count: number }) =>
-  `★ ${r.average.toFixed(1)} · ${r.count} verified ${r.count === 1 ? "person" : "people"}`;
+/** "★ 4.0 · 3 paid hires": an agent's ratings, one per delivered hire, by the buyer who paid. */
+export const paidRating = (r: { average: number; count: number }) =>
+  `★ ${r.average.toFixed(1)} · ${r.count} paid ${r.count === 1 ? "hire" : "hires"}`;
 export const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 /** HashScan opens a transaction by its Hedera id (0.0.x@seconds.nanos). */
 export const hashscanTx = (tx: string) => `https://hashscan.io/testnet/transaction/${tx}`;

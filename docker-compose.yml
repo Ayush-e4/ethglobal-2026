@@ -3,7 +3,7 @@
 name: ethglobal2026
 services:
   postgres:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app

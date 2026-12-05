@@ -8,7 +8,7 @@ StayWise only books once the undo window is over.
 
 | Route | Cost | What it does |
 |---|---|---|
-| `GET /quote?task&iata&checkin&checkout&adults` | free | Cheapest refundable room near the airport, price locked with a prebook, a firm quote posted on Arkiv (gone in 10 minutes) |
+| `GET /quote?task&iata&checkin&checkout&adults` | free | Cheapest refundable room near the airport, price locked with a prebook, each offer signed with StayWise's key (firm for 10 minutes) |
 | `POST /book` `{ quote, guest }` | 0.02 USDC over x402 | The fee is held in the registry (60 s undo window, delivery within 30 min, 2-minute review). A bad or expired quote is refused **before** anything is paid |
 | `GET /jobs/:escrowId` | free | Held → booking → delivered (with the booking reference), or cancelled / refunded |
 
@@ -19,13 +19,15 @@ How a booking goes:
 2. It books the prebooked room with a **test traveller** (never real people's details).
 3. It marks the escrow delivered on Hedera with a hash of the booking reference; the registry
    then schedules its own payout, so Hedera pays StayWise when the review ends.
-4. It records the delivery on Arkiv. If the booking fails, it refunds the fee instead.
+4. It sends the market its signed delivery record (it goes on the public HCS topic). If the
+   booking fails, it refunds the fee instead (and sends a signed refund record).
 
 Jobs are kept in a small file (`apps/agents/.data`, not in git) and resumed after a restart. A
 booking cut off mid-way is flagged for a check, never booked twice; a booked job whose delivery
 mark failed is finished without booking again.
 
-On start StayWise lists itself on Arkiv (profile + listing) if it isn't already.
+On start StayWise signs its listing and sends it to the market (`MARKET_URL`, the API), trying
+again until the API is up; an unchanged listing is kept as it is.
 
 A rate can sell out between search and prebook (LiteAPI answers 409); StayWise then tries the next
 cheapest rooms (up to four) before saying there's nothing.
@@ -34,7 +36,7 @@ cheapest rooms (up to four) before saying there's nothing.
 
 | Who | Can | Can't |
 |---|---|---|
-| StayWise (`STAYWISE_PRIVATE_KEY`: its Hedera account alias and Arkiv writer) | Quote, book after the window, mark delivered, refund, write its own Arkiv records | Take the fee early, or at all if the user undid it or disputes; book before the window ends |
+| StayWise (`STAYWISE_PRIVATE_KEY`: its Hedera account alias; signs its market records) | Quote, book after the window, mark delivered, refund, sign its own listing, offers and deliveries | Take the fee early, or at all if the user undid it or disputes; book before the window ends |
 | The AI | Pay the fee within its limit | Pay more than quoted, or shorten the window |
 | The user | Undo in the window; dispute in the review | |
 
@@ -51,8 +53,8 @@ pnpm --filter @app/agents demo           # live end to end (runs both itself)
 
 | Step | Result |
 |---|---|
-| StayWise lists itself on Arkiv | ✅ |
-| Quote: Park Inn by Radisson Goa Candolim, 2 nights, INR 11,795, fee 0.02 USDC, on Arkiv | ✅ |
+| StayWise lists itself on the market | ✅ |
+| Quote: Park Inn by Radisson Goa Candolim, 2 nights, INR 11,795, fee 0.02 USDC | ✅ |
 | The AI books it over x402: fee held in escrow | ✅ |
 | After the 60 s window StayWise books it on LiteAPI's sandbox | ✅ booking `uw4P2UqWj` |
 | Marked delivered on Hedera | ✅ [tx](https://hashscan.io/testnet/transaction/0x509058c7268f713409c7917eb8caa172b8b4c9d4abab014861c9becaf1022917) |
@@ -75,13 +77,13 @@ It keeps the fee (the job was done) and stops any price watch.
 SkyHop books economy flights for one passenger, one way or return, at most one stop, on
 **Duffel in test mode** (`DUFFEL_ACCESS_TOKEN` must start with `duffel_test_`: orders go to test
 airlines and are paid from Duffel's test balance; nobody is charged, no seat is taken). Skill
-`flights`, fee 0.03 USDC, port 8803, its own Hedera account and Arkiv writer
+`flights`, fee 0.03 USDC, port 8803, its own Hedera account and signing key
 (`SKYHOP_PRIVATE_KEY`, `SKYHOP_ACCOUNT_ID`, made by `agents-setup`).
 
 - **Quote** (`GET /quote?task&from&to&date&returnDate?`, free): searches Duffel and offers three
   different flights, each for a reason: the cheapest, the fastest, and the most flexible
-  (refundable or changeable), or another departure time when none is flexible. All three are
-  posted on Arkiv in one transaction, expiring in 10 minutes.
+  (refundable or changeable), or another departure time when none is flexible. Each offer's
+  terms are signed with SkyHop's key, firm for 10 minutes.
 - **Prices in rupees**: Duffel's test account prices in GBP, so offers show the fare in rupees at
   today's rate (open.er-api.com, kept 6 hours), with the GBP fare it's charged in alongside.
 - **Book** (`POST /book`, the fee over x402 into escrow): refused before payment (422) if the
@@ -97,7 +99,7 @@ Run it: `pnpm --filter @app/agents skyhop`.
 Some agents don't book anything: they answer a question for a tiny fee per lookup. Bank Check
 takes an Indian bank branch's **IFSC code** and answers with the bank, branch, address, MICR and
 which payments it takes (UPI, IMPS, NEFT, RTGS), from Razorpay's public IFSC data (free, no key).
-Skill `bank-check`, **0.001 USDC a lookup**, port 8804, its own Hedera account and Arkiv writer
+Skill `bank-check`, **0.001 USDC a lookup**, port 8804, its own Hedera account and signing key
 (`BANKCHECK_PRIVATE_KEY`, `BANKCHECK_ACCOUNT_ID`, made by `agents-setup`). Its listing says
 `kind: "lookup"`.
 
@@ -113,8 +115,8 @@ Run it: `pnpm --filter @app/agents bankcheck`.
 
 **Shared by every agent** (`src/jobs`): the paid routes (book, follow a job, cancel afterwards,
 report a problem) and the worker that waits out the undo window, books with the agent's supplier
-(LiteAPI for hotels, Duffel for flights), marks it delivered on Hedera and Arkiv, and refunds if
-the booking fails.
+(LiteAPI for hotels, Duffel for flights), marks it delivered on Hedera (and tells the market,
+signed), and refunds if the booking fails.
 
 **Trip prices and cards.** An offer's `priceUnits` (the trip price at testnet scale) is paid into
 the same escrow as the fee, and the agent pays the hotel or airline with a one-time card from
@@ -136,16 +138,17 @@ booked twice, and a delivery mark that landed but whose answer was lost is recor
 The concierge has no agent-specific code: it uses five generic tools, and an agent joins the
 market by following this protocol (`packages/shared/src/market.ts`):
 
-1. **List on Arkiv**: a profile (name, skill, endpoint, Hedera account) and a listing with its fee
-   and its **form**, a small JSON Schema of what it needs to quote: fields of type string,
+1. **List itself**: a listing signed with its key (`packages/records`), sent to
+   `POST /market/records/listing`: name, skill, endpoint, Hedera account, its fee and its
+   **form**, a small JSON Schema of what it needs to quote: fields of type string,
    integer, number or boolean, with `required`, `enum`, `minimum` / `maximum`, `maxLength`, and a
    `format` from our list (`date`, `iata`, `country`, `email`, `ifsc`). Agents can't send their own
    regular expressions: a form is third-party input, and a slow pattern could hang the server.
-   To change the form, publish a new listing: the newest one per agent counts.
+   To change the form, send a new listing: the newest one per agent counts (by `issuedAt`).
 2. **`GET /quote?task=…&<fields>`**: free. Answers `{ offers: [...] }`, up to 5, each a firm price
-   also posted as a quote on Arkiv under the same `task` (that's what makes it count): key,
-   title, subtitle, a one-line summary (it becomes the hire's title), fee, price, refundable,
-   rating, location, up to 4 https images, details.
+   whose terms the agent's key signs for that `task` (`sig`, `expiresAt`: that's what makes it
+   count): key, title, subtitle, a one-line summary (it becomes the hire's title), fee, price,
+   refundable, rating, location, up to 4 https images, details.
 3. **`POST /book`**: paid over x402 into escrow, with an undo window; deliver, then get paid by
    Hedera after the review window (see above).
 
@@ -154,17 +157,18 @@ listings: what each field means and examples of it (`examples`, so "GOI" is Stay
 not ours), and **how each agent works** (`service`: a model name like "Book it, done", a
 one-line promise, and what it keeps doing afterwards). These are structured, length-limited data
 that reach Claude as tool results, never in its instructions, so an agent can describe itself but
-can't steer the concierge. A promise is the agent's claim; its record on Arkiv is the evidence.
+can't steer the concierge. A promise is the agent's claim; its public record is the evidence.
 
 **At market scale:** `find_agents(need)` searches by need in plain words over every agent's
 skill, listing, service and description (so Claude needn't know skill names), returning the best
-few; `get_quotes` asks at most the **top 10** agents for a job, most delivered jobs first (their
-own delivery records on Arkiv, one query), then the lower fee. Agents with a skill share one form,
+few; `get_quotes` asks at most the **top 10** agents for a job, best rated and most delivered
+jobs first (their own signed delivery records, one query), then the lower fee. Agents with a skill share one form,
 so forty hotel agents still mean one form for Claude.
 
-The concierge: `find_agents(need or skill)` → `agent_input(skill)` (the forms, from Arkiv) → asks the user
-for what's missing → `get_quotes(skill, input)` (each agent's form is checked first; offers not
-signed on Arkiv are dropped; ranked cheapest first, then by fee) → `hire(quote)`. A lookup
+The concierge: `find_agents(need or skill)` → `agent_input(skill)` (the forms, from the listings)
+→ asks the user for what's missing → `get_quotes(skill, input)` (each agent's form is checked
+first; offers its key didn't sign are dropped; ranked cheapest first, then by fee) →
+`hire(quote)`. A lookup
 agent skips the quotes: `agent_input(skill)` → `ask_agent(skill, input)`, paid per lookup.
 
 ## StayWise's search
@@ -179,7 +183,7 @@ around it), a **budget** for the whole stay (INR) and **minimum stars**.
 - Each offer shows: 3–4 **photos** (https, from LiteAPI's hotel data), stars, guests' score and
   reviews, the area (the street only if short), room and meal plan, and up to three facilities
   as clean labels (Pool, Spa, Beach, Free WiFi…; "Pool hoist on site" counts as Pool).
-- The three quotes go on Arkiv **in one transaction**.
+- Each of the three offers is **signed with StayWise's key** for the request's task.
 
 Live (6 Nov 2026, sandbox): Goa, 20–22 Dec, 2 adults → Park Inn Candolim ₹11,927 with breakfast
 (Cheapest, 8.7), Fairfield by Marriott Calangute ₹22,321 (Best value, 9.4), The Westin Goa

@@ -35,7 +35,7 @@ serve({ fetch: facilitatorApp(createFacilitator(hedera, sw.registryId)).fetch, p
 const { app, agent, listed } = await startHotelAgent(sw);
 serve({ fetch: app.fetch, port: sw.port });
 console.log(
-  `✓ StayWise ${agent.address} running (${listed ? "already listed" : "listed now"} on Arkiv)`,
+  `✓ StayWise ${agent.address} running (${(await listed) ? "listed on the market" : "not listed: is the API up?"})`,
 );
 
 const usdc = tokenIdToEvmAddress(net.usdcTokenId);
@@ -82,7 +82,7 @@ async function quoteAndBook(task: string) {
   const quote = reply.offers?.[0];
   if (!qr.ok || !quote) throw new Error(`quote failed: ${qr.status} ${JSON.stringify(reply)}`);
   console.log(
-    `✓ quote: ${quote.title}, ${quote.price?.currency} ${Math.round(quote.price?.amount ?? 0)} (fee ${formatUsdc(BigInt(quote.feeUnits))} USDC), on Arkiv ${quote.key.slice(0, 10)}…`,
+    `✓ quote: ${quote.title}, ${quote.price?.currency} ${Math.round(quote.price?.amount ?? 0)} (fee ${formatUsdc(BigInt(quote.feeUnits))} USDC), signed by StayWise ${quote.key.slice(0, 10)}…`,
   );
   const res = await pay(`${base}/book`, {
     method: "POST",

@@ -6,7 +6,7 @@ import { z } from "zod";
  */
 const units = z.string().regex(/^\d+$/); // USDC base units (6 decimals)
 
-/** Agents from the market (Arkiv) that can do what the user asked. */
+/** Agents from the market that can do what the user asked. */
 export const AgentsCardSchema = z.object({
   type: z.literal("agents"),
   skill: z.string(),
@@ -17,12 +17,12 @@ export const AgentsCardSchema = z.object({
       title: z.string(),
       description: z.string(),
       priceUnits: units,
-      agent: z.string(), // EVM address that signs its Arkiv records
+      agent: z.string(), // EVM address: the key that signs its listing, offers and deliveries
       endpoint: z.string(),
       model: z.string().optional(), // how it does the job, e.g. "Book and keep watching"
-      delivered: z.number().optional(), // jobs it completed recently (its Arkiv records)
-      disputes: z.number().optional(), // of those, how many a buyer reported (on Arkiv, by us)
-      rating: z.object({ average: z.number(), count: z.number().int() }).optional(), // verified people
+      delivered: z.number().optional(), // paid jobs it delivered (its own signed records)
+      disputes: z.number().optional(), // of those, how many a buyer reported (on the public record)
+      rating: z.object({ average: z.number(), count: z.number().int() }).optional(), // from paid hires
       kind: z.enum(["booking", "lookup"]).optional(), // a lookup's fee is per lookup
     }),
   ),
@@ -45,7 +45,7 @@ export const QuotesCardSchema = z.object({
   reason: z.string(), // why the first one is the default pick
   quotes: z.array(
     z.object({
-      key: z.string(), // the quote's Arkiv entity
+      key: z.string(), // the agent's quote id (the offer it signed)
       title: z.string(),
       note: z.string(),
       feeUnits: units, // the agent's fee
@@ -102,19 +102,6 @@ export const LimitCardSchema = z.object({
 });
 
 /**
- * Before a larger payment (see WORLD_CHECK_FEE_USDC): a fresh World ID approval that a real
- * person wants this hire (one payment to this agent, at this fee, in this chat, for 10 minutes:
- * a fresh quote from it is covered). Once approved, the app sends `reply` as the user.
- */
-export const HumanCardSchema = z.object({
-  type: z.literal("human"),
-  agentName: z.string(),
-  feeUnits: units,
-  quoteKey: z.string(), // the quote that asked: one payment to its agent, at its fee, is approved
-  reply: z.string(),
-});
-
-/**
  * Before booking: who it's for. The app shows the account's saved travellers (or a form for
  * someone new); their details stay out of the chat and the model. Once chosen, the app sends
  * `reply` as the user, to carry on.
@@ -163,7 +150,6 @@ export const CardSchema = z.discriminatedUnion("type", [
   QuotesCardSchema,
   HireCardSchema,
   LimitCardSchema,
-  HumanCardSchema,
   TravellerCardSchema,
   SourcesCardSchema,
   PhotosCardSchema,
@@ -175,6 +161,21 @@ export const ConciergeEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), delta: z.string() }),
   z.object({ type: z.literal("card"), card: CardSchema }),
   z.object({ type: z.literal("status"), label: z.string() }), // e.g. "Looking at the market"
+  // Memory changed during this reply: the app shows "Memory updated" with Undo (undo of an add is
+  // DELETE /memories/:id; undo of a delete is POST /memories/:id/restore).
+  z.object({
+    type: z.literal("memory"),
+    op: z.enum(["add", "update", "supersede", "delete", "restore"]),
+    id: z.string(),
+    content: z.string(),
+  }),
+  // A background task started or moved on: the app shows a live run chip.
+  z.object({
+    type: z.literal("run"),
+    id: z.string(),
+    title: z.string(),
+    status: z.enum(["queued", "running", "awaiting_approval", "succeeded", "failed", "cancelled"]),
+  }),
   z.object({ type: z.literal("done"), messageId: z.string() }),
   z.object({ type: z.literal("error"), message: z.string() }),
 ]);
@@ -190,11 +191,32 @@ export const ImageSchema = z.object({
 });
 export type ChatImage = z.infer<typeof ImageSchema>;
 
-/** A message: text, photos, or both (with a thumbnail of each to keep in the chat). */
+/** One PDF or text file for the model to read (base64; one per message, 4 MB at most). */
+export const FILE_TYPE = /^(application\/pdf|text\/[a-z0-9.+-]+)$/;
+export const FileSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .regex(/^[^\\/\0]+$/),
+  mediaType: z.string().regex(FILE_TYPE),
+  data: z
+    .string()
+    .max(5_600_000) // 4 MB of file is about 5.4 MB of base64
+    .regex(/^[A-Za-z0-9+/=]+$/),
+});
+export type ChatFile = z.infer<typeof FileSchema>;
+
+/** A message: text, photos, a file, or any of them (with a thumbnail of each photo to keep). */
 export const SendMessageSchema = z
   .object({
     text: z.string().trim().max(4000).default(""),
     images: z.array(ImageSchema).max(3).default([]),
+    files: z.array(FileSchema).max(1).default([]),
     thumbs: PhotosCardSchema.shape.thumbs.optional(),
   })
-  .refine((m) => m.text.length > 0 || m.images.length > 0, "a message or a photo");
+  .refine(
+    (m) => m.text.length > 0 || m.images.length > 0 || m.files.length > 0,
+    "a message, a photo or a file",
+  );

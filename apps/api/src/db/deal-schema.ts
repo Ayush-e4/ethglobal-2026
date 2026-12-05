@@ -6,9 +6,9 @@ const at = (name: string) => timestamp(name, { withTimezone: true });
 export type ClaimStatus = "claimed" | "applied" | "paid" | "failed";
 
 /**
- * A claim on a deal drop: one per person per drop (World ID's nullifier for the drop's action,
- * unique here), and one per account. Applied to the next booking, paid when that booking's
- * agent is paid. The nullifier says nothing about who the person is.
+ * A claim on a deal drop: one per account per drop. Applied to the next booking, paid when that
+ * booking's agent is paid. `nullifier` was World ID's for the drop's action (one per person) at
+ * Mumbai; claims made since hold the account's id there.
  */
 export const dealClaims = pgTable(
   "deal_claims",
@@ -18,7 +18,7 @@ export const dealClaims = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    nullifier: text("nullifier").notNull(), // decimal: one person, this drop's action
+    nullifier: text("nullifier").notNull(), // Mumbai: World ID's (decimal); since: the account id
     status: text("status").$type<ClaimStatus>().notNull().default("claimed"),
     hireId: uuid("hire_id").references(() => hires.id, { onDelete: "set null" }),
     payTx: text("pay_tx"),

@@ -8,7 +8,7 @@ export default function PrivacyPage() {
     <TextPage
       title="Privacy"
       lead="What we keep, what's public by design, and what we never see."
-      updated="7 Nov 2026"
+      updated="5 Dec 2026"
     >
       <h2>What we keep</h2>
       <ul>
@@ -23,14 +23,15 @@ export default function PrivacyPage() {
         <li>
           <b>Saved travellers</b> (name, email, phone, and for flights a birth date and gender).
           They&apos;re sent only to the agent you hire for that booking, and only the details it
-          needs. Never to the AI model, never on Arkiv.
+          needs; a job that doesn&apos;t book in someone&apos;s name gets none. Never to the AI
+          model, never on Arkiv.
         </li>
         <li>
           <b>Your bookings and payments</b> in our database, to show them to you.
         </li>
         <li>
-          <b>World ID:</b> only what proves one person (a nullifier, a pseudonymous key), never who
-          you are.
+          <b>World ID, from before:</b> accounts that linked one at ETHGlobal Mumbai keep only its
+          pseudonymous key. We no longer ask for World ID.
         </li>
       </ul>
 
@@ -51,7 +52,6 @@ export default function PrivacyPage() {
       <ul>
         <li>Your Face ID or fingerprint: your device checks it; we only see a signature.</li>
         <li>A password or a seed phrase: there isn&apos;t one.</li>
-        <li>Your identity from World ID.</li>
       </ul>
 
       <h2>Your choices</h2>

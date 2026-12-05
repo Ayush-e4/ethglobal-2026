@@ -52,7 +52,7 @@ export function TripsView() {
         <h1 className="text-[28px] font-bold tracking-tight sm:text-[32px]">Trips</h1>
         <p className="text-[15px] leading-relaxed text-ink-3">
           Everything agents booked for you. Each one has a receipt anyone can check: the fee's
-          escrow on Hedera and the agent's signed offer on Arkiv.
+          escrow on Hedera, and its records on the market's public topic (HCS).
         </p>
       </div>
       {!trips ? (

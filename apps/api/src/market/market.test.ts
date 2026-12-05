@@ -1,3 +1,4 @@
+import { signOffer } from "@app/records";
 import { encodePaymentRequiredHeader } from "@x402/core/http";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,6 +7,7 @@ import type { Market, MarketAgent } from "../concierge/market";
 import type { Db } from "../db/client";
 import { users } from "../db/schema";
 import { testDb } from "../test/db";
+import { fakeTopic } from "../test/topic";
 import { checkAgent, sampleInput } from "./checks";
 import { agentReviewService } from "./reviews";
 import { listMessage, marketRoutes } from "./routes";
@@ -38,7 +40,10 @@ const agent: MarketAgent = {
   disputes: 0,
 };
 
-/** A fake agent server: up, quoting one offer, asking for payment with these escrow terms. */
+/**
+ * A fake agent server: up, quoting one offer (signed with the agent's key unless `unsigned`, or
+ * by `signer`), asking for payment with these escrow terms.
+ */
 function fakeAgent(
   terms: Partial<{
     payTo: string;
@@ -48,18 +53,26 @@ function fakeAgent(
     review: number;
   }> = {},
   up = true,
+  o: { unsigned?: boolean; signer?: typeof key } = {},
 ) {
   const t = { payTo: REGISTRY, payee: AGENT, amount: "30000", undo: 60, review: 900, ...terms };
   return vi.fn(async (url: URL | string) => {
-    const path = new URL(String(url)).pathname;
+    const u = new URL(String(url));
+    const path = u.pathname;
     if (path === "/health")
       return up ? Response.json({ ok: true }) : new Response("", { status: 503 });
-    if (path === "/quote")
-      return Response.json({
-        offers: [
-          { key: QUOTE, title: "Air India", summary: "Air India · BOM → GOI", feeUnits: "30000" },
-        ],
-      });
+    if (path === "/quote") {
+      const offer = {
+        key: QUOTE,
+        title: "Air India",
+        summary: "Air India · BOM → GOI",
+        feeUnits: "30000",
+        expiresAt: Math.floor(Date.now() / 1000) + 600,
+      };
+      const task = u.searchParams.get("task") ?? "";
+      const sig = o.unsigned ? undefined : await signOffer(o.signer ?? key, offer, task);
+      return Response.json({ offers: [{ ...offer, sig }] });
+    }
     const header = encodePaymentRequiredHeader({
       x402Version: 2,
       resource: { url: "https://agent.example/book", description: "", mimeType: "" },
@@ -85,7 +98,6 @@ function fakeAgent(
     return new Response("{}", { status: 402, headers: { "payment-required": header } });
   });
 }
-const signed = async () => new Set([`${QUOTE}|${AGENT}`.toLowerCase()]);
 afterEach(() => vi.unstubAllGlobals());
 
 describe("checking an agent like a buyer would", () => {
@@ -103,7 +115,6 @@ describe("checking an agent like a buyer would", () => {
   it("passes a good agent", async () => {
     const checks = await checkAgent(agent, {
       registryId: REGISTRY,
-      signedQuotes: signed,
       fetchImpl: fakeAgent() as never,
     });
     expect(checks.map((c) => [c.id, c.ok])).toEqual([
@@ -129,7 +140,6 @@ describe("checking an agent like a buyer would", () => {
   ])("fails when %s", async (_, terms, why) => {
     const checks = await checkAgent(agent, {
       registryId: REGISTRY,
-      signedQuotes: signed,
       fetchImpl: fakeAgent(terms) as never,
     });
     const t = checks.find((c) => c.id === "terms");
@@ -137,54 +147,79 @@ describe("checking an agent like a buyer would", () => {
     expect(t?.note).toMatch(why);
   });
 
-  it("fails offers it didn't sign on Arkiv, plain http, and too many reported problems", async () => {
+  it("fails offers its key didn't sign, plain http, and too many reported problems", async () => {
     const checks = await checkAgent(
       { ...agent, endpoint: "http://agent.example", disputes: 4, delivered: 5 },
-      {
-        registryId: REGISTRY,
-        signedQuotes: async () => new Set(),
-        fetchImpl: fakeAgent() as never,
-      },
+      { registryId: REGISTRY, fetchImpl: fakeAgent({}, true, { unsigned: true }) as never },
     );
     const failed = checks.filter((c) => !c.ok).map((c) => c.id);
     expect(failed).toEqual(["secure", "signed", "record"]);
-  }, 10_000);
+    // Signed, but by some other key: not the agent's commitment.
+    const other = privateKeyToAccount(generatePrivateKey());
+    const forged = await checkAgent(agent, {
+      registryId: REGISTRY,
+      fetchImpl: fakeAgent({}, true, { signer: other }) as never,
+    });
+    expect(forged.find((c) => c.id === "signed")).toMatchObject({ ok: false });
+  });
 });
 
 async function setup() {
   const db: Db = await testDb();
   const market = { all: async () => [agent], agents: async () => [agent] } as unknown as Market;
   const lines: string[] = [];
+  const topic = fakeTopic();
   const reviews = agentReviewService(db, {
     market,
-    reader: {} as never,
-    writer: null,
+    pub: topic.pub,
     registryId: REGISTRY,
     house: new Set(),
     allowLocalHttp: false,
-    signedQuotes: signed,
     log: (l) => lines.push(l),
   });
-  return { db, reviews, market, lines };
+  return { db, reviews, market, lines, topic };
 }
 
 describe("the market's gate", () => {
   it("shows an agent once it passes; one failed check is a blip, two in a row hide it", async () => {
-    const { reviews } = await setup();
+    const { reviews, topic } = await setup();
     vi.stubGlobal("fetch", fakeAgent());
-    expect((await reviews.review(agent, { operator: "verified-person" })).status).toBe("approved");
+    expect((await reviews.review(agent, { operator: "person" })).status).toBe("approved");
     expect((await reviews.shown()).has(AGENT.toLowerCase())).toBe(true);
     vi.stubGlobal("fetch", fakeAgent({}, false));
-    expect((await reviews.review(agent, { operator: "verified-person" })).status).toBe("approved");
-    const r = await reviews.review(agent, { operator: "verified-person" });
+    expect((await reviews.review(agent, { operator: "person" })).status).toBe("approved");
+    const r = await reviews.review(agent, { operator: "person" });
     expect(r).toMatchObject({ status: "suspended", failures: 2 });
     expect((await reviews.shown()).has(AGENT.toLowerCase())).toBe(false);
+    // Each change of status goes on the public topic (an unchanged one only daily).
+    await topic.pub.settled();
+    expect(topic.messages.map((m) => [m.type, m.status, m.operator])).toEqual([
+      ["review", "approved", "person"],
+      ["review", "suspended", "person"],
+    ]);
+    expect(topic.messages[1]?.failed).toEqual(["reachable"]);
+  });
+
+  it("a fresh listing is reviewed at once if it's one of ours, never a stranger's", async () => {
+    const { db, reviews: stranger, market } = await setup();
+    vi.stubGlobal("fetch", fakeAgent());
+    await stranger.onListed(AGENT);
+    expect(await stranger.get(AGENT)).toBeNull(); // nobody asked to list it
+    const ours = agentReviewService(db, {
+      market,
+      registryId: REGISTRY,
+      house: new Set([AGENT.toLowerCase()]),
+      allowLocalHttp: false,
+      log: () => {},
+    });
+    await ours.onListed(AGENT);
+    expect(await ours.get(AGENT)).toMatchObject({ status: "approved", operator: "agentnet" });
   });
 
   it("no look-alikes: an approved agent's name stays its own", async () => {
     const { db, reviews } = await setup();
     vi.stubGlobal("fetch", fakeAgent());
-    await reviews.review(agent, { operator: "verified-person" });
+    await reviews.review(agent, { operator: "person" });
     const copy = {
       ...agent,
       agent: privateKeyToAccount(generatePrivateKey()).address,
@@ -193,26 +228,23 @@ describe("the market's gate", () => {
     const market = { all: async () => [agent, copy] } as unknown as Market;
     const r2 = agentReviewService(db, {
       market,
-      reader: {} as never,
-      writer: null,
       registryId: REGISTRY,
       house: new Set(),
       allowLocalHttp: false,
-      signedQuotes: async () => new Set([`${QUOTE}|${copy.agent}`.toLowerCase()]),
       log: () => {},
     });
     const fake = fakeAgent({ payee: copy.agent });
     vi.stubGlobal("fetch", fake);
-    const r = await r2.review(copy, { operator: "verified-person" });
+    const r = await r2.review(copy, { operator: "person" });
     expect(r.status).toBe("failed");
     expect(r.checks[0]).toMatchObject({ id: "name", ok: false });
   });
 
-  it("listing: World ID first, then the agent's own signature for this account", async () => {
+  it("listing: a real account (not a demo), and the agent's own signature for it", async () => {
     const { db, reviews, market } = await setup();
     vi.stubGlobal("fetch", fakeAgent());
     const app = marketRoutes(db, { market, reviews });
-    const [user] = await db.insert(users).values({}).returning();
+    const [user] = await db.insert(users).values({ isDemo: true }).returning();
     if (!user) throw new Error("no user");
     const cookie = `app_session=${await createSession(db, user.id)}`;
     const list = (signature: string) =>
@@ -222,8 +254,8 @@ describe("the market's gate", () => {
         body: JSON.stringify({ agent: AGENT, signature }),
       });
     const good = await key.signMessage({ message: listMessage(AGENT, user.id) });
-    expect((await list(good)).status).toBe(403); // not verified with World ID yet
-    await db.update(users).set({ worldSub: "world-sub-test" });
+    expect((await list(good)).status).toBe(403); // a throwaway demo account
+    await db.update(users).set({ isDemo: false });
     const someoneElse = await privateKeyToAccount(generatePrivateKey()).signMessage({
       message: listMessage(AGENT, user.id),
     });
@@ -232,7 +264,7 @@ describe("the market's gate", () => {
     expect(ok.status).toBe(200);
     expect(await ok.json()).toMatchObject({
       name: "Testy",
-      review: { status: "approved", operator: "verified-person" },
+      review: { status: "approved", operator: "person" },
     });
     const page = await (await app.request(`/market/agents/${AGENT}`)).json();
     expect(page).toMatchObject({ endpointHost: "agent.example", review: { status: "approved" } });

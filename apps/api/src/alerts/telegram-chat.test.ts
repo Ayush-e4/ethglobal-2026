@@ -1,12 +1,11 @@
 import type { Card } from "@app/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import type { ConciergeInput } from "../concierge/concierge";
+import type { ConciergeInput } from "../brain/types";
 import type { Db } from "../db/client";
 import { alertChannels, chats, messages, users } from "../db/schema";
 import { testDb } from "../test/db";
 import { travellerService } from "../travellers/service";
-import type { WorldCheck } from "../world/checks";
 import { telegramAlerts } from "./telegram";
 import { telegramChat } from "./telegram-chat";
 import { quoteButton, slide } from "./telegram-format";
@@ -35,7 +34,7 @@ const QUOTES: Card = {
   ],
 };
 
-async function setup(o: { cards?: Card[]; check?: (n: number) => WorldCheck["status"] } = {}) {
+async function setup(o: { cards?: Card[] } = {}) {
   const db: Db = await testDb();
   const calls: Call[] = [];
   const fetchImpl = (async (url: string, init: { body: string }) => {
@@ -57,26 +56,13 @@ async function setup(o: { cards?: Card[]; check?: (n: number) => WorldCheck["sta
     cards = []; // later turns: just text
     return reply;
   });
-  let polls = 0;
-  const check = (status: WorldCheck["status"]): WorldCheck => ({
-    id: "c1",
-    userId: user.id,
-    purpose: "spend",
-    userCode: "ABCD-EFGH",
-    link: "https://sandbox.auth.world.org/authorize?transaction_id=t1",
-    expiresAt: Date.now() + 600_000,
-    status,
-  });
   const travellers = travellerService(db);
   const chat = telegramChat({
     db,
     t,
     concierge,
     appOrigin: "http://localhost:3000",
-    approve: async () => ({ check: check("waiting") }),
-    check: async () => check(o.check?.(++polls) ?? "verified"),
     travellers,
-    wait: async () => {},
     log: () => {},
   });
   const sent = (method: string) => calls.filter((c) => c.method === method);
@@ -118,7 +104,7 @@ describe("the concierge in Telegram", () => {
     expect(more).toEqual([]); // one message for all the hotels
     expect(first?.body).toMatchObject({ photo: "https://p/1.jpg" });
     expect(first?.body.caption).toMatch(
-      /^<b>Park Inn<\/b>\n₹11,927[\s\S]*StayWise ★ 5\.0 \(1 verified\)/,
+      /^<b>Park Inn<\/b>\n₹11,927[\s\S]*StayWise ★ 5\.0 \(1 paid hire\)/,
     );
     const rows = (
       first?.body.reply_markup as
@@ -173,53 +159,6 @@ describe("the concierge in Telegram", () => {
     expect(a.rows[0]?.[0]?.text).toBe("📷 Photo 1 of 2 ›"); // one hotel: no ◀ ▶
     expect(slide(many, 0, 1).photo).toBe("https://p/1b.jpg");
     expect(slide(many, 0, 2).photo).toBe("https://p/1.jpg"); // wraps around
-  });
-
-  it("a World ID approval opens from a button, and once it passes the booking carries on", async () => {
-    const human: Card = {
-      type: "human",
-      agentName: "PriceGuard",
-      feeUnits: "50000",
-      quoteKey: KEY_A,
-      reply: "Approved with World ID. Book Park Inn",
-    };
-    const { chat, sent, asked } = await setup({
-      cards: [human],
-      check: (n) => (n < 2 ? "waiting" : "verified"),
-    });
-    await chat.turn("42", "Book PriceGuard's Park Inn");
-    const card = sent("sendMessage").find((c) =>
-      String(c.body.text).includes("Confirm it's you with World ID"),
-    );
-    expect(card?.body.reply_markup).toEqual({
-      inline_keyboard: [
-        [
-          {
-            text: "Approve with World ID",
-            url: "https://sandbox.auth.world.org/authorize?transaction_id=t1",
-          },
-        ],
-      ],
-    });
-    await vi.waitFor(() => expect(asked.at(-1)).toBe("Approved with World ID. Book Park Inn"));
-  });
-
-  it("declined in World ID: nothing is paid, and it says so", async () => {
-    const human: Card = {
-      type: "human",
-      agentName: "PriceGuard",
-      feeUnits: "50000",
-      quoteKey: KEY_A,
-      reply: "Approved",
-    };
-    const { chat, sent, asked } = await setup({ cards: [human], check: () => "denied" });
-    await chat.turn("42", "Book it");
-    await vi.waitFor(() =>
-      expect(sent("sendMessage").at(-1)?.body.text).toBe(
-        "You declined in the World ID app. Nothing was paid.",
-      ),
-    );
-    expect(asked).toEqual(["Book it"]);
   });
 
   it("one message at a time per chat", async () => {

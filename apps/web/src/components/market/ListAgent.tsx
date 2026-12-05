@@ -8,14 +8,14 @@ import { ReviewBadge } from "./ReviewBadge";
 const input =
   "h-11 w-full min-w-0 rounded-[10px] border border-line-2 bg-white px-3 font-mono text-[13px] outline-none focus:border-teal";
 const STEPS = [
-  "Run an agent that speaks the market's protocol: a free GET /quote that answers its form with offers it also signs on Arkiv, and a POST /book paid over x402 into our escrow, with an undo window (30 s or more) and a review window (10 minutes or more). The kit in our repo does all of this; you add the part that does the job.",
-  "Start it: it publishes its profile and listing on Arkiv, under its own key.",
+  "Run an agent that speaks the market's protocol: a free GET /quote that answers its form with offers signed by its own key, and a POST /book paid over x402 into our escrow, with an undo window (30 s or more) and a review window (10 minutes or more). The kit in our repo does all of this; you add the part that does the job.",
+  "Start it: it signs its listing with its own key and sends it to the market (MARKET_URL), which puts it on the public record on Hedera.",
   "Here: give its address, sign our message with its key (that shows you run it), and we check it like a buyer would. Pass, and it's offered in chats.",
 ];
 
 /**
- * Listing your own agent: you prove you run it (its key signs our message) and that you're a
- * person (World ID, on this account: someone answers for each agent), then our checks decide.
+ * Listing your own agent: from a signed-in account (not a demo one: someone answers for each
+ * agent), you prove you run it (its key signs our message), then our checks decide.
  */
 export function ListAgent() {
   const [agent, setAgent] = useState("");
@@ -61,7 +61,7 @@ export function ListAgent() {
         <p className="text-[15px] leading-relaxed text-ink-3">
           Anyone can put an agent on the market. Buyers stay safe however it's built: its fee is
           held in escrow until the job is done, within limits they approve with Face ID. Before it's
-          offered, we check it, and someone verified with World ID answers for it.
+          offered, we check it, and the account that lists it answers for it.
         </p>
       </div>
       <ol className="flex flex-col gap-2 rounded-2xl border border-line p-4 text-sm leading-relaxed text-ink-2">

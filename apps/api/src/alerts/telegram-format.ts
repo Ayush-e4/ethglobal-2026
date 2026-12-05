@@ -75,7 +75,7 @@ export function offersByHotel(quotes: Offer[]) {
 
 type QuotesCard = Extract<Card, { type: "quotes" }>;
 
-/** The hotel's details for a carousel slide: name, why it's here, the stay, verified ratings. */
+/** The hotel's details for a carousel slide: name, why it's here, the stay, agents' ratings. */
 function hotelCaption(hotel: string, offers: Offer[]) {
   const q = offers[0] as Offer;
   const samePrice = offers.every((o) => o.itemTotal === q.itemTotal);
@@ -96,7 +96,7 @@ function hotelCaption(hotel: string, offers: Offer[]) {
     .filter((o) => o.agentRating)
     .map(
       (o) =>
-        `${o.title.split(" · ")[1]} ★ ${o.agentRating?.average.toFixed(1)} (${o.agentRating?.count} verified)`,
+        `${o.title.split(" · ")[1]} ★ ${o.agentRating?.average.toFixed(1)} (${o.agentRating?.count} paid ${o.agentRating?.count === 1 ? "hire" : "hires"})`,
     );
   return {
     samePrice,
@@ -104,7 +104,7 @@ function hotelCaption(hotel: string, offers: Offer[]) {
       `<b>${esc(hotel)}</b>${tags ? ` · ${esc(tags)}` : ""}`,
       esc(facts.join(" · ")),
       ...(q.note ? [esc(q.note)] : []),
-      ...(rated.length ? [esc(`Rated by verified people: ${rated.join(", ")}`)] : []),
+      ...(rated.length ? [esc(`Rated by the people who paid: ${rated.join(", ")}`)] : []),
     ].join("\n"),
   };
 }
@@ -153,8 +153,8 @@ export const quoteButton = (key: string) => `b:${key.slice(2, 42)}`;
 
 /**
  * A card as Telegram messages, the way the app shows it: offers as one carousel message (see
- * `slide`), choices as buttons. A hire is its own live message (live-hires.ts); a World ID
- * approval is handled by the chat (it starts a check). `appLink` is the chat on the web.
+ * `slide`), choices as buttons. A hire is its own live message (live-hires.ts); "who is it for"
+ * is asked by the chat. `appLink` is the chat on the web.
  */
 export function cardMessages(card: Card, appLink: string | null): Send[] {
   const msg = (text: string, rows?: unknown[][]): Send => ({
@@ -225,6 +225,6 @@ export function cardMessages(card: Card, appLink: string | null): Send[] {
         ),
       ];
     default:
-      return []; // "hire": its live message; "human": started by the chat
+      return []; // "hire": its live message; "traveller": asked by the chat
   }
 }

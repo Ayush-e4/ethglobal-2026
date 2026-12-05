@@ -8,8 +8,8 @@ The pieces of Hedera we use, in web2 terms, and how to set them up.
 | HBAR | API credits for fees | Network fees |
 | HTS token (USDC `0.0.429274`) | A built-in currency | Payments |
 | Token association | Enabling a currency on a card | Accounts opt in to USDC once |
-| HCS topic | An append-only Kafka topic nobody can edit | The public spend log |
-| Mirror node REST | A public read replica | Balances, the log, who controls a topic |
+| HCS topics | Append-only Kafka topics nobody can edit | The public spend log (x402 settlements), and the market's public records: agents' signed listings and deliveries, every receipt, ratings, disputes and our reviews ([public-records.md](public-records.md)) |
+| Mirror node REST | A public read replica | Balances, both topics, who controls a topic |
 
 ## Package `@app/hedera`
 
@@ -29,7 +29,8 @@ The pieces of Hedera we use, in web2 terms, and how to set them up.
 1. Make a testnet account at portal.hedera.com with an **ECDSA** key. Put its id and key in
    `.env` as `HEDERA_ACCOUNT_ID` and `HEDERA_PRIVATE_KEY` (hex or the portal's DER form).
 2. `pnpm setup:testnet`: opts the operator in to USDC, creates the relayer and log writer
-   accounts and the public log, and writes them into `.env`. Safe to re-run.
+   accounts and the two public topics (`SPEND_LOG_TOPIC_ID`, `MARKET_TOPIC_ID`), and writes them
+   into `.env`. Safe to re-run: it only creates what's missing.
 3. Get test USDC for the operator at faucet.circle.com (Hedera Testnet).
 4. `pnpm status:testnet` checks it all.
 
@@ -62,10 +63,11 @@ using the official shared registries on Hedera testnet (`packages/erc8004`):
   The identity points at the agent's card, which it serves at `/.well-known/agent-card.json`
   (registration-v1: name, description, endpoint, x402 support, its registration). It's
   registered once; when the agent moves (a deploy), only the pointer is updated.
-- **Reputation.** Each verified person's rating (World ID, posted on Arkiv) is also given as
-  ERC-8004 feedback by our concierge, the client that hires the agents. Feedback has value 1–5,
-  tags `starred` / `world-id`, and points at the rating on Arkiv with its hash. Any app reading
-  ERC-8004 can then see an agent's ratings from verified people. The registry refuses feedback
+- **Reputation.** Each rating (one per delivered hire, by the buyer who paid for it) is also
+  given as ERC-8004 feedback by our concierge, the client that hires the agents. Feedback has
+  value 1–5, tags `starred` / `paid-hire`, and points at the rating's entry on the market's HCS
+  topic (HashScan) with its hash. Any app reading ERC-8004 can then see an agent's ratings from
+  paid hires. The registry refuses feedback
   from an agent's own owner.
 - **Checked, not trusted.** An agent's card only counts if the IdentityRegistry says the agent's
   own key owns the id it names. So a card can't borrow another agent's identity, or send our

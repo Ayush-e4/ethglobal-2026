@@ -1,4 +1,3 @@
-import { ARKIV_EXPLORER } from "@app/arkiv";
 import { and, count, eq, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { isAddress, recoverMessageAddress } from "viem";
@@ -6,7 +5,9 @@ import { z } from "zod";
 import { currentUser } from "../auth/current";
 import type { Market, MarketAgent } from "../concierge/market";
 import type { Db } from "../db/client";
-import { type AgentReview, agentReviews } from "../db/schema";
+import { type AgentReview, agentReviews, marketAgents } from "../db/schema";
+import type { RecordPublisher } from "../records/publisher";
+import type { MarketReads } from "../records/reads";
 import type { Erc8004Market } from "./identity";
 import type { AgentReviewService } from "./reviews";
 
@@ -16,16 +17,16 @@ export const MAX_LISTED = 3;
 export const listMessage = (agent: string, userId: string) =>
   `Shikigami: I run the agent ${agent.toLowerCase()} and list it on Shikigami from account ${userId}`;
 
-const reviewView = (r: AgentReview | null) =>
+const reviewView = (r: AgentReview | null, pub?: RecordPublisher) =>
   r && {
     status: r.status,
     operator: r.operator,
     checks: r.checks,
     note: r.note,
     checkedAt: r.checkedAt.toISOString(),
-    arkiv: r.arkivKey ? ARKIV_EXPLORER.entity(r.arkivKey) : null,
+    record: pub?.link(r.hcsSeq, r.hcsTx)?.hashscan ?? null, // on the market's HCS topic
   };
-const agentView = (a: MarketAgent, r: AgentReview | null) => ({
+const agentView = (a: MarketAgent, r: AgentReview | null, pub?: RecordPublisher) => ({
   address: a.agent,
   name: a.name,
   skill: a.skill,
@@ -38,17 +39,24 @@ const agentView = (a: MarketAgent, r: AgentReview | null) => ({
   rating: a.rating ?? null,
   guestFields: a.guestFields ?? [], // what it gets of a traveller, besides name, email, phone
   kind: a.kind, // books a job, or answers per lookup
-  review: reviewView(r),
+  review: reviewView(r, pub),
 });
 
 /**
  * The market's agents, public: each with its record and the marketplace's review (GET
- * /market/agents, /market/agents/:address). Listing an agent (signed in, World ID verified):
- * its key signs that this account runs it, then the review decides if it's shown.
+ * /market/agents, /market/agents/:address), with links to its records on Hedera. Listing an
+ * agent (a signed-in account, not a demo): its key signs that this account runs it, then the
+ * review decides if it's shown.
  */
 export function marketRoutes(
   db: Db,
-  d: { market: Market; reviews: AgentReviewService; erc8004?: Erc8004Market },
+  d: {
+    market: Market;
+    reviews: AgentReviewService;
+    erc8004?: Erc8004Market;
+    pub?: RecordPublisher; // links to records on the market's public topic
+    reads?: MarketReads; // the agent's listing as it signed it
+  },
 ) {
   const app = new Hono();
   const find = async (address: string) =>
@@ -57,7 +65,7 @@ export function marketRoutes(
   app.get("/market/agents", async (c) => {
     const [agents, reviews] = await Promise.all([d.market.all(), d.reviews.all()]);
     const by = new Map(reviews.map((r) => [r.agent, r]));
-    return c.json(agents.map((a) => agentView(a, by.get(a.agent.toLowerCase()) ?? null)));
+    return c.json(agents.map((a) => agentView(a, by.get(a.agent.toLowerCase()) ?? null, d.pub)));
   });
 
   app.get("/market/agents/:address", async (c) => {
@@ -66,12 +74,27 @@ export function marketRoutes(
     const a = await find(address);
     if (!a) return c.json({ error: "not_found" }, 404);
     const r = await d.reviews.get(address);
+    const erc8004 = (await d.erc8004?.view(a.agent, a.endpoint).catch(() => null)) ?? null;
+    if (erc8004)
+      // remembered with the agent, for anyone reading the market's tables
+      void db
+        .update(marketAgents)
+        .set({ erc8004Id: erc8004.agentId })
+        .where(eq(marketAgents.address, a.agent.toLowerCase()))
+        .catch(() => {});
+    const listed = a.listingOnTopic && d.pub?.link(a.listingOnTopic.seq, a.listingOnTopic.tx);
+    const review = d.pub?.link(r?.hcsSeq, r?.hcsTx);
+    const signed = await d.reads?.signedListing(a.agent).catch(() => null);
     return c.json({
-      ...agentView(a, r),
+      ...agentView(a, r, d.pub),
       form: a.form ?? null,
       endpointHost: new URL(a.endpoint).host,
-      erc8004: (await d.erc8004?.view(a.agent, a.endpoint).catch(() => null)) ?? null,
+      erc8004,
       hederaAccount: a.hederaAccount ?? null,
+      // Exactly what the agent signed: its digest is in the listing's entry on the topic.
+      signedListing: signed
+        ? { record: signed.record, signature: signed.signature, digest: signed.digest }
+        : null,
       links: [
         ...(a.hederaAccount
           ? [
@@ -81,15 +104,8 @@ export function marketRoutes(
               },
             ]
           : []),
-        ...(a.profileKey
-          ? [{ label: "Its profile (Arkiv)", url: ARKIV_EXPLORER.entity(a.profileKey) }]
-          : []),
-        ...(a.listingKey
-          ? [{ label: "Its listing (Arkiv)", url: ARKIV_EXPLORER.entity(a.listingKey) }]
-          : []),
-        ...(r?.arkivKey
-          ? [{ label: "Our review (Arkiv)", url: ARKIV_EXPLORER.entity(r.arkivKey) }]
-          : []),
+        ...(listed ? [{ label: "Its signed listing (HCS)", url: listed.hashscan }] : []),
+        ...(review ? [{ label: "Our review (HCS)", url: review.hashscan }] : []),
       ],
     });
   });
@@ -115,12 +131,12 @@ export function marketRoutes(
     if (!b.success)
       return c.json({ error: "bad_request", message: "An address and a signature." }, 400);
     const agent = b.data.agent.toLowerCase();
-    if (!user.worldSub)
+    if (user.isDemo)
       return c.json(
         {
-          error: "not_verified",
+          error: "demo_account",
           message:
-            "Prove you're a person with World ID first (Wallet → World ID): each agent has someone who answers for it.",
+            "Sign in with a passkey to list an agent: each agent has someone who answers for it.",
         },
         403,
       );
@@ -137,9 +153,9 @@ export function marketRoutes(
     if (!a)
       return c.json(
         {
-          error: "not_on_arkiv",
+          error: "not_listed",
           message:
-            "Publish its profile and listing on Arkiv first (the kit does it when the agent starts).",
+            "Send its signed listing to the market first (the kit does it when the agent starts).",
         },
         404,
       );
@@ -154,8 +170,8 @@ export function marketRoutes(
       .where(and(eq(agentReviews.ownerUserId, user.id), ne(agentReviews.agent, agent)));
     if ((mine?.n ?? 0) >= MAX_LISTED)
       return c.json({ error: "too_many", message: `Up to ${MAX_LISTED} agents a person.` }, 409);
-    const r = await d.reviews.review(a, { operator: "verified-person", ownerUserId: user.id });
-    return c.json(agentView(a, r));
+    const r = await d.reviews.review(a, { operator: "person", ownerUserId: user.id });
+    return c.json(agentView(a, r, d.pub));
   });
 
   // The owner asks for a fresh review (after fixing what failed).
@@ -167,7 +183,11 @@ export function marketRoutes(
     const a = r ? await find(address) : null;
     if (!r || !a || r.ownerUserId !== user.id) return c.json({ error: "not_found" }, 404);
     return c.json(
-      agentView(a, await d.reviews.review(a, { operator: r.operator, ownerUserId: user.id })),
+      agentView(
+        a,
+        await d.reviews.review(a, { operator: r.operator, ownerUserId: user.id }),
+        d.pub,
+      ),
     );
   });
 

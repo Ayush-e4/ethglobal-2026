@@ -3,7 +3,7 @@ import { counterAt, encodeRequest, fromHex, liveCode, toHex } from "@app/shared"
 import type { HederaIds } from "@app/x402";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it } from "vitest";
-import { users, worldChecks } from "../db/schema";
+import { users } from "../db/schema";
 import { NeedsLimit } from "../hiring/limits";
 import { testDb } from "../test/db";
 import { liveKeyFor, merchantService } from "./merchants";
@@ -27,20 +27,6 @@ async function setup() {
           address: `0x${id.replace(/-/g, "").slice(0, 32).padStart(40, "0")}`,
           hederaId: "0.0.5151",
         };
-  /** This person proved they're real with World ID (here: a passed check on record). */
-  const verify = (userId: string) =>
-    db.insert(worldChecks).values({
-      userId,
-      purpose: "bonus",
-      userCode: "ABCD-1234",
-      link: "https://world.example",
-      deviceCode: "dc",
-      intervalS: 5,
-      startedAtS: 0,
-      expiresAt: new Date(),
-      status: "verified",
-    });
-  await verify(shop.id);
   const merchants = merchantService(db, wallet);
   const key = privateKeyToAccount(generatePrivateKey());
   const payers = inPersonPayer({
@@ -52,7 +38,7 @@ async function setup() {
     demo: { owner: key, accountId: "0.0.1", caps: { perUser: 1n, total: 1n } },
     ownWallet: wallet,
   });
-  return { db, shop, payer, demo, merchants, payers, verify };
+  return { db, shop, payer, demo, merchants, payers };
 }
 
 describe("paying in person", () => {
@@ -103,11 +89,9 @@ describe("paying in person", () => {
     expect((await merchants.status(shop, r.id))?.status).toBe("open");
   });
 
-  it("one real person per shop: World ID first, and a name nobody else has", async () => {
-    const { payer, shop, merchants, verify } = await setup();
-    await expect(merchants.become(payer, "Chai Point")).rejects.toThrow(/World ID first/);
+  it("a shop's name is its own: nobody else can take it", async () => {
+    const { payer, shop, merchants } = await setup();
     await merchants.become(shop, "Chai Point");
-    await verify(payer.id);
     await expect(merchants.become(payer, "chai  point")).rejects.toThrow(/name is taken/);
     expect(await merchants.become(payer, "Chai Point, Bandra")).toMatchObject({
       name: "Chai Point, Bandra",

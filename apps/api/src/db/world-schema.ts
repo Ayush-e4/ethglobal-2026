@@ -4,7 +4,6 @@ import {
   integer,
   pgTable,
   primaryKey,
-  smallint,
   text,
   timestamp,
   uuid,
@@ -22,8 +21,8 @@ export type WorldCheckStatus =
   | "mismatch";
 
 /**
- * World ID checks ("prove you're a person"): for the welcome bonus, to approve one larger
- * payment, or to rate an agent. The device code stays here, never in the browser, and the check survives a restart:
+ * World ID checks ("prove you're a person"): for the welcome bonus, or to approve one larger
+ * payment. The device code stays here, never in the browser, and the check survives a restart:
  * it's picked up again while it can still be approved.
  */
 export const worldChecks = pgTable(
@@ -63,28 +62,4 @@ export const worldBonuses = pgTable(
     createdAt: at("created_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.worldIss, t.worldSub] })],
-);
-
-/**
- * Verified people's ratings, as posted to Arkiv (where anyone can read them). One per person per
- * agent: `rater` is that person's pseudonym for this agent (see world/ratings.ts), so rating it
- * again replaces it. The account and hire are kept here only, never on Arkiv.
- */
-export const ratings = pgTable(
-  "ratings",
-  {
-    rater: text("rater").notNull(),
-    agent: text("agent").notNull(), // the agent's EVM address, lowercase
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    hireId: uuid("hire_id").notNull(),
-    score: smallint("score").notNull(),
-    status: text("status").$type<"posting" | "posted" | "failed">().notNull().default("posting"),
-    arkivKey: text("arkiv_key"),
-    arkivTx: text("arkiv_tx"),
-    erc8004Tx: text("erc8004_tx"), // the same rating as ERC-8004 feedback on Hedera
-    updatedAt: at("updated_at").notNull().defaultNow(),
-  },
-  (t) => [primaryKey({ columns: [t.rater, t.agent] }), index("ratings_hire_idx").on(t.hireId)],
 );

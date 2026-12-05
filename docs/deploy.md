@@ -17,8 +17,8 @@ points there too, once registered.
 
 Each agent has a **public https address** on our domain: `https://heyshikigami.duckdns.org/a/staywise`
 (and `/a/priceguard`, `/a/skyhop`, `/a/bankcheck`). The web app forwards `/a/<agent>/*` to the
-agent inside the backend container (`AGENTS_HOST`), the agents list that address on Arkiv
-(`STAYWISE_URL` etc.: a profile is published again whenever an agent's address changes) and
+agent inside the backend container (`AGENTS_HOST`), the agents list that address in their signed
+listing (`STAYWISE_URL` etc.: a changed address is a changed listing, sent again at start) and
 point their ERC-8004 cards at it. So the market review, other apps and anyone reading an agent's
 card reach it like any third-party agent, over https. The agents' files (jobs, quotes,
 ERC-8004 ids) are on the `agentdata` volume. A fresh volume is fine: each agent finds the
@@ -26,16 +26,16 @@ ERC-8004 identity its key already owns on Hedera instead of registering a second
 
 ## Settings (Coolify environment)
 
-Every setting in `.env` except the local ones (`DATABASE_URL`, `PORT`, the World developer portal
-key) is copied into Coolify's environment; values are never printed or committed. Also:
-`APP_ORIGIN=https://heyshikigami.duckdns.org` (passkeys and sign-in are bound to it, so accounts
+Every setting in `.env` except the local ones (`DATABASE_URL`, `PORT`) is copied into Coolify's
+environment; values are never printed or committed. The old `WORLD_*` settings are no longer read
+and can be removed. Also: `APP_ORIGIN=https://heyshikigami.duckdns.org` (passkeys and sign-in are bound to it, so accounts
 made on localhost don't carry over), and `SERVICE_PASSWORD_POSTGRES` (Coolify generates it).
 
 ## One copy at a time
 
 The server uses the same agent keys, Hedera accounts and Telegram bot as local development. While
-it runs, don't run the agents, the facilitator or the API locally: two copies would both renew
-the agents' Arkiv listings, both work on the same jobs, and both poll Telegram (only one gets
+it runs, don't run the agents, the facilitator or the API locally: two copies would both write
+to the market's public topic, both work on the same jobs, and both poll Telegram (only one gets
 each message).
 
 ## Deploying a change

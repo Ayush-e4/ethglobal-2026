@@ -1,15 +1,37 @@
 import { type ConciergeEvent, ConciergeEventSchema } from "@app/shared";
+import type { ChatFile, MemoryEvent, RunChatEvent } from "./brain";
 import { ApiError, noAnswer, SIGNED_OUT_EVENT, saying } from "./errors";
 import type { Photo } from "./photos";
+
+/** Everything a reply can stream: the shared events, plus the brain's `memory` and `run`. */
+export type StreamEvent = ConciergeEvent | MemoryEvent | RunChatEvent;
+
+const MEMORY_OPS = ["add", "update", "supersede", "delete", "restore"];
+const RUN_STATUSES = ["queued", "running", "awaiting_approval", "succeeded", "failed", "cancelled"];
+
+/** The brain's own events, checked by hand (the shared schema doesn't know them yet). */
+function brainEvent(e: unknown): MemoryEvent | RunChatEvent | null {
+  if (!e || typeof e !== "object") return null;
+  const o = e as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" ? v : null);
+  if (o.type === "memory" && MEMORY_OPS.includes(String(o.op)) && str(o.id) && str(o.content))
+    return o as unknown as MemoryEvent;
+  if (o.type === "run" && str(o.id) && RUN_STATUSES.includes(String(o.status)))
+    return {
+      type: "run",
+      id: String(o.id),
+      title: str(o.title) ?? "Working on it",
+      status: o.status,
+    } as RunChatEvent;
+  return null;
+}
 
 /**
  * Reads a Server-Sent Events body chunk by chunk and yields each concierge event as soon as
  * its block is complete. Blocks are separated by a blank line; only `data:` lines matter here.
  * Anything that doesn't parse as a known event is skipped rather than breaking the chat.
  */
-export async function* readEvents(
-  body: ReadableStream<Uint8Array>,
-): AsyncGenerator<ConciergeEvent> {
+export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<StreamEvent> {
   const reader = body
     .pipeThrough(new TextDecoderStream() as unknown as TransformStream<Uint8Array, string>)
     .getReader();
@@ -32,7 +54,7 @@ export async function* readEvents(
   }
 }
 
-export function parseBlock(block: string): ConciergeEvent | null {
+export function parseBlock(block: string): StreamEvent | null {
   const data = block
     .split("\n")
     .filter((l) => l.startsWith("data:"))
@@ -40,8 +62,9 @@ export function parseBlock(block: string): ConciergeEvent | null {
     .join("\n");
   if (!data) return null;
   try {
-    const parsed = ConciergeEventSchema.safeParse(JSON.parse(data));
-    return parsed.success ? parsed.data : null;
+    const json: unknown = JSON.parse(data);
+    const parsed = ConciergeEventSchema.safeParse(json);
+    return parsed.success ? parsed.data : brainEvent(json);
   } catch {
     return null;
   }
@@ -57,6 +80,7 @@ export async function* sendMessage(
   text: string,
   signal?: AbortSignal,
   photos: Photo[] = [],
+  files: ChatFile[] = [],
 ) {
   const res = await fetch(`/api/chats/${chatId}/messages`, {
     method: "POST",
@@ -65,6 +89,7 @@ export async function* sendMessage(
       text,
       images: photos.map((p) => p.image),
       ...(photos.length ? { thumbs: photos.map((p) => p.thumb) } : {}),
+      ...(files.length ? { files } : {}),
     }),
     credentials: "same-origin",
     signal,

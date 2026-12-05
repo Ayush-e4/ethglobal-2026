@@ -1,10 +1,12 @@
-import { postQuotes, type SafeArkivWriter } from "@app/arkiv";
+import { randomBytes } from "node:crypto";
+import { signOffer } from "@app/records";
 import { inrToTestUnits, type Offer, parseUsdc, stay } from "@app/shared";
 import type { HotelOffer, LiteApiClient } from "@app/travel";
+import type { Hex, LocalAccount } from "viem";
 import type { JsonStore } from "../store";
 import type { StoredQuote } from "./types";
 
-const QUOTE_SECONDS = 600; // 10 min: long enough for a Face ID limit or a World ID approval in between
+const QUOTE_SECONDS = 600; // 10 min: long enough for a Face ID limit (and choosing who it's for) in between
 // What a guest looks for, as one clean label each ("Pool", not "Pool hoist on site"), in order.
 const NICE: [RegExp, string][] = [
   [/\bpool\b/i, "Pool"],
@@ -35,13 +37,13 @@ export function topFacilities(all: string[], n = 3) {
 /**
  * Up to three firm quotes for a stay: the cheapest, the best rated and the best value (guests'
  * score for the price), all refundable. Each price is locked with a prebook (a sold-out rate
- * gives its place to the next hotel) and all three are posted on Arkiv in one transaction,
- * expiring in 10 minutes. Free: the fee is only paid to book.
+ * gives its place to the next hotel), and each offer's terms are signed with the agent's key for
+ * this task, expiring in 10 minutes. Free: the fee is only paid to book.
  */
 export async function makeQuotes(
   d: {
     lite: LiteApiClient;
-    arkiv: SafeArkivWriter;
+    agent: LocalAccount; // signs each offer
     quotes: JsonStore<StoredQuote>;
     feeUsd: string;
   },
@@ -117,21 +119,10 @@ export async function makeQuotes(
     ),
   );
   const feeUnits = parseUsdc(d.feeUsd.replace("$", "")).toString();
-  const summaries = shown.map(({ offer }) => `${offer.hotelName} · ${stay(q.checkin, q.checkout)}`);
-  const { keys } = await postQuotes(
-    d.arkiv,
-    summaries.map((summary) => ({
-      agent: d.arkiv.address,
-      task: q.task,
-      skill: "hotels",
-      feeUnits,
-      summary,
-    })),
-    QUOTE_SECONDS,
-  );
-  return shown.map(({ offer, tag, pre }, i) => {
+  const expiresAtMs = Date.now() + QUOTE_SECONDS * 1000;
+  const made = shown.map(({ offer, tag, pre }, i) => {
     const stored: StoredQuote = {
-      key: keys[i] as `0x${string}`,
+      key: `0x${randomBytes(32).toString("hex")}` as Hex,
       task: q.task,
       prebookId: pre.prebookId,
       hotelId: offer.hotelId,
@@ -146,7 +137,7 @@ export async function makeQuotes(
       adults: q.adults,
       refundable: pre.refundable,
       feeUnits,
-      expiresAtMs: Date.now() + QUOTE_SECONDS * 1000,
+      expiresAtMs,
       tag,
       board: offer.board,
       photos: [
@@ -159,9 +150,16 @@ export async function makeQuotes(
       reviews: offer.reviews,
       facilities: topFacilities(details[i]?.facilities ?? []),
     };
-    d.quotes.set(stored.key, stored);
     return stored;
   });
+  // Each offer's terms, signed for this task: the market only keeps offers our key committed to.
+  return Promise.all(
+    made.map(async (stored) => {
+      const signed = { ...stored, sig: await signOffer(d.agent, toOffer(stored), q.task) };
+      d.quotes.set(signed.key, signed);
+      return signed;
+    }),
+  );
 }
 
 /** A stored quote as the market sees it (never the prebook id: that stays with us). */
@@ -169,6 +167,8 @@ export function toOffer(q: StoredQuote): Offer {
   const nights = Math.round((Date.parse(q.checkout) - Date.parse(q.checkin)) / 86_400_000);
   return {
     key: q.key,
+    sig: q.sig,
+    expiresAt: Math.floor(q.expiresAtMs / 1000),
     title: q.hotelName,
     tag: q.tag,
     subtitle: [q.roomName, q.board].filter(Boolean).join(" · ").slice(0, 160),

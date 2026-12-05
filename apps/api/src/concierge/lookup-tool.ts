@@ -1,9 +1,8 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { checkForm, formatUsdc } from "@app/shared";
 import { z } from "zod";
 import { NeedsLimit } from "../hiring/limits";
 import { rankAgents } from "./market";
-import type { ToolContext, ToolDeps, ToolOutcome } from "./tool-types";
+import type { ToolContext, ToolDef, ToolDeps, ToolOutcome } from "./tool-types";
 
 const Ask = z.object({
   skill: z.string().regex(/^[a-z0-9_.-]{1,64}$/),
@@ -14,11 +13,10 @@ const Ask = z.object({
  * Lookup agents answer a question for a tiny fee per lookup (a bank's IFSC code, say): no quote
  * and no escrow, the fee goes straight to the agent on Hedera and the answer comes back at once.
  */
-export const ASK_AGENT: Anthropic.Beta.Messages.BetaTool = {
+export const ASK_AGENT: ToolDef = {
   name: "ask_agent",
   description:
     "Ask a lookup agent (find_agents shows kind \"lookup\") a question, e.g. checking a bank's IFSC code. Pays its tiny fee per lookup (like 0.001 USDC) straight to it on Hedera from the chat's small lookup limit and returns its answer at once; nothing is charged if it finds nothing. `input` is its form (agent_input), filled in. No quote is needed: call it when the user asks something a lookup agent answers.",
-  eager_input_streaming: true,
   input_schema: {
     type: "object",
     properties: {

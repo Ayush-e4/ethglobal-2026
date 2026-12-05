@@ -1,7 +1,9 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { offerSigned } from "@app/records";
 import type { HotelOffer } from "@app/travel";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it, vi } from "vitest";
 import { JsonStore } from "../store";
 import { makeQuotes, toOffer, topFacilities } from "./quotes";
@@ -39,16 +41,10 @@ function setup(offers: HotelOffer[], soldOut: string[] = []) {
       facilities: ["Lift", "Swimming pool", "Free WiFi", "Spa"],
     })),
   };
-  const arkiv = {
-    address: "0x00000000000000000000000000000000000000a1",
-    run: vi.fn(async (n: number) => ({
-      txHash: "0x1",
-      createdEntities: Array.from({ length: n }, (_, i) => `0x${String(i + 1).padStart(64, "0")}`),
-    })),
-  };
+  const agent = privateKeyToAccount(generatePrivateKey());
   const quotes = new JsonStore<StoredQuote>(join(mkdtempSync(join(tmpdir(), "q-")), "q.json"));
   const run = (extra: Record<string, unknown> = {}) =>
-    makeQuotes({ lite, arkiv, quotes, feeUsd: "$0.02" } as never, {
+    makeQuotes({ lite, agent, quotes, feeUsd: "$0.02" } as never, {
       task: "t1",
       iataCode: "GOI",
       checkin: "2026-12-06",
@@ -56,7 +52,7 @@ function setup(offers: HotelOffer[], soldOut: string[] = []) {
       adults: 2,
       ...extra,
     });
-  return { lite, arkiv, run };
+  return { lite, agent, run };
 }
 
 const FIVE = [
@@ -68,31 +64,31 @@ const FIVE = [
 ];
 
 describe("makeQuotes", () => {
-  it("three different hotels, each for a reason, signed on Arkiv in one transaction", async () => {
-    const { run, arkiv } = setup(FIVE);
+  it("three different hotels, each for a reason, each offer signed by the agent", async () => {
+    const { run, agent } = setup(FIVE);
     const qs = await run();
     expect(qs.map((q) => [q.tag, q.hotelName])).toEqual([
       ["Cheapest", "budget"],
       ["Best rated", "luxury"],
       ["Best value", "solid"], // 8.6 for 7,000 beats 9.0 for 8,000
     ]);
-    expect(arkiv.run).toHaveBeenCalledTimes(1);
+    for (const q of qs) expect(await offerSigned(toOffer(q), agent.address, "t1")).toBe(true);
+    expect(await offerSigned(toOffer(qs[0] as StoredQuote), agent.address, "t2")).toBe(false);
     expect(qs[0]).toMatchObject({ prebookId: "p-o-budget", total: 5100, feeUnits: "20000" });
     expect(qs[0]?.photos).toEqual(["https://img.test/budget.jpg", "https://img.test/budget-2.jpg"]);
   });
 
   it("a sold-out rate gives its place to the next hotel, and the labels stay true", async () => {
-    const { run, arkiv } = setup(FIVE, ["o-budget"]);
+    const { run } = setup(FIVE, ["o-budget"]);
     const qs = await run();
     expect(qs.map((q) => [q.tag, q.hotelName])).toEqual([
       ["Cheapest", "solid"],
       ["Best rated", "luxury"],
       ["Best value", "value"],
     ]);
-    // One Arkiv batch of three quotes, its keys in the order shown.
-    const batch = arkiv.run.mock.calls[0] as unknown as [number];
-    expect(batch[0]).toBe(3);
-    expect(qs.map((q) => q.key)).toEqual([1, 2, 3].map((i) => `0x${String(i).padStart(64, "0")}`));
+    // Each its own id.
+    expect(new Set(qs.map((q) => q.key)).size).toBe(3);
+    for (const q of qs) expect(q.key).toMatch(/^0x[0-9a-f]{64}$/);
   });
 
   it("keeps to the budget and the stars, and searches around an area", async () => {

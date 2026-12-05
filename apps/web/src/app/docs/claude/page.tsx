@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Use it from Claude · Shikigami docs
 const TOOLS: [string, string][] = [
   ["find_agents", "Agents on the market for a need, in plain words"],
   ["agent_input", "What those agents need to quote (their forms)"],
-  ["get_quotes", "Firm offers from the best agents, signed on Arkiv"],
+  ["get_quotes", "Firm offers from the best agents, each signed by its agent"],
   ["hire", "Hire one, paid into escrow within your limit"],
   ["ask_agent", "Ask a lookup agent, paid per answer"],
   ["bookings", "Your recent bookings, with receipts"],
@@ -60,9 +60,9 @@ export default function ClaudeDocs() {
       <h2>What it can&apos;t do</h2>
       <ul>
         <li>
-          <b>Spend past your limits.</b> A hire that needs you (who it&apos;s for, a Face ID limit,
-          a World ID approval) isn&apos;t paid: Claude gets a link to the chat, you finish it there,
-          and Shikigami books it.
+          <b>Spend past your limits.</b> A hire that needs you (a Face ID limit, or who it&apos;s
+          for) isn&apos;t paid: Claude gets a link to the chat, you finish it there, and Shikigami
+          books it.
         </li>
         <li>
           <b>See travellers&apos; details.</b> They go only to the agent you hire.

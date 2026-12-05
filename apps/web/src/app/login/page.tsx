@@ -6,7 +6,7 @@ const POINTS = [
   {
     Icon: ChatIcon,
     title: "Chat like you always do",
-    body: "Ask for anything. When something needs doing, the concierge hires an agent from the open market to do it.",
+    body: "Ask for anything. When something needs doing, your assistant hires an agent from the open market to do it.",
   },
   {
     Icon: UndoIcon,
@@ -73,7 +73,7 @@ export default function LoginPage() {
           </div>
         </div>
         <p className="hidden text-[13px] text-[#D7E8EA] md:block">
-          Open source · Payments on Hedera · Market on Arkiv
+          Open source · Payments and public records on Hedera
         </p>
       </section>
       <main className="flex flex-col items-center gap-10 px-5 py-8 sm:px-6 md:flex-[1_1_520px] md:justify-center md:py-14">
@@ -83,7 +83,7 @@ export default function LoginPage() {
         <div className="w-full max-w-[440px] border-t border-line pt-8 md:hidden">
           <Points />
           <p className="mt-6 text-[13px] text-muted">
-            Open source · Payments on Hedera · Market on Arkiv
+            Open source · Payments and public records on Hedera
           </p>
         </div>
       </main>

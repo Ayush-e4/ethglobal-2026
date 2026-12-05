@@ -159,7 +159,6 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
         feeUnits={card.feeUnits}
         priceUnits={hire?.priceUnits ?? null}
         payTx={payTx}
-        offerUrl={hire?.offerUrl ?? null}
         status={status}
         name={name}
       />

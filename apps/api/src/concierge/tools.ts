@@ -1,12 +1,10 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { NeedsLimit } from "../hiring/limits";
 import { NeedsTraveller } from "../travellers/service";
-import { NeedsHuman } from "../world/checkpoint";
 import { ASK_AGENT, askAgent } from "./lookup-tool";
-import type { ToolContext, ToolDeps, ToolOutcome } from "./tool-types";
+import type { ToolContext, ToolDef, ToolDeps, ToolOutcome } from "./tool-types";
 
-export type { ToolContext, ToolDeps, ToolOutcome } from "./tool-types";
+export type { ToolContext, ToolDef, ToolDeps, ToolOutcome } from "./tool-types";
 
 const Skill = z.string().regex(/^[a-z0-9_.-]{1,64}$/);
 const FindAgents = z.object({ need: z.string().max(300).optional(), skill: Skill.optional() });
@@ -19,12 +17,11 @@ const Hire = z.object({ quote: z.string().regex(/^0x[0-9a-fA-F]{64}$/) });
  * all of them, hiring one, and asking a lookup agent. A new agent needs no new tool: it
  * publishes its form.
  */
-export const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
+export const TOOLS: ToolDef[] = [
   {
     name: "find_agents",
     description:
-      "Search the open market (Arkiv) for agents that can do a job, by what the user needs in plain words, or list one skill's agents. Returns each agent's skill, fee, how it does the job (its service model and promise, in its own words) how many jobs it has delivered and how many of those a buyer reported a problem with, and its rating by verified people (World ID, on Arkiv; one per person). Use it to learn which skill to quote, and to explain the agents' different ways of working.",
-    eager_input_streaming: true,
+      "Search the open market for agents that can do a job, by what the user needs in plain words, or list one skill's agents. Returns each agent's skill, fee, how it does the job (its service model and promise, in its own words) how many paid jobs it has delivered and how many of those a buyer reported a problem with, and its rating by the people who paid for its jobs (one per hire; all on its public record on Hedera). Use it to learn which skill to quote, and to explain the agents' different ways of working.",
     input_schema: {
       type: "object",
       properties: {
@@ -38,7 +35,6 @@ export const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
     name: "agent_input",
     description:
       "The form agents with this skill need filled to quote a job: each field, its type and what it means. Read it before get_quotes, and ask the user for anything required that you don't know yet.",
-    eager_input_streaming: true,
     input_schema: {
       type: "object",
       properties: { skill: { type: "string" } },
@@ -49,7 +45,6 @@ export const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
     name: "get_quotes",
     description:
       "Firm, live offers (free) from every agent with this skill, ranked cheapest first. `input` is the form from agent_input, filled in. Each offer's price is locked for about 10 minutes and has the agent's booking fee.",
-    eager_input_streaming: true,
     input_schema: {
       type: "object",
       properties: {
@@ -63,7 +58,6 @@ export const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
     name: "hire",
     description:
       "Hire the agent for an offer shown in this chat, once the user has clearly chosen it. Pays the agent's fee from the user's spending limit into escrow; the user has a short window to undo, then the agent does the job. Never call it without the user choosing.",
-    eager_input_streaming: true,
     input_schema: {
       type: "object",
       properties: {
@@ -83,11 +77,11 @@ const invalid = (what: string): ToolOutcome => ({
 });
 
 /** Runs one tool call after validating its input (inputs can arrive truncated when streamed). */
-/** An agent's rating by verified people, for Claude to read. */
+/** An agent's rating by the people who paid for its jobs (one per hire), for Claude to read. */
 const rated = (r?: { average: number; count: number }) =>
   r
-    ? `${r.average.toFixed(1)}/5 from ${r.count} verified ${r.count === 1 ? "person" : "people"}`
-    : "no verified ratings yet";
+    ? `${r.average.toFixed(1)}/5 from ${r.count} paid ${r.count === 1 ? "hire" : "hires"}`
+    : "no ratings yet";
 
 export async function runTool(
   deps: ToolDeps,
@@ -128,7 +122,7 @@ export async function runTool(
             afterwards: a.service?.afterwards,
             delivered: a.delivered,
             reportedProblems: a.disputes ?? 0,
-            verifiedRating: rated(a.rating),
+            rating: rated(a.rating),
             about: a.description,
           })),
         ),
@@ -254,11 +248,6 @@ export async function runTool(
       if (err instanceof NeedsTraveller)
         return {
           result: `Not booked yet: first, who is it for? The card shows the user's saved travellers, or a form for someone new; the details stay private (they go only to ${err.card.agentName}, for the booking), so don't ask for names, emails or phone numbers in chat. Ask them to choose on the card; once they do, the app sends the booking again. Don't call hire again until then.`,
-          card: err.card,
-        };
-      if (err instanceof NeedsHuman)
-        return {
-          result: `Not booked yet: this booking (${usdc(err.card.feeUnits)} USDC into escrow: ${err.card.agentName}'s fee plus the trip price) is a larger payment, so a real person approves it first with World ID (the card shows it: they approve in the World ID app; it proves a person, nothing about who). Ask them to approve it on the card; once they do, the app sends the booking again. If they decline, nothing is paid. Don't call hire again until then. Their approval covers one payment to ${err.card.agentName} of this amount in this chat for 10 minutes, fresh quotes from it included: if this quote expires, get fresh prices from ${err.card.agentName} and hire the same offer, without asking them to approve again.`,
           card: err.card,
         };
       if (err instanceof NeedsLimit)

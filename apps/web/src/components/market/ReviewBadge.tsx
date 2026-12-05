@@ -19,6 +19,6 @@ export function ReviewBadge({ review }: { review: AgentReviewView | null }) {
 export const operatorLine = (r: AgentReviewView | null) =>
   r?.operator === "agentnet"
     ? "Run by Shikigami"
-    : r?.operator === "verified-person"
-      ? "Run by a person verified with World ID"
-      : "Owner not verified";
+    : r?.operator === "person"
+      ? "Listed by its owner, who signed with the agent's key"
+      : "Nobody has listed it yet";

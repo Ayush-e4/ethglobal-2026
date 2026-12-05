@@ -1,4 +1,4 @@
-// Checks every role's account and the public log, read-only. Exits 1 if something's off.
+// Checks every role's account and the two public topics, read-only. Exits 1 if something's off.
 // Run: pnpm status:testnet
 
 import { formatUsdc } from "@app/shared";
@@ -37,10 +37,17 @@ for (const role of Object.keys(ROLES) as Role[]) {
   if (b.tinybars < BigInt(100_000_000)) fail("under 1 HBAR left for fees");
 }
 
-console.log("\npublic log");
-if (!config.spendLogTopicId) fail("not set up yet (pnpm setup:testnet)");
-else {
-  const t = await mirror.topic(config.spendLogTopicId);
+const topics: [string, string | undefined][] = [
+  ["public log (x402 settlements)", config.spendLogTopicId],
+  ["market records", config.marketTopicId],
+];
+for (const [name, topicId] of topics) {
+  console.log(`\n${name}`);
+  if (!topicId) {
+    fail("not set up yet (pnpm setup:testnet)");
+    continue;
+  }
+  const t = await mirror.topic(topicId);
   console.log(`  ${t.id} "${t.memo}"  ${link.topic(t.id)}`);
   if (t.adminKey === null) console.log("  ✓ no admin key: nobody can delete or change it");
   else fail("it has an admin key, so someone could delete it");

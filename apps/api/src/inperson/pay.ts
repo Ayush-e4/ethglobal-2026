@@ -1,4 +1,3 @@
-import type { Receipt } from "@app/arkiv";
 import type { MandateClient } from "@app/mandates";
 import { checkLive, decodeRequest, fromHex, verifyTag } from "@app/shared";
 import type { HederaIds } from "@app/x402";
@@ -12,7 +11,8 @@ import { HireError } from "../hiring/errors";
 import { demoLimitFor, LIMIT_TERMS, liveLimit, NeedsLimit } from "../hiring/limits";
 import { PayError } from "../hiring/pay";
 import type { OwnWallet } from "../hiring/service";
-import { liveKeyFor, worldVerified } from "./merchants";
+import type { Receipt } from "../records/store";
+import { liveKeyFor } from "./merchants";
 import { payMerchant } from "./settle";
 
 export const PAID_IN_PERSON = "Paid in person"; // the payer's chat that holds these limits
@@ -34,7 +34,7 @@ export function inPersonPayer(d: {
   token: `0x${string}`;
   demo: { owner: LocalAccount; accountId: string; caps: { perUser: bigint; total: bigint } };
   ownWallet?: OwnWallet;
-  onPaid?: (receipt: Receipt) => void; // for the public record (Arkiv)
+  onPaid?: (receipt: Receipt) => void; // for the public record (HCS)
 }) {
   const facilitatorUrl = process.env.FACILITATOR_URL ?? "http://localhost:8790";
   // A live code is good for 3 s (a photo can't keep up), but a person taps Pay later than
@@ -67,11 +67,7 @@ export function inPersonPayer(d: {
     return {
       row,
       view: {
-        merchant: {
-          name: row.m.name,
-          account: row.m.account,
-          verified: await worldVerified(d.db, row.m.userId),
-        },
+        merchant: { name: row.m.name, account: row.m.account },
         inr: Number(row.r.amountUnits),
         amountUnits: row.r.amountUnits.toString(),
         expiresAt: row.r.expiresAt.toISOString(),

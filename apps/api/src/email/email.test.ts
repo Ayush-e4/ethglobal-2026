@@ -174,6 +174,12 @@ describe("the guest's confirmations", () => {
     out.length = 0;
     await withCopy.booked({ ...hire, guestEmail: "ME@example.com" } as Hire, "R1");
     expect(out).toHaveLength(1); // the same person: once
+    out.length = 0;
+    // A job for nobody in particular (no traveller asked): just to the account, not a "copy".
+    await withCopy.booked({ ...hire, guestName: null, guestEmail: null } as Hire, "R1");
+    expect(out.map((e) => [e.to, e.subject])).toEqual([
+      ["me@example.com", `Booked: ${hire.title} (ref R1)`],
+    ]);
   });
 
   it("escapes what it puts in the HTML, and sends nothing without the guest's email", async () => {

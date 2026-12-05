@@ -1,7 +1,10 @@
+import { signOffer } from "@app/records";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it } from "vitest";
 import {
   type MarketAgent,
   type MarketOffer,
+  marketOf,
   matchScore,
   rankAgents,
   rankOffers,
@@ -74,7 +77,7 @@ describe("finding agents by need", () => {
     expect(ranked.map((a) => a.name)).toEqual(["proven, cheaper", "proven", "new"]);
   });
 
-  it("verified people's ratings come first, and one 5-star rating can't beat many good ones", () => {
+  it("buyers' ratings come first, and one 5-star rating can't beat many good ones", () => {
     const ranked = rankAgents([
       agent("unrated, busy", { delivered: 30 }),
       agent("one rave", { rating: { average: 5, count: 1 } }),
@@ -98,5 +101,58 @@ describe("finding agents by need", () => {
     ]);
     expect(ranked.map((a) => a.name)).toEqual(["steady", "busy, often reported"]);
     expect(track(agent("x", { delivered: 10, disputes: 3 }))).toBe(1);
+  });
+});
+
+describe("asking the market for quotes", () => {
+  it("keeps only offers the agent's own key signed for this task", async () => {
+    const honest = privateKeyToAccount(generatePrivateKey());
+    const sloppy = privateKeyToAccount(generatePrivateKey());
+    const row = (key: typeof honest, name: string) => ({
+      agent: {
+        address: key.address.toLowerCase(),
+        name,
+        skill: "hotels",
+        title: "Book a room",
+        description: "",
+        endpoint: `https://${name.toLowerCase()}.example`,
+        hederaAccount: "0.0.1",
+        erc8004Id: null,
+        feeUnits: 20_000n,
+        kind: "booking" as const,
+        form: { type: "object" as const, properties: {}, required: [] },
+        service: null,
+        guest: [],
+        listingId: "x",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      hcsSeq: null,
+      hcsTx: null,
+    });
+    const none = async () => new Map();
+    const reads = {
+      agents: async () => [row(honest, "Honest"), row(sloppy, "Sloppy")],
+      delivered: none,
+      ratings: none,
+      disputes: none,
+    };
+    const fetchImpl = (async (url: URL) => {
+      const task = url.searchParams.get("task") ?? "";
+      const honestOne = url.host.startsWith("honest");
+      const offer = {
+        key: `0x${(honestOne ? "aa" : "bb").repeat(32)}`,
+        title: "Room",
+        summary: "Room · Goa",
+        feeUnits: "20000",
+        expiresAt: Math.floor(Date.now() / 1000) + 600,
+      };
+      // Sloppy signs another task's terms: not a commitment to this one.
+      const sig = await signOffer(honestOne ? honest : sloppy, offer, honestOne ? task : "t-old");
+      return Response.json({ offers: [{ ...offer, sig }] });
+    }) as unknown as typeof fetch;
+    const r = await marketOf(reads as never, fetchImpl).quotes("hotels", {});
+    expect(r.offers.map((o) => o.agent.name)).toEqual(["Honest"]);
+    expect(r.problems).toEqual(["Sloppy's offers weren't signed by its key, so they're left out."]);
   });
 });

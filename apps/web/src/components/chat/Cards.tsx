@@ -1,10 +1,9 @@
 "use client";
 
 import type { Card } from "@app/shared";
-import { shortAddress, usdc, verifiedRating } from "@/lib/api";
+import { paidRating, shortAddress, usdc } from "@/lib/api";
 import { AnswerCard } from "./AnswerCard";
 import { HireCard } from "./HireCard";
-import { HumanCard } from "./HumanCard";
 import { LimitCard } from "./LimitCard";
 import { QuotesCard } from "./QuotesCard";
 import { TravellerCard } from "./TravellerCard";
@@ -43,8 +42,6 @@ export function CardView({ card, ctx }: { card: Card; ctx: CardCtx }) {
       return <HireCard card={card} ctx={ctx} />;
     case "limit":
       return <LimitCard card={card} ctx={ctx} />;
-    case "human":
-      return <HumanCard card={card} ctx={ctx} />;
     case "traveller":
       return <TravellerCard card={card} ctx={ctx} />;
     case "sources":
@@ -92,9 +89,9 @@ function Agents({ card }: { card: Of<"agents"> }) {
                 <span className="text-[11px] text-muted">
                   {a.delivered === 0
                     ? "No jobs delivered yet"
-                    : `${a.delivered} job${a.delivered === 1 ? "" : "s"} delivered, on Arkiv`}
+                    : `${a.delivered} job${a.delivered === 1 ? "" : "s"} delivered, on its public record`}
                   {a.disputes ? ` · ${a.disputes} reported` : ""}
-                  {a.rating && ` · ${verifiedRating(a.rating)}`}
+                  {a.rating && ` · ${paidRating(a.rating)}`}
                 </span>
               )}
             </span>

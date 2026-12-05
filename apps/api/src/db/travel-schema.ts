@@ -4,9 +4,15 @@ import { users } from "./schema";
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
 /**
+ * What a hired agent gets of whoever the job is for: "contact" is the name, email and phone
+ * (anyone booking in someone's name, like a hotel); an airline also gets "bornOn" and "gender".
+ */
+export type GuestField = "contact" | "bornOn" | "gender";
+
+/**
  * An account's saved travellers (up to 5): who a booking can be for. Private to the account;
  * the chosen one's details go only to the agent hired for that booking (and on to the hotel or airline),
- * never to Arkiv, and never to the concierge's model.
+ * never to the public record, and never to the concierge's model.
  */
 export const travellers = pgTable(
   "travellers",

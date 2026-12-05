@@ -5,9 +5,6 @@ import type { Db } from "../db/client";
 import { merchants, payRequests, type User } from "../db/schema";
 import { HireError } from "../hiring/errors";
 import type { OwnWallet } from "../hiring/service";
-import { worldVerified } from "../world/verified";
-
-export { worldVerified };
 
 /** A request is payable for 2 minutes: long enough to scan or hear, short for a replay. */
 export const REQUEST_SECONDS = 120;
@@ -22,27 +19,22 @@ export const accountNumber = (account: string) => Number(account.split(".")[2]);
 export function merchantService(db: Db, ownWallet: OwnWallet) {
   const mine = async (userId: string) =>
     (await db.select().from(merchants).where(eq(merchants.userId, userId)))[0] ?? null;
-  const view = async (m: typeof merchants.$inferSelect) => ({
-    name: m.name,
-    account: m.account,
-    verified: await worldVerified(db, m.userId),
-  });
+  const view = (m: typeof merchants.$inferSelect) => ({ name: m.name, account: m.account });
 
   return {
     async get(user: User) {
       const m = await mine(user.id);
-      return m ? await view(m) : null;
+      return m ? view(m) : null;
     },
 
-    /** Get paid in person: into your own Face ID wallet, under the name you choose. */
+    /**
+     * Get paid in person: into your own Face ID wallet, under the name you choose. A signed-in
+     * passkey account only (demo accounts are throwaway), and a name nobody else has, so nobody
+     * can set up a look-alike "Chai Point" to be paid. (At Mumbai a shop also needed World ID.)
+     */
     async become(user: User, name: string) {
       if (user.isDemo)
         throw new HireError("Getting paid needs your own Face ID wallet: sign in with a passkey.");
-      // One real person per shop: so nobody can set up a look-alike "Chai Point" to be paid.
-      if (!(await worldVerified(db, user.id)))
-        throw new HireError(
-          "Verify you're a real person with World ID first (Wallet → World ID), then set up your shop.",
-        );
       const w = await ownWallet(user.id);
       if (w?.status !== "ready" || !w.hederaId)
         throw new HireError("Your Face ID wallet is still being set up. Try again in a moment.");

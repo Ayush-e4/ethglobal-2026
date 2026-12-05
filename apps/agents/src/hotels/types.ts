@@ -1,9 +1,10 @@
 import type { Hex } from "viem";
 import type { PaidJob } from "../jobs/types";
 
-/** A firm quote: the LiteAPI prebook it's built on, and its Arkiv record. */
+/** A firm quote: the LiteAPI prebook it's built on, and the agent's signature on its terms. */
 export interface StoredQuote {
-  key: Hex; // the Arkiv quote entity
+  key: Hex; // our id for it (random)
+  sig?: Hex; // our key's signature on the offer's terms, for this task (@app/records)
   task: string;
   prebookId: string;
   hotelId?: string; // LiteAPI's, to re-check this hotel's price later

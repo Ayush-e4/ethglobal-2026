@@ -93,16 +93,6 @@ export async function hotelsAndFlights(
     `Find me a hotel in Goa near Candolim for 1 adult, ${d.day(30)} to ${d.day(32)}. Just show the offers, don't book yet.`,
     "hotel",
   );
-  // A larger fee (PriceGuard's) needs a real person's World ID approval: the card asks for it.
-  const bigger = hotels.find((q) => q.title.endsWith("· PriceGuard"));
-  if (bigger) {
-    const turn = await s.say(d.hotelChat, bigger.reply);
-    check(
-      "chat: a larger fee asks for World ID first",
-      turn.cards.some((c: Card) => c.type === "human"),
-      turn.cards.map((c) => c.type).join(", ") || turn.words.slice(0, 120),
-    );
-  }
   const [first, other] = hotels.filter((q) => q.title.endsWith("· StayWise"));
   if (first) {
     const id = await book(s, d.hotelChat, first);

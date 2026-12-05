@@ -1,6 +1,5 @@
-import { arkivReader, ListingSchema, SafeArkivWriter } from "@app/arkiv";
-
 import { MandateClient, registryAddress } from "@app/mandates";
+import { marketClient } from "@app/records";
 import { parseUsdc } from "@app/shared";
 import { LiteApiClient } from "@app/travel";
 import { privateKeyToAccount } from "viem/accounts";
@@ -16,12 +15,12 @@ import { PriceWatcher } from "./watch";
 import { hotelWorker } from "./worker";
 
 /**
- * Wires a hotel agent up: listed on Arkiv (a new listing only when what it says changed), jobs
- * resumed after a restart, its price watcher started if it watches, the API ready.
+ * Wires a hotel agent up: its signed listing sent to the market (in the background: the API may
+ * start after it), jobs resumed after a restart, its price watcher started if it watches.
  */
 export async function startHotelAgent(config: HotelAgentConfig) {
   const agent = privateKeyToAccount(config.key);
-  const arkiv = new SafeArkivWriter(config.key);
+  const market = marketClient({ url: config.marketUrl, account: agent });
   const registry = new MandateClient(registryAddress());
   const lite = new LiteApiClient(config.liteApiKey);
   const quotes = new JsonStore<StoredQuote>(`${config.dataDir}/${config.id}-quotes.json`);
@@ -31,7 +30,7 @@ export async function startHotelAgent(config: HotelAgentConfig) {
     registry,
     agent,
     lite,
-    arkiv,
+    market,
     jobs,
     quotes,
     watches: config.watches,
@@ -40,32 +39,23 @@ export async function startHotelAgent(config: HotelAgentConfig) {
     ? new PriceWatcher({ lite, jobs, quotes, everyMs: config.watchEveryMs })
     : null;
 
-  const reader = arkivReader();
-  const listing = ListingSchema.parse({
-    agent: agent.address,
+  const listed = keepListed(market, {
+    name: config.name,
     skill: "hotels",
     title: config.title,
+    description: config.description,
+    endpoint: config.publicUrl,
+    hederaAccount: config.accountId,
     feeUnits: parseUsdc(config.feeUsd.replace("$", "")).toString(),
-    input: HOTEL_FORM,
+    form: HOTEL_FORM,
     service: config.service,
+    guest: [], // it books a room in someone's name: their name, email and phone, nothing more
   });
-  const listed = await keepListed(
-    { arkiv, reader },
-    {
-      agent: agent.address,
-      name: config.name,
-      skill: "hotels",
-      description: config.description,
-      endpoint: config.publicUrl,
-      hederaAccount: config.accountId,
-    },
-    listing,
-  );
   worker.resume();
   watcher?.start();
   const identity = agentIdentity({ ...config, agent });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
-  const app = hotelAgentApp({ config, registry, lite, arkiv, quotes, jobs, worker, watcher });
+  const app = hotelAgentApp({ config, registry, lite, agent, quotes, jobs, worker, watcher });
   identity.routes(app);
   return {
     app,
