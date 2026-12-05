@@ -175,10 +175,21 @@ export async function agentFetch(
  * A `fetch` for agent addresses (what `fetchImpl` defaults to where an agent's job is read, and
  * what the x402 payer sends through): accepts a Request too, as the payment wrapper passes one.
  */
+const isRequestLike = (x: unknown): x is Request =>
+  typeof x === "object" &&
+  x !== null &&
+  !(x instanceof URL) &&
+  typeof (x as Request).url === "string" &&
+  typeof (x as Request).method === "string" &&
+  typeof (x as Request).clone === "function";
+
 export const agentFetcher =
   (deps: AgentFetchDeps = {}, sameOriginAs?: string, maxBytes?: number): typeof fetch =>
   async (input, init) => {
-    if (input instanceof Request) {
+    // Any Request-shaped object: under @hono/node-server (which swaps the global Request) a
+    // `request.clone()` is not `instanceof Request`, and the x402 wrapper sends its paid retry as a
+    // clone. Read as an address it failed every paid hire ("not a web address").
+    if (isRequestLike(input)) {
       const body = input.body ? await input.clone().text() : undefined;
       return agentFetch(
         input.url,
