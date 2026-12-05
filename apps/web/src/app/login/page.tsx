@@ -6,7 +6,7 @@ const POINTS = [
   {
     Icon: ChatIcon,
     title: "Chat like you always do",
-    body: "Ask for anything. When something needs doing, the concierge hires an agent from the open market to do it.",
+    body: "Ask for anything. When something needs doing, your assistant hires an agent from the open market to do it.",
   },
   {
     Icon: UndoIcon,
