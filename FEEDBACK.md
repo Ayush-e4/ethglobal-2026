@@ -63,11 +63,11 @@ so what we say about gas and execution is from simulation.
   approval, no separate wrap: very good for an agent that only holds gas money.
 
 **Hard or surprising**
-- **Testnet liquidity is not mainnet.** The pools exist and execute, but the price is skewed
-  (about 46,700 USDC per ETH), and a pool can be a hair away from empty: several of the Sepolia
-  tokens we looked at (and a Unichain Sepolia WETH/UNI pool) quote a few million wei for a real
-  amount. An agent has to quote from the chain before it promises anything, and choose the pair
-  from what is deep today. Nothing on the docs side says which testnet pairs are alive.
+- **Testnet liquidity is not mainnet.** The pools exist and execute, but prices are skewed
+  (about 46,700 USDC per ETH; 0.0001 ETH buys 0.0000065 Sepolia UNI), and a pool can be a hair
+  away from empty (a Unichain Sepolia WETH/UNI pool quoted a few million wei for 0.0001 ETH). An
+  agent has to quote from the chain before it promises anything, and choose the pair from what is
+  deep today. Nothing in the docs says which testnet pairs are alive.
 - **SwapRouter02's `exactInputSingle` has no `deadline`** (the older SwapRouter did): you wrap it in
   `multicall(uint256 deadline, bytes[])`. It is in the contracts, not where you'd look first, and
   the two routers' structs differ by one field, so copy-pasting from old examples fails.
