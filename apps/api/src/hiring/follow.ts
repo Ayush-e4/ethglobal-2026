@@ -113,12 +113,12 @@ export function hireFollower(
           reviewUntil: escrow.deliveredAt > 0n ? new Date(reviewEnds * 1000) : null,
           ...(w ? { watching: w.active, watchNote: watchNote(w) } : {}),
         });
-        // A job whose deliverable is text (a research brief) shows it, as the agent's own words.
+        // A job whose deliverable is text (a brief, a web task's answer) shows it, as the agent's own words.
         await chats.add(
           hire.chatId,
           "assistant",
           job.data.result
-            ? `Delivered: ${hire.title}. ${hire.agentName} is paid automatically by Hedera when the review window ends. Its brief (the agent's own words):\n\n${job.data.result}`
+            ? `Delivered: ${hire.title}. ${hire.agentName} is paid automatically by Hedera when the review window ends. What it delivered (the agent's own words):\n\n${job.data.result}`
             : `Done: ${hire.title}. Reference ${ref ?? "pending"}. ${hire.agentName} is paid automatically by Hedera when the review window ends.`,
         );
         if (ref) await tell("email", hooks.onBooked?.(hire, ref));

@@ -35,6 +35,8 @@ export function browseSupplier(d: {
       return {
         bookingId: `browse-${r.resultHash.slice(0, 32)}`,
         confirmation: r.answer.slice(0, 280),
+        // The answer is the deliverable: shown in the buyer's chat as the agent's own words.
+        result: r.answer.slice(0, 1500),
       };
     },
     // Nothing to cancel: the pages were only read (or, with the buyer's yes, a form was sent).
