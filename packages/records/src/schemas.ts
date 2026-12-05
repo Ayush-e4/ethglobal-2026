@@ -68,9 +68,11 @@ export const QuoteRecordSchema = z.object({
 export const BooksRecordSchema = z.object({
   agent: address,
   id: z.string().regex(/^[a-z0-9-]{4,64}$/), // unique per line: a replayed line counts once
-  kind: z.enum(["revenue", "cost"]),
-  // hire: a buyer's escrowed fee; agent: a lookup it paid another agent; inference: its model calls
-  category: z.enum(["hire", "agent", "inference"]),
+  // decision: not money (amount 0): why it hired an agent, or skipped it, from its own checks
+  kind: z.enum(["revenue", "cost", "decision"]),
+  // hire: a buyer's escrowed fee; agent: a lookup it paid another agent; inference: its model
+  // calls; refund: a fee it gave back to a buyer after it had booked it
+  category: z.enum(["hire", "agent", "inference", "refund"]),
   job: bytes32.optional(), // the escrow of the hire this line belongs to
   at: z.number().int().positive(), // unix seconds
   amountUnits: units, // USDC base units (6 decimals)

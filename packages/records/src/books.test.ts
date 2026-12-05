@@ -61,7 +61,7 @@ describe("books", () => {
     expect(b.costUnits).toBe("32550");
     expect(b.marginUnits).toBe("7450");
     expect(b.marginPercent).toBe(18.6);
-    expect(b.costByCategory).toEqual({ agent: "2000", inference: "30550" });
+    expect(b.costByCategory).toEqual({ agent: "2000", inference: "30550", refund: "0" });
     expect(b.hires).toBe(2);
     expect(b.jobs.find((j) => j.job === JOB)).toMatchObject({
       revenueUnits: "20000",
@@ -69,6 +69,15 @@ describe("books", () => {
       marginUnits: "17450",
     });
     expect(b.jobs.find((j) => j.job !== JOB)?.marginUnits).toBe("-10000");
+  });
+
+  it("decisions are on the books but are not money", () => {
+    const b = summarize([
+      line("rev-1", "revenue", "100", "hire"),
+      { ...line("dec-1", "cost", "0", "agent"), kind: "decision" as const },
+    ]);
+    expect(b.revenueUnits).toBe("100");
+    expect(b.costUnits).toBe("0");
   });
 
   it("has no margin percent before any revenue", () => {

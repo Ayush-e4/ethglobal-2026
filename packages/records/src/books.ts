@@ -69,7 +69,7 @@ export interface Books {
   costUnits: string;
   marginUnits: string;
   marginPercent: number | null; // of revenue; null before any revenue
-  costByCategory: { agent: string; inference: string };
+  costByCategory: { agent: string; inference: string; refund: string };
   hires: number; // jobs with revenue
   jobs: JobBooks[]; // newest first
 }
@@ -78,12 +78,13 @@ export interface Books {
 export function summarize(lines: BooksRecord[]): Books {
   const seen = new Set<string>();
   const jobs = new Map<string, { job: string | null; rev: bigint; cost: bigint; at: number }>();
-  const byCat = { agent: BigInt(0), inference: BigInt(0) };
+  const byCat = { agent: BigInt(0), inference: BigInt(0), refund: BigInt(0) };
   let revenue = BigInt(0);
   let cost = BigInt(0);
   for (const l of lines) {
     if (seen.has(l.id)) continue;
     seen.add(l.id);
+    if (l.kind === "decision") continue; // not money
     const amount = BigInt(l.amountUnits);
     const key = l.job ?? "none";
     const j = jobs.get(key) ?? { job: l.job ?? null, rev: BigInt(0), cost: BigInt(0), at: 0 };
@@ -94,7 +95,7 @@ export function summarize(lines: BooksRecord[]): Books {
     } else {
       j.cost += amount;
       cost += amount;
-      if (l.category === "agent" || l.category === "inference") byCat[l.category] += amount;
+      if (l.category !== "hire") byCat[l.category] += amount;
     }
     jobs.set(key, j);
   }
@@ -105,7 +106,11 @@ export function summarize(lines: BooksRecord[]): Books {
     marginUnits: margin.toString(),
     marginPercent:
       revenue > BigInt(0) ? Math.round(Number((margin * BigInt(1000)) / revenue)) / 10 : null,
-    costByCategory: { agent: byCat.agent.toString(), inference: byCat.inference.toString() },
+    costByCategory: {
+      agent: byCat.agent.toString(),
+      inference: byCat.inference.toString(),
+      refund: byCat.refund.toString(),
+    },
     hires: [...jobs.values()].filter((j) => j.rev > BigInt(0)).length,
     jobs: [...jobs.values()]
       .sort((a, b) => b.at - a.at)
