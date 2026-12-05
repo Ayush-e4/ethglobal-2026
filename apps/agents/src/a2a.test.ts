@@ -77,7 +77,9 @@ describe("the A2A agent card", () => {
       endpoint: "https://shiki.example/a/bankcheck/.well-known/agent-card.json",
       version: "0.3.0",
     });
-    const served = await (await app.request("/.well-known/agent-card.json")).json();
+    const served = (await (await app.request("/.well-known/agent-card.json")).json()) as ReturnType<
+      typeof a2aCard
+    >;
     const x402 = served.capabilities.extensions[0].params;
     expect(x402.answerUrl).toBe("https://shiki.example/a/bankcheck/answer");
     expect(x402.bookUrl).toBeUndefined();
