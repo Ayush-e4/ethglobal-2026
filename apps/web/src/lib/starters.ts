@@ -31,7 +31,7 @@ export const STARTERS: Starter[] = [
   },
   {
     id: "price",
-    text: "What's 1 LINK worth in USDC right now?",
+    text: "What's 1 LINK worth in USDC on Uniswap right now?",
     agent: "Uniswap Price",
     hint: "A paid answer for 0.002 USDC",
   },

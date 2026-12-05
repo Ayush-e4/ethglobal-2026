@@ -8,6 +8,7 @@ import type { BrainDeps, Turn } from "./deps";
 import { replay } from "./history";
 import { INSTRUCTIONS } from "./instructions";
 import { citations, closeDanglingCalls, searchCount, userText } from "./items";
+import { marketNote } from "./market-note";
 import { getSettings } from "./settings";
 import { ALL_TOOLS, toolChoice } from "./tool-defs";
 import { callTool } from "./tools-run";
@@ -77,6 +78,7 @@ function savedUserItem(text: string, images: ChatImage[], files: ChatFile[]): It
 export function lunaAssistant(d: BrainDeps): Concierge {
   const { db, luna, limits } = d;
   const store = chatStore(db);
+  const onMarket = marketNote(d.market?.market);
   return async (input: ConciergeInput) => {
     const { context, text, emit } = input;
     const images = input.images ?? [];
@@ -111,7 +113,7 @@ export function lunaAssistant(d: BrainDeps): Concierge {
       settings.memoryMode !== "off" ? profileItem(settings, top) : profileItem(settings, []);
     const contextItem = await turnContextItem(
       { db, loops: d.loops },
-      { userId, chatId: context.chatId, settings, retrieved, now },
+      { userId, chatId: context.chatId, settings, retrieved, now, market: await onMarket() },
     );
     const current = userItem(text, images, files);
     // Turn order: profile, history, this turn's context note, the user's message.
