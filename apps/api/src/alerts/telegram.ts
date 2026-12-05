@@ -183,7 +183,7 @@ export interface TgPhotos {
 export interface Update {
   update_id: number;
   message?: {
-    chat: { id: number };
+    chat: { id: number; type?: string };
     text?: string;
     caption?: string; // a photo's words
     photo?: TgPhotoSize[]; // the same photo in sizes, smallest first
@@ -207,6 +207,9 @@ export async function handleUpdate(t: TelegramAlerts, u: Update, h: BotHandlers 
     t.tg("sendMessage", { chat_id: chatId, text: reply }).catch(() => null);
   const start = /^\/start(?:\s+([A-Za-z0-9_-]{8,64}))?$/.exec(text);
   if (start?.[1]) {
+    // Only a private chat links: a group would let any member tap the owner's buttons.
+    if (u.message?.chat.type !== "private")
+      return say("Open a private chat with me and tap Start there to connect your account.");
     const linked = await t.finishLink(start[1], String(chatId));
     return say(
       linked

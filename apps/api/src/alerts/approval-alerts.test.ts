@@ -102,7 +102,8 @@ describe("Telegram: a browsing agent asks for your OK", () => {
     await alerts.onCallback({
       id: "cb1",
       data: `ap:${hire.id}:aaaaaaaaaaaa:y`,
-      message: { chat: { id: 42 }, message_id: 7 },
+      from: { id: 42 },
+      message: { chat: { id: 42, type: "private" }, message_id: 7 },
     });
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ approve: true });
@@ -121,6 +122,33 @@ describe("Telegram: a browsing agent asks for your OK", () => {
     });
     expect(posts).toEqual([]);
     expect(calls.find((c) => c.method === "answerCallbackQuery")?.body.show_alert).toBe(true);
+  });
+
+  it("a tap by someone else, or in a group, is refused even from the linked chat id", async () => {
+    const { alerts, calls, hire, posts } = await world();
+    await alerts.show(hire.id);
+    const data = `ap:${hire.id}:aaaaaaaaaaaa:y`;
+    const base = { id: "cb3", data };
+    // Another member tapping in the linked chat.
+    await alerts.onCallback({
+      ...base,
+      from: { id: 777 },
+      message: { chat: { id: 42, type: "private" }, message_id: 7 },
+    });
+    // The same chat id but a group, or no tapper at all.
+    await alerts.onCallback({
+      ...base,
+      from: { id: 42 },
+      message: { chat: { id: 42, type: "group" }, message_id: 7 },
+    });
+    await alerts.onCallback({
+      ...base,
+      message: { chat: { id: 42, type: "private" }, message_id: 7 },
+    });
+    expect(posts).toEqual([]);
+    const answers = calls.filter((c) => c.method === "answerCallbackQuery");
+    expect(answers).toHaveLength(3);
+    expect(answers.every((a) => a.body.show_alert === true)).toBe(true);
   });
 
   it("does nothing for a hire with no question, and no button to localhost", async () => {
