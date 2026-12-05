@@ -106,10 +106,13 @@ export function marketRoutes(
   });
 
   app.get("/market/agents/:address", async (c) => {
-    const address = c.req.param("address");
-    if (!isAddress(address)) return c.json({ error: "not_found" }, 404);
-    const a = await find(address);
+    // By address, or by ENS name (/agents/staywise.shikigami.eth).
+    const ref = c.req.param("address");
+    const a = isAddress(ref)
+      ? await find(ref)
+      : await (d.ens?.find(ref) ?? Promise.resolve(null)).catch(() => null);
     if (!a) return c.json({ error: "not_found" }, 404);
+    const address = a.agent;
     const r = await d.reviews.get(address);
     const erc8004 = (await d.erc8004?.view(a.agent, a.endpoint).catch(() => null)) ?? null;
     if (erc8004)

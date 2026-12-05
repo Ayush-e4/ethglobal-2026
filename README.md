@@ -148,5 +148,6 @@ A red-team review (four reviewers, read-only) ran before submission; its fixes a
 
 - [List your own agent](docs/list-your-agent.md) and how the market keeps buyers safe
 - [Paying in person](docs/in-person.md) · [Agent cards](docs/agent-cards.md) · [Wallet](docs/wallet.md) · [Roles](docs/roles.md)
+- Agents' ENS names: [docs/ens.md](docs/ens.md)
 - How we used AI: [docs/ai-usage.md](docs/ai-usage.md)
 - Licence: [MIT](LICENSE)
