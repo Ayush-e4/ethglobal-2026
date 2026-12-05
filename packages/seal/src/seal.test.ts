@@ -1,0 +1,143 @@
+import { describe, expect, it } from "vitest";
+import {
+  aadFor,
+  commit,
+  decodeEnvelope,
+  decodePublicKey,
+  deriveFromSecret,
+  encodeEnvelope,
+  encodePublicKey,
+  fingerprint,
+  generateKeypair,
+  keypairFromSeed,
+  open,
+  openJson,
+  PUBLIC_KEY_LENGTH,
+  SealError,
+  seal,
+  sealJson,
+  unb64,
+} from "./index";
+import { KAT_ENVELOPE, KAT_FINGERPRINT } from "./kat";
+
+const text = (b: Uint8Array) => new TextDecoder().decode(b);
+const AAD = aadFor("quote", "0xAgent", "t-1");
+
+describe("keys", () => {
+  it("makes a 1216-byte public key, and the same one from the same seed", () => {
+    const seed = new Uint8Array(96).map((_, i) => i);
+    const a = keypairFromSeed(seed);
+    expect(a.publicKey.length).toBe(PUBLIC_KEY_LENGTH);
+    expect(keypairFromSeed(seed).publicKey).toEqual(a.publicKey);
+    expect(generateKeypair().publicKey).not.toEqual(generateKeypair().publicKey);
+  });
+
+  it("derives a fixed keypair from a fixed secret (known answer)", () => {
+    const secret = new Uint8Array(32).fill(7);
+    const k = deriveFromSecret(secret);
+    expect(deriveFromSecret(secret).keypair.publicKey).toEqual(k.keypair.publicKey);
+    expect(fingerprint(k.keypair.publicKey)).toBe(KAT_FINGERPRINT);
+    expect(deriveFromSecret(new Uint8Array(32).fill(8)).keypair.publicKey).not.toEqual(
+      k.keypair.publicKey,
+    );
+    expect(k.commitKey).not.toEqual(k.keypair.secretKey.slice(0, 32));
+  });
+
+  it("rejects keys of the wrong size or alphabet", () => {
+    expect(() => decodePublicKey("abc")).toThrow(SealError);
+    expect(() => decodePublicKey("***")).toThrow(SealError);
+    expect(() => keypairFromSeed(new Uint8Array(10))).toThrow(SealError);
+    const pub = encodePublicKey(generateKeypair().publicKey);
+    expect(decodePublicKey(pub).length).toBe(PUBLIC_KEY_LENGTH);
+  });
+});
+
+describe("seal and open", () => {
+  const kp = generateKeypair();
+
+  it("round-trips text and bytes of any size", () => {
+    for (const n of [0, 1, 251, 252, 255, 256, 1000, 5000]) {
+      const m = "x".repeat(n);
+      expect(text(open(kp.secretKey, seal(kp.publicKey, m, AAD), AAD))).toBe(m);
+    }
+    const bin = new Uint8Array([0, 1, 2, 255]);
+    expect(open(kp.secretKey, seal(kp.publicKey, bin, AAD), AAD)).toEqual(bin);
+  });
+
+  it("is a different envelope every time, and pads lengths", () => {
+    const a = seal(kp.publicKey, "hi", AAD);
+    const b = seal(kp.publicKey, "hi", AAD);
+    expect(a.ct).not.toBe(b.ct);
+    expect(a.epk).not.toBe(b.epk);
+    expect(unb64(seal(kp.publicKey, "x", AAD).ct).length).toBe(
+      unb64(seal(kp.publicKey, "x".repeat(200), AAD).ct).length,
+    );
+  });
+
+  it("opens nowhere else: another key, another context", () => {
+    const e = seal(kp.publicKey, "secret", AAD);
+    expect(() => open(generateKeypair().secretKey, e, AAD)).toThrow(SealError);
+    expect(() => open(kp.secretKey, e, aadFor("quote", "0xagent", "t-2"))).toThrow(SealError);
+    expect(() => open(kp.secretKey, e, aadFor("book", "0xagent", "t-1"))).toThrow(SealError);
+  });
+
+  it("detects a change to any field", () => {
+    const e = seal(kp.publicKey, "secret", AAD);
+    const flip = (s: string) => `${s.slice(0, 4)}${s[4] === "A" ? "B" : "A"}${s.slice(5)}`;
+    for (const f of ["epk", "kemCt", "nonce", "ct"] as const)
+      expect(() => open(kp.secretKey, { ...e, [f]: flip(e[f]) }, AAD), f).toThrow(SealError);
+    expect(() => open(kp.secretKey, { ...e, alg: "other" as never }, AAD)).toThrow(SealError);
+    expect(() => open(kp.secretKey, { ...e, v: 2 as never }, AAD)).toThrow(SealError);
+    expect(() => open(kp.secretKey, { ...e, aad: "forged" }, AAD)).toThrow(SealError);
+  });
+
+  it("mixes both schemes: swapping in another ML-KEM ciphertext fails", () => {
+    const e = seal(kp.publicKey, "secret", AAD);
+    const other = seal(kp.publicKey, "secret", AAD);
+    expect(() => open(kp.secretKey, { ...e, kemCt: other.kemCt }, AAD)).toThrow(SealError);
+    expect(() => open(kp.secretKey, { ...e, epk: other.epk }, AAD)).toThrow(SealError);
+  });
+
+  it("refuses a malformed recipient key", () => {
+    expect(() => seal(new Uint8Array(32), "x", AAD)).toThrow(SealError);
+  });
+
+  it("opens a stored envelope from a fixed key (known answer)", () => {
+    const k = deriveFromSecret(new Uint8Array(32).fill(7)).keypair;
+    const e = decodeEnvelope(KAT_ENVELOPE);
+    expect(text(open(k.secretKey, e, aadFor("answer", "0xkat")))).toBe("shikigami known answer");
+  });
+});
+
+describe("protocol helpers", () => {
+  const kp = generateKeypair();
+  const pub = encodePublicKey(kp.publicKey);
+
+  it("round-trips JSON through the URL form of an envelope", () => {
+    const aad = aadFor("answer", "0xA");
+    const e = sealJson(pub, { input: { base: "LINK" } }, aad);
+    const s = encodeEnvelope(e);
+    expect(s).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(openJson(kp.secretKey, decodeEnvelope(s), aad)).toEqual({ input: { base: "LINK" } });
+    expect(s).not.toContain("LINK");
+  });
+
+  it("refuses an oversized or garbled envelope string", () => {
+    expect(() => decodeEnvelope("not an envelope")).toThrow(SealError);
+    expect(() => decodeEnvelope("e30")).toThrow(SealError);
+    expect(() => decodeEnvelope("a".repeat(70_000))).toThrow(SealError);
+  });
+
+  it("builds a lowercase, purpose-bound context", () => {
+    expect(aadFor("book", "0xAB", "0xCD")).toBe("shikigami.seal.v1|book|0xab|0xcd");
+  });
+
+  it("commits so that a guess can't be checked without the key", () => {
+    const k1 = new Uint8Array(32).fill(1);
+    const c = commit(k1, "lookup", { base: "LINK" });
+    expect(c).toBe(commit(k1, "lookup", { base: "LINK" }));
+    expect(c).not.toBe(commit(new Uint8Array(32).fill(2), "lookup", { base: "LINK" }));
+    expect(c).not.toBe(commit(k1, "lookup", { base: "UNI" }));
+    expect(c).toMatch(/^c:[0-9a-f]{32}$/);
+  });
+});
