@@ -1,3 +1,4 @@
+import type { McpApproval } from "@app/shared";
 import type { ChatMessage, ChatSummary } from "./api";
 import type { MemoryEvent, RunRef } from "./brain";
 import type { Attachment } from "./files";
@@ -70,6 +71,7 @@ export interface Payload {
   text: string;
   photos: Photo[];
   files: Attachment[];
+  mcpApproval?: McpApproval; // Approve / Decline on a connected tool's card
 }
 
 /** GET /chats/:id: the chat and its saved messages. */

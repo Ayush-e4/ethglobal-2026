@@ -1,12 +1,13 @@
 "use client";
 
-import type { Card } from "@app/shared";
+import type { Card, McpApproval } from "@app/shared";
 import type { AnyCard } from "@/lib/files-card";
 import { AgentsCard } from "./AgentsCard";
 import { AnswerCard } from "./AnswerCard";
 import { FilesCard } from "./FilesCard";
 import { HireCard } from "./HireCard";
 import { LimitCard } from "./LimitCard";
+import { McpApprovalCard } from "./McpApprovalCard";
 import { QuotesCard } from "./QuotesCard";
 import { ScreenshotsCard } from "./ScreenshotsCard";
 import { TravellerCard } from "./TravellerCard";
@@ -17,6 +18,8 @@ export interface CardCtx {
   isDemo: boolean;
   onReply: (text: string) => void;
   busy?: boolean; // only the latest reply's cards can be acted on
+  latest?: boolean; // the card is on the newest reply
+  onApproval?: (text: string, answer: McpApproval) => void; // a connected tool's Approve / Decline
 }
 
 type Of<T extends Card["type"]> = Extract<Card, { type: T }>;
@@ -43,6 +46,8 @@ export function CardView({ card, ctx }: { card: AnyCard; ctx: CardCtx }) {
       return <AnswerCard card={card} />;
     case "screenshots":
       return <ScreenshotsCard card={card} />;
+    case "mcp_approval":
+      return <McpApprovalCard card={card} ctx={ctx} />;
   }
 }
 
