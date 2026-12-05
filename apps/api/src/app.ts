@@ -53,6 +53,8 @@ import { walletLimitRoutes } from "./wallet/limits-routes";
 import type { WalletApprovals } from "./wallet/ops";
 import { walletRoutes } from "./wallet/routes";
 import type { WalletService } from "./wallet/service";
+import { watchdogRoutes } from "./watchdog/routes";
+import type { Watchdog } from "./watchdog/watchdog";
 
 export type AppOptions = {
   appOrigin: string;
@@ -72,6 +74,7 @@ export type AppOptions = {
   approvals?: WalletApprovals;
   demoToken?: string; // enables the "simulate a price drop" demo control
   alerts?: TelegramAlerts; // phone alerts in Telegram
+  watchdog?: Watchdog | null; // gas balances for /status/balances
   travellers?: TravellerService; // saved travellers: who bookings are for
   tools?: ToolDeps; // the concierge's tools, also offered to connected apps over MCP
   // Agent pages and listing; agents' signed records; ratings; the market's public topic (HCS).
@@ -100,6 +103,7 @@ export function createApp(o: AppOptions) {
   const app = new Hono();
   app.use("*", cors({ origin: appOrigin, credentials: true }));
   app.get("/health", (c) => c.json({ ok: true }));
+  if (o.watchdog !== undefined) app.route("/", watchdogRoutes(o.watchdog));
   const onSignUp = wallets ? (id: string) => void wallets.ensure(id).catch(() => {}) : undefined;
   const links = deviceLinks(); // "use this account on another device" codes
   app.route("/", authRoutes(db, auth, onSignUp, links));

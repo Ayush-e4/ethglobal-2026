@@ -103,6 +103,16 @@ services:
       ENS_DISABLED: ${ENS_DISABLED:-}
       ENS_ENFORCE: ${ENS_ENFORCE:-}
       ENS_STRICT: ${ENS_STRICT:-}
+      # Gas watchdog (docs/deploy.md): unset = watch only; on = top up from the operator.
+      WATCHDOG: ${WATCHDOG:-}
+      WATCHDOG_INTERVAL_MIN: ${WATCHDOG_INTERVAL_MIN:-}
+      WATCHDOG_COOLDOWN_MIN: ${WATCHDOG_COOLDOWN_MIN:-}
+      WATCHDOG_AGENT_FLOOR: ${WATCHDOG_AGENT_FLOOR:-}
+      WATCHDOG_AGENT_TARGET: ${WATCHDOG_AGENT_TARGET:-}
+      WATCHDOG_INFRA_FLOOR: ${WATCHDOG_INFRA_FLOOR:-}
+      WATCHDOG_INFRA_TARGET: ${WATCHDOG_INFRA_TARGET:-}
+      WATCHDOG_FUNDER_RESERVE: ${WATCHDOG_FUNDER_RESERVE:-}
+      WATCHDOG_ETH_FLOOR: ${WATCHDOG_ETH_FLOOR:-}
     volumes:
       - agentdata:/app/apps/agents/.data
     restart: unless-stopped
