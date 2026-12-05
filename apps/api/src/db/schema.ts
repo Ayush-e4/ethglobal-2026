@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { GuestField } from "./travel-schema";
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -153,12 +154,6 @@ export const messages = pgTable(
   },
   (t) => [index("messages_chat_idx").on(t.chatId, t.createdAt)],
 );
-
-/**
- * What a hired agent gets of whoever the job is for: "contact" is the name, email and phone
- * (anyone booking in someone's name, like a hotel); an airline also gets "bornOn" and "gender".
- */
-export type GuestField = "contact" | "bornOn" | "gender";
 
 /** Quotes the concierge showed in a chat: only these can be booked from it. */
 export const quotes = pgTable("quotes", {
