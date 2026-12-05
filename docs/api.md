@@ -119,19 +119,16 @@ mirror to show its Hedera id, then sends the gift. Safe to repeat: a visit to `/
 failed try or one a restart cut off, and the gift is recorded **before** it's sent, so it never
 goes out twice. Details of the wallet itself: [wallet.md](wallet.md).
 
-## World ID
+## Ratings
+
+World ID is gone (it was used at Mumbai; see [world-id.md](world-id.md)): there's no welcome
+bonus, no World ID approval of larger payments, and no `/world` or `/human-checks` routes. Larger
+payments are guarded by the Face ID limit (passkey accounts) and the demo caps.
 
 | Route | |
 |-------|--|
-| `GET /world` | World ID on this account: `available` (set up on this server), `verified`, the welcome `bonus` (`sending` / `sent` / `failed`, with its transaction), and the newest bonus `check` |
-| `POST /world/bonus` | Start a World ID check that sends the bonus when it passes: `{ check: { id, status, userCode, link, expiresAt } }`. One at a time (a waiting check is returned again). 409 for demo accounts, a wallet that isn't ready, or a bonus already had |
-| `POST /chats/:id/human-checks` `{ quoteKey }` | Start a World ID approval for a larger hire (fee from `WORLD_CHECK_FEE_USDC`): one payment to that quote's agent, at its fee, in this chat, within 10 minutes. The quote may have expired. 404 for a quote that isn't in your chat, 409 for one that needs no approval |
-| `GET /chats/:id/human-checks/:quoteKey` | The newest approval check for that agent and fee in this chat (a reopened card) |
-| `GET /world/checks/:id` | One of your checks: `waiting` / `verified` / `denied` / `expired` / `failed` / `mismatch`, and `used` |
 | `GET /chats/:id/hires/:hireId/rating` | Can this hire's agent be rated (job done), is the account verified, and its rating of that agent (`score`, `posting` / `posted` / `failed`, its Arkiv entity) |
-| `POST /chats/:id/hires/:hireId/rating` `{ score }` | Rate 1–5: posted at once for an account with a linked World ID (`{ rating }`), otherwise a World ID check starts and the rating is posted when it passes (`{ check }`)|
-
-How a check is judged, and what's stored: [world-id.md](world-id.md).
+| `POST /chats/:id/hires/:hireId/rating` `{ score }` | Rate 1–5: posted at once for an account with a World ID linked at Mumbai (`{ rating }`); otherwise refused for now (ratings are being rewritten) |
 
 ## The market and its review
 
@@ -172,8 +169,7 @@ add a custom connector with that URL, then sign in when it asks.
 `agent_input`, `get_quotes`, `hire`, `ask_agent` (a lookup agent's answer, paid per lookup), plus
 `bookings` (recent bookings, with receipts) and `undo`.
 What an app does shows in its own chat (**From Claude**), with the usual cards, and alerts go to
-Telegram. A hire that needs the user (who it's for, a Face ID limit, a World ID approval) isn't
-paid: the app gets a link to that chat, the user does it there, and Shikigami books it by itself.
+Telegram. A hire that needs the user (a Face ID limit, or who it's for) isn't paid: the app gets a link to that chat, the user does it there, and Shikigami books it by itself.
 So a connected app can never spend beyond the limits the user approved with Face ID, and never
 sees travellers' details.
 
@@ -185,11 +181,13 @@ sees travellers' details.
 | `PATCH /travellers/:id`, `DELETE /travellers/:id` | Change one, or remove one (a chat booking for them asks again) |
 | `GET /chats/:id/traveller`, `POST /chats/:id/traveller` `{ travellerId }` | Who this chat's bookings are for |
 
-Before paying, hiring asks who it's for (`src/travellers`): if the chat has no traveller yet,
-nothing is paid and the chat shows **Who is this booking for?** (saved travellers as buttons, or a
-form for someone new, saved for next time). Once one is chosen, the booking carries on; the
-order is: who it's for, then the World ID approval (larger fees), then the Face ID limit (your own
-wallet), then the payment. **Who keeps the details:** we do, on the account. A booking sends the
+Before paying, hiring asks who it's for (`src/travellers`), but only when the agent books in
+someone's name: its listing has a `guest` field (a hotel: `[]`, name, email and phone; a flight:
+also `bornOn` and `gender`). A job whose listing has none needs nobody's details: no question, and
+its `/book` gets a test placeholder. If the chat has no traveller yet, nothing is paid and the chat
+shows **Who is this booking for?** (saved travellers as buttons, or a form for someone new, saved
+for next time). Once one is chosen, the booking carries on; the order is: who it's for, then the
+Face ID limit (your own wallet), then the payment. **Who keeps the details:** we do, on the account. A booking sends the
 chosen guest only to the agent it pays (and on to the hotel), never to Arkiv, and never to the
 concierge's model: the card holds no details, and in Telegram the guest's reply is caught before
 it reaches the concierge. Each hire keeps the guest's name and email for its receipt and

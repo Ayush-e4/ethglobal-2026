@@ -1,5 +1,9 @@
 # Paying in person (Live QR and Chirp to Pay)
 
+> **Hidden in the app for now** (since the move to ETHGlobal Agentic Markets, Dec 2026): Pay and
+> Get paid are no longer linked from the app, Getting Started or the site. The pages (`/pay`,
+> `/get-paid`) and the server code are unchanged, and shops no longer need World ID (gone).
+
 The last 30 cm, when the payer and the shop stand in front of each other. From the Live QR and
 Chirp to Pay labs (built and tested on two devices before they came here). Two ways to carry the
 same signed request: a **Live QR** on the shop's screen, or a **chirp** from its speaker.
@@ -32,9 +36,10 @@ survive a hand moving up to ~1.3 m/s, and that close range beats echo.
 
 ## Who can be a shop
 
-One real person per shop: setting up **Get paid** needs a World ID-verified person (the same
-check as Wallet → World ID), and shop names are unique (case and spacing ignored), so nobody can
-set up a look-alike "Chai Point, Bandra" to be paid in its place.
+Setting up **Get paid** needs a signed-in passkey account (demo accounts are throwaway), and shop
+names are unique (case and spacing ignored), so nobody can set up a look-alike "Chai Point,
+Bandra" to be paid in its place. (At Mumbai a shop also needed a World ID-verified person: one
+real person per shop. World ID is gone.)
 
 ## Why a scanned QR can't be faked
 

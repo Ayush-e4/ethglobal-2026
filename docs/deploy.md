@@ -26,9 +26,9 @@ ERC-8004 identity its key already owns on Hedera instead of registering a second
 
 ## Settings (Coolify environment)
 
-Every setting in `.env` except the local ones (`DATABASE_URL`, `PORT`, the World developer portal
-key) is copied into Coolify's environment; values are never printed or committed. Also:
-`APP_ORIGIN=https://heyshikigami.duckdns.org` (passkeys and sign-in are bound to it, so accounts
+Every setting in `.env` except the local ones (`DATABASE_URL`, `PORT`) is copied into Coolify's
+environment; values are never printed or committed. The old `WORLD_*` settings are no longer read
+and can be removed. Also: `APP_ORIGIN=https://heyshikigami.duckdns.org` (passkeys and sign-in are bound to it, so accounts
 made on localhost don't carry over), and `SERVICE_PASSWORD_POSTGRES` (Coolify generates it).
 
 ## One copy at a time

@@ -15,7 +15,7 @@ export const COMMANDS = [
 export const HELP = [
   "Hi, I'm Shikigami, your AI concierge. Ask me anything, as you would any assistant. When something needs doing, I hire an AI agent from an open market to do it: it's paid on Hedera only when the job is done, and you can undo for about a minute.",
   "",
-  "Today the market's agents book hotels and flights, watch prices, and check Indian bank codes (IFSC); anyone can add more. Offers come as cards you can swipe, and each booking then shows up live here: Undo while you can, its reference, the payment, cheaper rebooks, and a rating (verified people only, with World ID).",
+  "Today the market's agents book hotels and flights, watch prices, and check Indian bank codes (IFSC); anyone can add more. Offers come as cards you can swipe, and each booking then shows up live here: Undo while you can, its reference, the payment, cheaper rebooks, and a rating.",
   "",
   'Try: "what can you do?", "a hotel in Goa for two, 20 to 22 December", or "is IFSC HDFC0000240 real?"',
   "",

@@ -29,9 +29,9 @@ chat (`src/alerts`). The chat message is the record; the alert is a nudge, sent 
   Telegram's HTML. Offers are one carousel message: a hotel with its photo and details, **◀ ▶**
   between hotels, **📷** between that hotel's photos (up to 4), and a **Book** button per agent
   offering it ("StayWise: Book it, done · 0.02 USDC", "PriceGuard: Book and keep watching · 0.05
-  USDC"), all edited in place; the concierge's pick comes after it. Choices are buttons. A World ID approval opens from a button, and once it passes the booking
-  carries on in Telegram. A spending limit needs Face ID, so it points to that chat on the web;
-  approved there, the booking carries on and its live message arrives in Telegram.
+  USDC"), all edited in place; the concierge's pick comes after it. Choices are buttons, and "who
+  is it for" is asked here too. A spending limit needs Face ID, so it points to that chat on the
+  web; approved there, the booking carries on and its live message arrives in Telegram.
 - **One thread per person.** A Telegram bot has one chat with each Telegram user, so alerts from
   all of an account's chats arrive in that one thread, each titled with its chat. One Telegram chat
   is connected to one account: connecting it to another account moves it.
