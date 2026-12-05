@@ -2,18 +2,26 @@
 
 import type { Card } from "@app/shared";
 import { useRef } from "react";
+import type { MemoryEvent, RunRef } from "@/lib/api";
 import { FreshTurn, useNewIn } from "@/lib/native/motion";
+import { FileIcon } from "../icons";
 import type { CardCtx } from "./Cards";
 import { CardView } from "./Cards";
 import { Markdown } from "./Markdown";
+import { MemoryChip } from "./MemoryChip";
+import { RunCard } from "./RunCard";
 
 export interface Turn {
   id: string;
   role: "user" | "assistant";
   text: string;
   cards: Card[];
-  status?: string; // what the concierge is doing right now, while streaming
+  status?: string; // what the assistant is doing right now, while streaming
   streaming?: boolean;
+  memories?: MemoryEvent[]; // notes saved or forgotten in this reply
+  runs?: RunRef[]; // background tasks this reply started
+  files?: string[]; // names of files sent with a user message
+  proactive?: boolean; // the assistant wrote first (a reminder, a follow-up, a finished task)
   error?: string;
   retry?: () => void; // the reply failed: send the same message again
 }
@@ -58,12 +66,28 @@ export function Messages({
                 </span>
               ) : null,
             )}
+            {t.files?.map((name) => (
+              <span
+                key={name}
+                className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-white px-3 py-2 text-sm"
+              >
+                <FileIcon size={16} className="flex-none text-ink-3" />
+                <span className="truncate">{name}</span>
+              </span>
+            ))}
             {t.text && <span>{t.text}</span>}
           </li>
         ) : (
           // Replies run the full width, flush with the page (no avatar beside them).
           <li key={t.id} className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
-            <span className="text-[13px] font-semibold text-ink-3">Concierge</span>
+            <span className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-ink-3">
+              Shikigami
+              {t.proactive && (
+                <span className="rounded-full bg-saffron-soft px-2.5 py-0.5 text-xs font-medium text-saffron-ink">
+                  Followed up on its own
+                </span>
+              )}
+            </span>
             {t.text &&
               (t.streaming ? (
                 <p className="text-[15px] leading-relaxed whitespace-pre-wrap">{t.text}</p>
@@ -81,6 +105,12 @@ export function Messages({
                   />
                 ))}
             </FreshTurn.Provider>
+            {t.runs?.map((r) => (
+              <RunCard key={r.id} run={r} />
+            ))}
+            {t.memories?.map((m) => (
+              <MemoryChip key={`${m.id}-${m.op}`} event={m} />
+            ))}
             {t.streaming && (
               <p role="status" className="flex items-center gap-2 text-sm text-muted">
                 <span aria-hidden className="size-2 animate-pulse rounded-full bg-saffron" />
