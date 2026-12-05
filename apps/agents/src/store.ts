@@ -22,8 +22,17 @@ export class JsonStore<T> {
     return Object.entries(this.items);
   }
 
+  delete(id: string): void {
+    delete this.items[id];
+    this.write();
+  }
+
   set(id: string, value: T): void {
     this.items[id] = value;
+    this.write();
+  }
+
+  private write(): void {
     mkdirSync(dirname(this.path), { recursive: true });
     const tmp = `${this.path}.tmp`;
     writeFileSync(

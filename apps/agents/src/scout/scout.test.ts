@@ -62,7 +62,7 @@ describe("researcher", () => {
   it("plans, verifies, pays an agent from its own mandate, writes, and books every line", async () => {
     const { r, ledger, pay, calls } = setup('{"lookups":[{"skill":"uniswap-price","base":"ETH"}]}');
     expect(await r.brief("ETH today", JOB)).toBe("The brief.");
-    expect(pay).toHaveBeenCalledWith(hires[0], { base: "ETH" });
+    expect(pay).toHaveBeenCalledWith(hires[0], { base: "ETH" }, JOB);
     expect(calls[1]).toMatch(/1 WETH = 3,000 USDC/);
     const lines = ledger.all().map((l) => l.record);
     expect(lines.filter((l) => l.category === "inference")).toHaveLength(2);

@@ -76,6 +76,8 @@ export function loadScoutConfig(env: Record<string, string | undefined> = proces
       BANKCHECK_URL: z.url().default(`http://localhost:${BANKCHECK.port}`),
       BANKCHECK_ACCOUNT_ID: z.string().regex(/^0\.0\.\d+$/, setup),
       OPENAI_API_KEY: z.string().optional(), // for its own inference; a job refunds without it
+      // Pay the agents it hires into escrow (default), or "off": straight to them, as before.
+      SCOUT_SUBHIRE_ESCROW: z.enum(["on", "off"]).default("on"),
     })
     .safeParse(set);
   if (!parsed.success) {
@@ -115,6 +117,7 @@ export function loadScoutConfig(env: Record<string, string | undefined> = proces
     facilitatorUrl: e.FACILITATOR_URL,
     marketUrl: e.MARKET_URL,
     openAiKey: e.OPENAI_API_KEY,
+    escrowSubhires: e.SCOUT_SUBHIRE_ESCROW === "on",
     hires,
     dataDir: resolve(import.meta.dirname, "../../.data"),
     // The same windows as the other agents: 60 s to undo, 15 minutes to report a problem.

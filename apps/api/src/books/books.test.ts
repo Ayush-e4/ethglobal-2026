@@ -110,6 +110,32 @@ describe("GET /market/agents/:address/books", () => {
     expect(rev?.hcs.hashscan).toMatch(/transaction\/1800000000\./);
   });
 
+  it("a refunded sub-hire (a credit line) comes off the costs, and the books still reconcile", async () => {
+    const E = `0x${"ee".repeat(32)}` as const;
+    const extra = [];
+    for (const l of [
+      { id: "agent-1111", kind: "cost" as const, amountUnits: "2000" },
+      { id: "credit-eeee", kind: "credit" as const, amountUnits: "2000" },
+    ]) {
+      const { record, signature } = await signBooksLine(scout, {
+        ...base,
+        category: "agent" as const,
+        escrow: E,
+        ...l,
+      });
+      extra.push(booksMessage(record, signature));
+    }
+    const res = await app(await topicWith(extra)).request(`/market/agents/${scout.address}/books`);
+    const b = (await res.json()) as ReturnType<typeof booksView>;
+    expect(b.totals).toMatchObject({ costUnits: "400", marginUnits: "39600" });
+    expect(b.totals.costByCategory.agent).toBe("0");
+    expect(b.reconciliation.ok).toBe(true);
+    expect(b.lines.find((l) => l.id === "credit-eeee")).toMatchObject({
+      kind: "credit",
+      escrow: E,
+    });
+  });
+
   it("is 404 for an agent with no books, 400-ish for a bad address, 502 if Hedera can't be read", async () => {
     const a = app(await topicWith());
     expect(

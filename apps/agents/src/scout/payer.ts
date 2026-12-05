@@ -1,7 +1,7 @@
 import type { MandateClient } from "@app/mandates";
 import type { HederaIds } from "@app/x402";
 import { payForAnswer } from "@app/x402";
-import type { Address, LocalAccount } from "viem";
+import type { Address, Hex, LocalAccount } from "viem";
 import type { JsonStore } from "../store";
 import type { Hire } from "./config";
 
@@ -10,6 +10,9 @@ interface SavedMandate {
   expiresAt: number; // unix seconds
   payees: string[];
 }
+
+/** The shortest review window Scout accepts on a lookup: time enough to dispute a bad answer. */
+const MIN_REVIEW_SECONDS = 120;
 
 /** Scout's own spending limit: small, short, and only to the agents it may hire. */
 export const MANDATE_TERMS = {
@@ -98,5 +101,36 @@ export class ScoutPayer {
       fetchImpl: this.d.fetchImpl,
     });
     return { ...r, payee };
+  }
+
+  /**
+   * One lookup paid into escrow instead: the same mandate and key, but the fee is held in the
+   * registry and Scout decides afterwards (subescrow.ts). The escrow id comes from what Scout
+   * signed itself, never from the agent's reply. Refuses an agent whose review window is shorter
+   * than `minReviewSeconds`, or that doesn't offer escrow at all.
+   */
+  async payEscrowed(h: Hire, input: Record<string, unknown>) {
+    const mandateId = await this.mandate(h.feeUnits);
+    const payee = await this.payee(h);
+    let escrowId: Hex | undefined;
+    try {
+      const r = await payForAnswer({
+        registry: this.d.registry,
+        ids: this.d.ids,
+        concierge: this.d.agent,
+        mandateId,
+        ownerAccount: this.d.ownerAccount,
+        endpoint: h.endpoint,
+        input,
+        expect: { maxAmount: h.feeUnits, payee },
+        escrow: { minReviewSeconds: MIN_REVIEW_SECONDS, onSigned: (p) => (escrowId = p.escrowId) },
+        fetchImpl: this.d.fetchImpl,
+      });
+      if (!escrowId) throw new Error("the payment was not held in escrow");
+      return { ...r, payee, escrowId };
+    } catch (e) {
+      // Signed but no answer came back: the money may be held. The caller checks (subescrow.ts).
+      throw Object.assign(e instanceof Error ? e : new Error(String(e)), { escrowId, payee });
+    }
   }
 }

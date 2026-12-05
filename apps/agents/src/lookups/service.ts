@@ -1,11 +1,14 @@
+import { MandateClient, registryAddress } from "@app/mandates";
 import { marketClient } from "@app/records";
 import { type Answer, type Form, parseUsdc, type Service } from "@app/shared";
 import { Hono } from "hono";
 import { privateKeyToAccount } from "viem/accounts";
 import { ensNameOf } from "../ens";
 import { agentIdentity } from "../identity";
+import { EscrowedLookups } from "../jobs/lookup-escrow";
 import { lookupRoutes } from "../jobs/lookup-routes";
 import { keepListed } from "../listing";
+import { JsonStore } from "../store";
 import { BANKCHECK_FORM, ifscAnswer, type loadBankCheckConfig } from "./bankcheck";
 import { type loadUniswapPriceConfig, priceAnswer, UNISWAP_FORM, viemQuoter } from "./uniswap";
 
@@ -24,6 +27,7 @@ interface LookupConfig {
   facilitatorUrl: string;
   marketUrl: string;
   dataDir: string;
+  registryId?: string; // MandateRegistry's Hedera id: set, it accepts escrowed payments too
 }
 
 /**
@@ -50,10 +54,24 @@ async function startLookupAgent(
   });
   const app = new Hono();
   app.get("/health", (c) => c.json({ ok: true, agent: agent.address }));
+  const escrow = config.registryId
+    ? {
+        registryId: config.registryId,
+        payee: agent.address,
+        lookups: new EscrowedLookups({
+          registry: new MandateClient(registryAddress()),
+          agent,
+          jobs: new JsonStore(`${config.dataDir}/${config.id}-escrows.json`),
+          feeUnits: parseUsdc(config.feeUsd.replace("$", "")),
+        }),
+      }
+    : undefined;
+  escrow?.lookups.resume();
   lookupRoutes(app, {
     feeUsd: config.feeUsd,
     accountId: config.accountId,
     facilitatorUrl: config.facilitatorUrl,
+    escrow,
     ...how,
   });
   const identity = agentIdentity({ ...config, agent, ens: ensNameOf(config.name) });

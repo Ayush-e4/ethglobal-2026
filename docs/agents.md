@@ -105,8 +105,13 @@ Skill `bank-check`, **0.001 USDC a lookup**, port 8804, its own Hedera account a
 
 - **`GET /answer?ifsc=…`** (`src/jobs/lookup-routes.ts`, for any lookup agent): the answer is
   found first, so bad input is a 400 and a code that doesn't exist a 404, **never charged**. Then
-  x402 asks the fee, paid **straight to the agent's own Hedera account** (no escrow: the answer
-  is the delivery), and the paid request gets the answer.
+  x402 asks the fee, paid **straight to the agent's own Hedera account** (the first option: the
+  answer is the delivery), and the paid request gets the answer. When the agent has
+  `MANDATE_REGISTRY_ID`, a second option is the same fee **held in escrow** (undo 0, 10 minutes to
+  deliver, 5 to review): the answer still comes back at once, and the agent then marks the escrow
+  delivered with the answer's hash and refunds a dispute (`src/jobs/lookup-escrow.ts`,
+  `GET /escrows/:id`, `POST /escrows/:id/dispute`). Scout buys that way ([scout.md](scout.md)).
+  Each `markDelivered` costs the agent about 3 HBAR: keep its account funded (`agents-setup`).
 - In a chat, Claude asks it with `ask_agent` (no quote). The fee comes from the chat's small
   lookup limit (0.02 USDC for a day, 0.005 a payment: approved once with Face ID, or the demo
   wallet for demo accounts, 20 lookups a day). Every question is logged (`lookups` table).

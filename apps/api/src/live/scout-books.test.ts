@@ -88,6 +88,57 @@ describe("Scout's sub-hires, from its own signed books", () => {
     expect(paid?.proofs[2]?.url).toContain("/transaction/1800000000.000000000");
   });
 
+  it("a sub-hire paid into escrow shows where its money is, with a link for each transaction", async () => {
+    const E = `0x${"ee".repeat(32)}`;
+    const cp = { account: "0.0.88", address: `0x${"cd".repeat(20)}`, name: "Uniswap Price" };
+    const mk = (id: string, kind: string, tx?: string, amountUnits = "0") => ({
+      ...base,
+      id,
+      kind,
+      job: ESCROW,
+      escrow: E,
+      amountUnits,
+      description: id,
+      counterparty: cp,
+      ...(tx ? { tx } : {}),
+    });
+    const held = [mk("agent-1111-aa", "cost", "0.0.55@1.1", "2000")];
+    const run = async (more: object[]) => {
+      const { db, chat } = await setup("delivered");
+      await db.update(quotes).set({ agentAddress: scout.address.toLowerCase() });
+      const reader = await topic([...held, ...more]);
+      return (await chatLive(ctx(db, chat.id), [scoutSubHires(reader)])).filter(
+        (e) => e.kind === "subhire",
+      );
+    };
+    // paid, then the agent delivered, and Scout released: one event, done, a link for each step
+    const [ok, ...rest] = await run([
+      mk("dec-eeee-delivered", "decision", "0xdel"),
+      mk("dec-eeee-released", "decision", "0xrel"),
+    ]);
+    expect(rest).toHaveLength(0);
+    expect(ok).toMatchObject({ state: "done", amountUnits: "2000" });
+    expect(ok?.detail).toMatch(/held → delivered → released/);
+    expect(ok?.proofs.filter((p) => p.kind === "tx").map((p) => p.label)).toEqual([
+      "Payment into escrow",
+      "Delivered",
+      "Released",
+    ]);
+    expect(ok?.proofs.find((p) => p.label === "Released")?.url).toContain("/transaction/0xrel");
+    // paid and waiting: still in progress
+    expect((await run([]))[0]).toMatchObject({ state: "now" });
+    expect((await run([]))[0]?.detail).toMatch(/^agent-1111-aa\. held\./);
+    // disputed, then refunded: the credit line closes it, as a problem that was made right
+    const [bad] = await run([
+      mk("dec-eeee-delivered", "decision", "0xdel"),
+      mk("dec-eeee-disputed", "decision", "0xdis"),
+      mk("credit-eeee", "credit", "0xref", "2000"),
+    ]);
+    expect(bad).toMatchObject({ state: "bad" });
+    expect(bad?.detail).toMatch(/held → delivered → disputed → refunded/);
+    expect(bad?.proofs.map((p) => p.label)).toContain("Refund");
+  });
+
   it("shows nothing for an agent with no books, and doesn't repeat a payment filed as a receipt", async () => {
     const none = await setup("delivered");
     expect(await scoutSubHires(await topic([]))(ctx(none.db, none.chat.id))).toEqual([]);

@@ -8,7 +8,7 @@ export { createFacilitator } from "./facilitator";
 export { facilitatorApp } from "./facilitator-app";
 export { MandateFacilitatorScheme, SETTLE_GAS } from "./facilitator-scheme";
 export { HederaIds } from "./ids";
-export { AgentRefused, PayError, payForAnswer } from "./pay-lookup";
+export { AgentRefused, answerHash, PayError, payForAnswer } from "./pay-lookup";
 export {
   ATM,
   type EscrowOffer,

@@ -93,9 +93,11 @@ export function summarize(lines: BooksRecord[]): Books {
       j.rev += amount;
       revenue += amount;
     } else {
-      j.cost += amount;
-      cost += amount;
-      if (l.category !== "hire") byCat[l.category] += amount;
+      // A credit is money back from an agent Scout paid: it reverses that cost.
+      const sign = l.kind === "credit" ? BigInt(-1) : BigInt(1);
+      j.cost += sign * amount;
+      cost += sign * amount;
+      if (l.category !== "hire") byCat[l.category] += sign * amount;
     }
     jobs.set(key, j);
   }
