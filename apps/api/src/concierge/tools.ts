@@ -1,11 +1,10 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { NeedsLimit } from "../hiring/limits";
 import { NeedsTraveller } from "../travellers/service";
 import { ASK_AGENT, askAgent } from "./lookup-tool";
-import type { ToolContext, ToolDeps, ToolOutcome } from "./tool-types";
+import type { ToolContext, ToolDef, ToolDeps, ToolOutcome } from "./tool-types";
 
-export type { ToolContext, ToolDeps, ToolOutcome } from "./tool-types";
+export type { ToolContext, ToolDef, ToolDeps, ToolOutcome } from "./tool-types";
 
 const Skill = z.string().regex(/^[a-z0-9_.-]{1,64}$/);
 const FindAgents = z.object({ need: z.string().max(300).optional(), skill: Skill.optional() });
@@ -18,12 +17,11 @@ const Hire = z.object({ quote: z.string().regex(/^0x[0-9a-fA-F]{64}$/) });
  * all of them, hiring one, and asking a lookup agent. A new agent needs no new tool: it
  * publishes its form.
  */
-export const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
+export const TOOLS: ToolDef[] = [
   {
     name: "find_agents",
     description:
       "Search the open market for agents that can do a job, by what the user needs in plain words, or list one skill's agents. Returns each agent's skill, fee, how it does the job (its service model and promise, in its own words) how many paid jobs it has delivered and how many of those a buyer reported a problem with, and its rating by the people who paid for its jobs (one per hire; all on its public record on Hedera). Use it to learn which skill to quote, and to explain the agents' different ways of working.",
-    eager_input_streaming: true,
     input_schema: {
       type: "object",
       properties: {
@@ -37,7 +35,6 @@ export const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
     name: "agent_input",
     description:
       "The form agents with this skill need filled to quote a job: each field, its type and what it means. Read it before get_quotes, and ask the user for anything required that you don't know yet.",
-    eager_input_streaming: true,
     input_schema: {
       type: "object",
       properties: { skill: { type: "string" } },
@@ -48,7 +45,6 @@ export const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
     name: "get_quotes",
     description:
       "Firm, live offers (free) from every agent with this skill, ranked cheapest first. `input` is the form from agent_input, filled in. Each offer's price is locked for about 10 minutes and has the agent's booking fee.",
-    eager_input_streaming: true,
     input_schema: {
       type: "object",
       properties: {
@@ -62,7 +58,6 @@ export const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
     name: "hire",
     description:
       "Hire the agent for an offer shown in this chat, once the user has clearly chosen it. Pays the agent's fee from the user's spending limit into escrow; the user has a short window to undo, then the agent does the job. Never call it without the user choosing.",
-    eager_input_streaming: true,
     input_schema: {
       type: "object",
       properties: {

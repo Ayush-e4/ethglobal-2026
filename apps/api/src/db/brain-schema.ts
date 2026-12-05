@@ -138,7 +138,14 @@ export const chatSummaries = pgTable(
 
 export type LoopKind = "reminder" | "watch" | "commitment" | "unfinished";
 export type LoopStatus = "open" | "snoozed" | "done" | "dismissed" | "expired";
-export type WatchSpec = { url: string; what: string; everyMinutes: number; lastHash?: string };
+export type WatchSpec = {
+  url: string;
+  what: string;
+  everyMinutes: number;
+  lastHash?: string;
+  lastText?: string;
+  failures?: number;
+};
 
 /** Something still open for a person: a reminder, a page to watch, a promise, an unfinished job. */
 export const openLoops = pgTable(

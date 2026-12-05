@@ -8,7 +8,12 @@ import { deviceLinks } from "./auth/device-links";
 import { type AuthConfig, authRoutes } from "./auth/routes";
 import type { CardIssuerService } from "./cards/issuer";
 import { chatRoutes, type MirrorReply, type ReplyReady } from "./chats/routes";
-import type { Concierge } from "./concierge/concierge";
+import type { RunBus } from "./brain/routes/runs";
+import { brainRoutes } from "./brain/routes";
+import type { LoopStore } from "./brain/loops/store";
+import type { MemoryStore } from "./brain/memory/store";
+import type { RunService } from "./brain/runs/service";
+import type { Concierge } from "./brain/types";
 import type { Market } from "./concierge/market";
 import type { ToolDeps } from "./concierge/tools";
 import type { Db } from "./db/client";
@@ -46,6 +51,13 @@ export type AppOptions = {
   db: Db;
   auth: AuthConfig;
   concierge: Concierge;
+  brain?: {
+    memories: MemoryStore;
+    loops: LoopStore;
+    runs: RunService;
+    bus?: RunBus;
+    pollMs?: number;
+  }; // memories, settings, loops, runs
   hiring?: HiringService;
   wallets?: WalletService;
   walletChain?: WalletChain; // with `approvals`: Face ID approvals of spending limits
@@ -82,6 +94,7 @@ export function createApp(o: AppOptions) {
   const links = deviceLinks(); // "use this account on another device" codes
   app.route("/", authRoutes(db, auth, onSignUp, links));
   app.route("/", chatRoutes(db, concierge, o.replyReady, o.replyReadyAfterMs, o.mirrorReply));
+  if (o.brain) app.route("/", brainRoutes(db, o.brain));
   if (hiring) app.route("/", hireRoutes(db, hiring, o.demoToken));
   if (hiring) app.route("/", tripRoutes(db, hiring, o.market?.pub));
   if (o.market) app.route("/", marketRoutes(db, o.market));

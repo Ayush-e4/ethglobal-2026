@@ -161,14 +161,13 @@ export const ConciergeEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), delta: z.string() }),
   z.object({ type: z.literal("card"), card: CardSchema }),
   z.object({ type: z.literal("status"), label: z.string() }), // e.g. "Looking at the market"
-  // Memory changed during this reply: the app shows "Memory updated" with Undo. `pending` means
-  // it was saved but needs the user's OK (it came from something the user didn't write).
+  // Memory changed during this reply: the app shows "Memory updated" with Undo (undo of an add is
+  // DELETE /memories/:id; undo of a delete is POST /memories/:id/restore).
   z.object({
     type: z.literal("memory"),
-    op: z.enum(["add", "update", "supersede", "delete"]),
+    op: z.enum(["add", "update", "supersede", "delete", "restore"]),
     id: z.string(),
     content: z.string(),
-    pending: z.boolean().optional(),
   }),
   // A background task started or moved on: the app shows a live run chip.
   z.object({
@@ -193,7 +192,7 @@ export const ImageSchema = z.object({
 export type ChatImage = z.infer<typeof ImageSchema>;
 
 /** One PDF or text file for the model to read (base64; one per message, 4 MB at most). */
-export const FILE_TYPES = ["application/pdf", "text/plain", "text/markdown", "text/csv"] as const;
+export const FILE_TYPE = /^(application\/pdf|text\/[a-z0-9.+-]+)$/;
 export const FileSchema = z.object({
   name: z
     .string()
@@ -201,7 +200,7 @@ export const FileSchema = z.object({
     .min(1)
     .max(120)
     .regex(/^[^\\/\0]+$/),
-  mediaType: z.enum(FILE_TYPES),
+  mediaType: z.string().regex(FILE_TYPE),
   data: z
     .string()
     .max(5_600_000) // 4 MB of file is about 5.4 MB of base64

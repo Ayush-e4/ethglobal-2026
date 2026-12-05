@@ -36,3 +36,14 @@ export interface ToolOutcome {
   card?: Card; // what the app draws
   isError?: boolean;
 }
+
+/** A tool as the model sees it: provider-neutral (brain/tool-defs.ts turns it into a function tool). */
+export interface ToolDef {
+  name: string;
+  description: string;
+  input_schema: {
+    type: "object";
+    properties?: Record<string, Record<string, unknown>>;
+    required?: string[];
+  };
+}

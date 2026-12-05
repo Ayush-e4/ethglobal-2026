@@ -1,7 +1,7 @@
 import type { Card } from "@app/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import type { ConciergeInput } from "../concierge/concierge";
+import type { ConciergeInput } from "../brain/types";
 import type { Db } from "../db/client";
 import { alertChannels, chats, messages, users } from "../db/schema";
 import { testDb } from "../test/db";

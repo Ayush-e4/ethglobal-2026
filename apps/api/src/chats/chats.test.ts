@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app";
-import type { Concierge } from "../concierge/concierge";
+import type { Concierge } from "../brain/types";
 import { testDb } from "../test/db";
 
 const ORIGIN = "http://localhost:3000";
@@ -8,9 +8,9 @@ const QUOTE_KEY = `0x${"ab".repeat(32)}`;
 
 /** A concierge that streams a bit of text and one quotes card, and remembers what it was told. */
 function fakeConcierge() {
-  const seen: { history: unknown[]; text: string; images?: unknown[] }[] = [];
-  const concierge: Concierge = async ({ history, text, images, emit }) => {
-    seen.push({ history, text, images });
+  const seen: { text: string; images?: unknown[]; files?: unknown[] }[] = [];
+  const concierge: Concierge = async ({ text, images, files, emit }) => {
+    seen.push({ text, images, files });
     emit({ type: "status", label: "Asking hotel agents for live prices" });
     emit({ type: "text", delta: "Here are " });
     emit({ type: "text", delta: "two rooms." });
@@ -99,7 +99,7 @@ describe("chats", () => {
     expect(saved.messages[1]?.cards[0]?.type).toBe("quotes");
   });
 
-  it("a photo goes to Claude this turn; the chat keeps its thumbnail, and later turns a note", async () => {
+  it("a photo or file goes to the assistant this turn; the chat keeps the photo thumbnail", async () => {
     const { call, signIn, fake } = await setup();
     const me = await signIn();
     const chat = await json(call("/chats", me, { method: "POST", body: "{}" }));
@@ -117,8 +117,12 @@ describe("chats", () => {
     const saved = await json(call(`/chats/${chat.id}`, me));
     expect(saved.messages[0]?.cards).toEqual([{ type: "photos", thumbs: [thumb] }]);
     await (await send({ text: "Book the same thing back" })).text();
-    expect(JSON.stringify(fake.seen[1]?.history)).toMatch(/the user sent 1 photo/);
     expect(fake.seen[1]?.images).toEqual([]);
+    // One file is accepted; two are not.
+    const file = { name: "a.txt", mediaType: "text/plain", data: "QUJD" };
+    expect((await send({ files: [file, file] })).status).toBe(400);
+    await (await send({ files: [file] })).text();
+    expect(fake.seen[2]).toMatchObject({ text: "", files: [file] });
   });
 
   it("leaving before the reply is done gets a ping when it's saved; staying doesn't", async () => {
@@ -144,25 +148,6 @@ describe("chats", () => {
     await res.body?.cancel().catch(() => {});
     await new Promise((r) => setTimeout(r, 50));
     expect(ready).toEqual([[expect.any(String), chat.id, "Goa", "Here are two rooms."]]);
-  });
-
-  it("the next turn remembers the quote keys it showed", async () => {
-    const { call, signIn, fake } = await setup();
-    const me = await signIn();
-    const chat = await json(call("/chats", me, { method: "POST", body: "{}" }));
-    await (
-      await call(`/chats/${chat.id}/messages`, me, {
-        method: "POST",
-        body: JSON.stringify({ text: "Hotel?" }),
-      })
-    ).text();
-    await (
-      await call(`/chats/${chat.id}/messages`, me, {
-        method: "POST",
-        body: JSON.stringify({ text: "Book the first" }),
-      })
-    ).text();
-    expect(JSON.stringify(fake.seen[1]?.history)).toContain(QUOTE_KEY);
   });
 
   it("chats are private to their owner", async () => {

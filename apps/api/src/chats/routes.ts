@@ -2,9 +2,9 @@ import { type Card, SendMessageSchema } from "@app/shared";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { currentUser } from "../auth/current";
-import type { Concierge } from "../concierge/concierge";
+import type { Concierge } from "../brain/types";
 import type { Db } from "../db/client";
-import { toHistory } from "./history";
+import { runViews } from "./runs";
 import { chatStore } from "./store";
 
 /**
@@ -62,7 +62,10 @@ export function chatRoutes(
     if (!user) return c.json({ error: "signed_out" }, 401);
     const chat = await store.get(user.id, c.req.param("id"));
     if (!chat) return c.json({ error: "not_found" }, 404);
-    return c.json({ ...chat, messages: await store.messages(chat.id) });
+    return c.json({
+      ...chat,
+      messages: await runViews(db, chat.id, await store.messages(chat.id)),
+    });
   });
 
   app.post("/chats/:id/messages", async (c) => {
@@ -73,10 +76,14 @@ export function chatRoutes(
     const body = SendMessageSchema.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "bad_request" }, 400);
 
-    const history = toHistory(await store.messages(chat.id));
-    const { text, images, thumbs } = body.data;
-    // The photos' thumbnails stay with the message; Claude reads the full ones this turn only.
-    await store.add(chat.id, "user", text, thumbs?.length ? [{ type: "photos", thumbs }] : []);
+    const { text, images, files, thumbs } = body.data;
+    // The photos' thumbnails stay with the message; the model reads the full ones this turn only.
+    const userMsg = await store.add(
+      chat.id,
+      "user",
+      text,
+      thumbs?.length ? [{ type: "photos", thumbs }] : [],
+    );
     const res = streamSSE(c, async (sse) => {
       // Writes go out in order, and all of them before the stream closes. A write to a reader
       // that left fails quietly: the turn still finishes and is saved.
@@ -101,12 +108,13 @@ export function chatRoutes(
         // because an agent may already have been paid. The app fetches the saved reply.
         const reply = await concierge({
           context: { user, chatId: chat.id },
-          history,
           text,
           images,
+          files,
+          messageId: userMsg.id,
           emit,
         });
-        const saved = await store.add(chat.id, "assistant", reply.text, reply.cards);
+        const saved = await store.saveReply(chat.id, reply);
         emit({ type: "done", messageId: saved.id });
         const nudge = away && Date.now() - started >= readyAfterMs;
         void (async () => {

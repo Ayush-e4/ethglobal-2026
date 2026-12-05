@@ -13,9 +13,11 @@ export const MIGRATIONS_DIR =
   process.env.MIGRATIONS_DIR ?? path.resolve(import.meta.dirname, "../../drizzle");
 
 /** Connects and applies pending migrations, so the schema always matches the code. */
-export async function connectDb(url: string): Promise<{ db: Db; close: () => Promise<void> }> {
+export async function connectDb(
+  url: string,
+): Promise<{ db: Db; sql: postgres.Sql; close: () => Promise<void> }> {
   const sql = postgres(url, { max: 10, onnotice: () => {} });
   const db = drizzle(sql, { schema });
   await migrate(db, { migrationsFolder: MIGRATIONS_DIR });
-  return { db: db as unknown as Db, close: () => sql.end() };
+  return { db: db as unknown as Db, sql, close: () => sql.end() };
 }

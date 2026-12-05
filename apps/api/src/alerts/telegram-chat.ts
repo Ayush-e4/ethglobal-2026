@@ -1,8 +1,7 @@
 import type { Card } from "@app/shared";
 import { and, desc, eq } from "drizzle-orm";
-import { toHistory } from "../chats/history";
 import { chatStore } from "../chats/store";
-import type { Concierge } from "../concierge/concierge";
+import type { Concierge } from "../brain/types";
 import type { Db } from "../db/client";
 import { alertChannels, chats, messages, users } from "../db/schema";
 import type { TravellerService } from "../travellers/service";
@@ -67,8 +66,7 @@ export function telegramChat(d: TelegramChatDeps) {
         return;
       }
       const chat = await chatFor(user.id, l.appChatId, text || "A photo");
-      const history = toHistory(await store.messages(chat.id));
-      await store.add(
+      const userMsg = await store.add(
         chat.id,
         "user",
         text,
@@ -90,9 +88,9 @@ export function telegramChat(d: TelegramChatDeps) {
       };
       const reply = await d.concierge({
         context: { user, chatId: chat.id },
-        history,
         text,
         images: photos?.images,
+        messageId: userMsg.id,
         emit: (e) => {
           if (e.type === "text") {
             written += e.delta;
@@ -103,7 +101,7 @@ export function telegramChat(d: TelegramChatDeps) {
           }
         },
       });
-      await store.add(chat.id, "assistant", reply.text, reply.cards);
+      await store.saveReply(chat.id, reply);
       await deliverReply(t, say, tgChatId, reply, `${d.appOrigin}/chat/${chat.id}`, (card) =>
         card.type === "traveller" ? people.ask(tgChatId, user.id, card) : Promise.resolve(),
       );

@@ -1,7 +1,18 @@
 import type { Card } from "@app/shared";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
-import { type Chat, chats, messages } from "../db/schema";
+import type { ConciergeReply, Item } from "../brain/types";
+import { agentRuns, type Chat, chats, messageItems, messages } from "../db/schema";
+
+const itemRows = (chatId: string, messageId: string, items: Item[]) =>
+  items.map((item, seq) => ({
+    chatId,
+    messageId,
+    seq,
+    itemType: item.type,
+    callId: typeof item.call_id === "string" ? item.call_id : null,
+    item,
+  }));
 
 /** Chats belong to one user: every read and write here is scoped by user id. */
 export function chatStore(db: Db) {
@@ -39,6 +50,42 @@ export function chatStore(db: Db) {
       const [m] = await db.insert(messages).values({ chatId, role, text, cards }).returning();
       await db.update(chats).set({ updatedAt: new Date() }).where(eq(chats.id, chatId));
       if (!m) throw new Error("could not save the message");
+      return m;
+    },
+    /**
+     * Saves an assistant reply with the turn's items: the model-facing transcript that later turns
+     * replay. The user's side (context note, message) hangs off the user's message, the model's
+     * output off the reply. A reply without items (an error, a cap) is just text.
+     */
+    async saveReply(chatId: string, reply: ConciergeReply) {
+      const [m] = await db
+        .insert(messages)
+        .values({
+          chatId,
+          role: "assistant",
+          text: reply.text,
+          cards: reply.cards,
+          memoryIds: reply.memoryIds ?? [],
+        })
+        .returning();
+      if (!m) throw new Error("could not save the message");
+      await db.update(chats).set({ updatedAt: new Date() }).where(eq(chats.id, chatId));
+      if (reply.items) {
+        if (reply.userMessageId && reply.items.user.length)
+          await db
+            .insert(messageItems)
+            .values(itemRows(chatId, reply.userMessageId, reply.items.user))
+            .onConflictDoNothing();
+        if (reply.items.assistant.length)
+          await db.insert(messageItems).values(itemRows(chatId, m.id, reply.items.assistant));
+      }
+      if (reply.runIds?.length)
+        await db
+          .update(agentRuns)
+          .set({
+            input: sql`coalesce(${agentRuns.input}, '{}'::jsonb) || ${JSON.stringify({ messageId: m.id })}::jsonb`,
+          })
+          .where(inArray(agentRuns.id, reply.runIds));
       return m;
     },
   };

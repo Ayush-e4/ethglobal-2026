@@ -2,6 +2,10 @@ import { Erc8004Client } from "@app/erc8004";
 import { serve } from "@hono/node-server";
 import { privateKeyToAccount } from "viem/accounts";
 import { accountEmailOf } from "./account/email";
+import { pgRunBus } from "./brain/bus";
+import { createBrain } from "./brain";
+import { openAiLuna } from "./brain/luna";
+import { pgBossQueue } from "./brain/pgboss";
 import { statusText } from "./alerts/commands";
 import { liveHires } from "./alerts/live-hires";
 import { alertingChats } from "./alerts/routes";
@@ -10,7 +14,6 @@ import { telegramChat } from "./alerts/telegram-chat";
 import { createApp } from "./app";
 import { cardIssuer } from "./cards/issuer";
 import { chatStore } from "./chats/store";
-import { claudeConcierge } from "./concierge/concierge";
 import { saveQuotes } from "./concierge/quote-store";
 import type { ToolDeps } from "./concierge/tools";
 import { loadConfig } from "./config";
@@ -36,7 +39,7 @@ import { walletApprovals } from "./wallet/ops";
 import { walletService } from "./wallet/service";
 
 const config = loadConfig();
-const { db } = await connectDb(config.databaseUrl);
+const { db, sql: pgSql } = await connectDb(config.databaseUrl);
 const walletCfg = loadWalletConfig();
 const walletChain = hederaWalletChain(walletCfg);
 const wallets = walletService(db, walletChain, walletCfg);
@@ -132,7 +135,23 @@ const tools: ToolDeps = {
   },
   ask: (user, chatId, agent, input) => hiring.ask(user, chatId, agent, input),
 };
-const concierge = claudeConcierge(tools);
+// The brain: a general assistant on the OpenAI Responses API (one model, gpt-6-luna), with
+// memory, follow-ups and background tasks. Its jobs run in pg-boss, inside this process.
+const queue = await pgBossQueue(db, (line) => console.error(line));
+const brain = createBrain({
+  db,
+  luna: openAiLuna(),
+  queue,
+  market: tools,
+  // A follow-up or a finished task also goes to Telegram, if the person linked it.
+  notify: (userId, chatId, text) =>
+    alerts.nudge(userId, text.slice(0, 3500), {
+      label: "Open",
+      url: `${config.appOrigin}/chat/${chatId}`,
+    }),
+});
+await brain.startWorkers();
+const concierge = brain.assistant;
 // The concierge in Telegram too: the same turns as the web, in the same chats.
 const tgChat = telegramChat({
   db,
@@ -154,6 +173,7 @@ const app = createApp({
   db,
   auth: config.auth,
   concierge,
+  brain: { ...brain, bus: pgRunBus(pgSql) },
   hiring: hiringLive, // undo from the web also updates the Telegram message
   wallets,
   walletChain,
