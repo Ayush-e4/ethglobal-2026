@@ -26,12 +26,14 @@ export function Chart({ lines }: { lines: BooksLine[] }) {
   return (
     <figure className="flex flex-col gap-1.5">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted">
-        <span className="font-semibold text-ink">Revenue vs cost, running total</span>
+        <span className="font-display text-lg font-bold text-ink">
+          Revenue vs cost, running total
+        </span>
         <span className="flex gap-3">
-          <span className="text-ok">
+          <span className="font-semibold text-mint-ink">
             <span aria-hidden>━</span> revenue
           </span>
-          <span className="text-saffron-ink">
+          <span className="font-semibold text-butter-ink">
             <span aria-hidden>━</span> cost
           </span>
         </span>
@@ -40,7 +42,7 @@ export function Chart({ lines }: { lines: BooksLine[] }) {
         viewBox={`0 0 ${W} ${H}`}
         role="img"
         aria-label={`Running totals from ${when(t0)} to ${when(t1)}: revenue ${usd(last?.revenue ?? 0)} USDC, cost ${usd(last?.cost ?? 0)} USDC`}
-        className="h-auto w-full rounded-xl bg-side"
+        className="h-auto w-full rounded-[18px] bg-side"
       >
         <title>Cumulative revenue and cost in USDC</title>
         <line
@@ -57,7 +59,7 @@ export function Chart({ lines }: { lines: BooksLine[] }) {
         <path
           d={path("cost")}
           fill="none"
-          stroke="var(--color-saffron)"
+          stroke="var(--color-saffron-ink)"
           strokeWidth="2.5"
           strokeLinejoin="round"
         />

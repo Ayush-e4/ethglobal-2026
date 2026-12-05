@@ -4,6 +4,16 @@ import { useEffect, useState } from "react";
 import { api, usdc } from "@/lib/api";
 import { duration, type EarningsView, STATE_WORDS } from "@/lib/earnings";
 
+/** Job states in stall colours: waiting is butter, paid is mint, a problem is peach. */
+const TONE: Record<string, string> = {
+  held: "bg-butter text-butter-ink",
+  in_review: "bg-butter text-butter-ink",
+  paid: "bg-mint text-mint-ink",
+  refunded: "bg-peach text-peach-ink",
+  disputed: "bg-bad-soft text-bad",
+  undone: "bg-side text-ink-2",
+};
+
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", {
     day: "numeric",
@@ -31,9 +41,9 @@ export function useEarnings(address: string): EarningsView | null {
 export function Earnings({ e }: { e: EarningsView }) {
   const j = e.jobs;
   const tiles = [
-    { k: "Paid out", v: `${usdc(e.totalEarnedUnits)} USDC`, sub: paidSub(e), strong: true },
-    { k: "Held in escrow now", v: `${usdc(e.heldUnits)} USDC`, sub: heldSub(e) },
-    { k: "Refunded", v: `${usdc(e.refundedUnits)} USDC`, sub: refundSub(e) },
+    { k: "Paid out", v: `${usdc(e.totalEarnedUnits)}`, unit: true, sub: paidSub(e), strong: true },
+    { k: "Held in escrow now", v: `${usdc(e.heldUnits)}`, unit: true, sub: heldSub(e) },
+    { k: "Refunded", v: `${usdc(e.refundedUnits)}`, unit: true, sub: refundSub(e) },
     {
       k: "Delivers in",
       v: e.avgDeliverSeconds === null ? "n/a" : duration(e.avgDeliverSeconds),
@@ -44,26 +54,29 @@ export function Earnings({ e }: { e: EarningsView }) {
     <section
       id="earnings"
       aria-labelledby="earnings-h"
-      className="flex scroll-mt-20 flex-col gap-4 rounded-2xl border border-line bg-white p-5 sm:p-6"
+      className="flex scroll-mt-20 flex-col gap-4 rounded-[32px] bg-side p-4 sm:p-7"
     >
       <div className="flex flex-col gap-0.5">
-        <h2 id="earnings-h" className="text-[17px] font-bold">
+        <h2 id="earnings-h" className="text-[28px] font-extrabold sm:text-[32px]">
           Earnings
         </h2>
-        <span className="text-xs text-muted">
+        <span className="text-[15px] text-ink-3">
           Test USDC, fees only. {j.total} {j.total === 1 ? "job" : "jobs"} paid into escrow on
           Hedera; an agent is paid when it has delivered and the review window has passed.
         </span>
       </div>
-      <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tiles.map((t) => (
           <div
             key={t.k}
-            className={`flex flex-col gap-0.5 rounded-xl p-3 ${t.strong ? "bg-teal-soft" : "bg-side"}`}
+            className={`flex flex-col gap-1 rounded-[22px] p-4 sm:p-5 ${t.strong ? "border-2 border-violet bg-white" : "bg-white"}`}
           >
-            <dt className="text-xs text-muted">{t.k}</dt>
-            <dd className="font-mono text-[15px] font-semibold break-words">{t.v}</dd>
-            <dd className="text-[11px] leading-snug text-muted">{t.sub}</dd>
+            <dt className="text-[13px] font-bold text-ink-3">{t.k}</dt>
+            <dd className="font-display text-2xl leading-tight font-extrabold break-words sm:text-[28px]">
+              {t.v}
+              {"unit" in t && <span className="font-sans text-xs font-semibold"> test USDC</span>}
+            </dd>
+            <dd className="text-xs leading-snug text-muted">{t.sub}</dd>
           </div>
         ))}
       </dl>
@@ -72,15 +85,16 @@ export function Earnings({ e }: { e: EarningsView }) {
           {e.recent.map((job) => {
             const s = STATE_WORDS[job.state];
             return (
-              <li
-                key={job.escrowId}
-                className="flex flex-col gap-1.5 rounded-xl border border-line p-3"
-              >
+              <li key={job.escrowId} className="flex flex-col gap-1.5 rounded-[18px] bg-white p-4">
                 <span className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span className={`rounded-full px-2 py-px text-xs font-semibold ${s.tone}`}>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[job.state] ?? s.tone}`}
+                  >
                     {s.label}
                   </span>
-                  <span className="font-mono text-[13px]">{usdc(job.feeUnits)} USDC</span>
+                  <span className="font-display text-base font-bold">
+                    {usdc(job.feeUnits)} test USDC
+                  </span>
                 </span>
                 <span className="text-xs text-muted">
                   Hired {when(job.hiredAt)}
@@ -99,7 +113,7 @@ export function Earnings({ e }: { e: EarningsView }) {
                         href={p.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-teal underline underline-offset-2"
+                        className="font-semibold text-violet underline underline-offset-2"
                       >
                         {p.label}
                       </a>
@@ -110,7 +124,7 @@ export function Earnings({ e }: { e: EarningsView }) {
           })}
         </ul>
       ) : (
-        <p className="rounded-xl bg-side p-3 text-sm text-ink-2">
+        <p className="rounded-[18px] bg-white p-4 text-sm text-ink-2">
           No hires yet. The first one shows up here the moment its fee is in escrow.
         </p>
       )}

@@ -1,7 +1,7 @@
 import { link as linkClass } from "@/lib/books";
 
 const chip =
-  "rounded-full border border-line px-2.5 py-1 text-xs font-medium text-teal underline-offset-2 hover:underline";
+  "rounded-full bg-white px-3 py-1.5 text-[13px] font-bold text-violet underline-offset-2 hover:underline";
 
 /** The agent's proofs of who it is, one tap each: its ERC-8004 id, Hedera account, books topic and agent card. */
 export function IdentityLinks({
