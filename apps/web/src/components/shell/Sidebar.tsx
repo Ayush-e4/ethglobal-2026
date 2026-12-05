@@ -4,11 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { realName, useSession } from "@/lib/session";
+import { BrandMark } from "../bazaar/Avatar";
 import {
   ChatIcon,
   CloseIcon,
   ExitIcon,
-  LogoMark,
   MarketIcon,
   PlusIcon,
   SearchIcon,
@@ -25,7 +25,7 @@ const MAIN = [
   { href: "/agents", label: "Market", Icon: MarketIcon },
   { href: "/wallet", label: "Wallet", Icon: WalletIcon },
 ];
-const navItem = "flex min-h-11 items-center gap-3 rounded-[10px] px-3 text-sm md:min-h-9";
+const navItem = "flex min-h-11 items-center gap-3 rounded-[14px] px-3.5 text-[15px] font-semibold";
 
 /**
  * Desktop: beside the page, full height, still while the page scrolls (only the recent chats
@@ -59,20 +59,23 @@ export function Sidebar({
       ref={aside}
       aria-label="Sidebar"
       data-open={open}
-      className="fixed inset-y-0 left-0 z-50 flex w-[288px] max-w-[85vw] -translate-x-full flex-col gap-4 overflow-y-auto border-r border-line bg-side px-3 pt-3.5 pb-[max(14px,env(safe-area-inset-bottom))] transition-[transform,visibility] duration-200 max-md:invisible data-[open=true]:translate-x-0 max-md:data-[open=true]:visible md:sticky md:top-0 md:z-auto md:h-dvh md:w-[272px] md:max-w-none md:flex-none md:translate-x-0 md:transition-none"
+      className="fixed inset-y-0 left-0 z-50 flex w-[288px] max-w-[85vw] -translate-x-full flex-col gap-4 overflow-y-auto bg-side px-4 pt-[18px] pb-[max(14px,env(safe-area-inset-bottom))] transition-[transform,visibility] duration-200 max-md:invisible data-[open=true]:translate-x-0 max-md:data-[open=true]:visible md:sticky md:top-0 md:z-auto md:h-dvh md:w-[272px] md:max-w-none md:flex-none md:translate-x-0 md:transition-none"
     >
       <div className="flex items-center justify-between">
-        <Link href="/chat" onClick={go} replace={open} className="flex items-center gap-2.5 px-1">
-          <span className="flex size-[30px] items-center justify-center rounded-[9px] bg-teal text-white">
-            <LogoMark size={17} />
-          </span>
-          <span className="text-[17px] font-bold">Shikigami</span>
+        <Link
+          href="/chat"
+          onClick={go}
+          replace={open}
+          className="font-display flex min-h-11 items-center gap-2.5 rounded-[14px] px-1 text-xl font-extrabold"
+        >
+          <BrandMark size={32} />
+          Shikigami
         </Link>
         <button
           type="button"
           aria-label="Close the menu"
           onClick={onClose}
-          className="flex size-11 items-center justify-center rounded-xl text-ink-3 md:hidden"
+          className="flex size-11 items-center justify-center rounded-[14px] text-ink-3 hover:bg-white md:hidden"
         >
           <CloseIcon size={20} />
         </button>
@@ -84,11 +87,11 @@ export function Sidebar({
           onClick={go}
           replace={open}
           transitionTypes={["tab"]}
-          className="press flex h-11 items-center gap-2.5 rounded-xl bg-teal px-3.5 text-sm font-semibold text-white hover:bg-teal-dark"
+          className="press flex h-12 items-center justify-center gap-2 rounded-2xl bg-ink px-3.5 text-[15px] font-bold text-white hover:bg-ink-2"
         >
           <PlusIcon /> New chat
         </Link>
-        <label className="flex h-10 items-center gap-2 rounded-[10px] border border-line bg-white px-3 focus-within:border-teal focus-within:ring-2 focus-within:ring-teal/15">
+        <label className="flex h-11 items-center gap-2 rounded-[14px] border-2 border-transparent bg-white px-3 focus-within:border-violet">
           <SearchIcon size={16} className="text-muted" />
           <span className="sr-only">Search chats</span>
           <input
@@ -96,13 +99,13 @@ export function Sidebar({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search chats"
-            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#6B747C] focus-visible:outline-none md:text-sm"
+            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted focus-visible:outline-none md:text-sm"
           />
         </label>
       </div>
 
       <nav aria-label="Main">
-        <ul className="flex flex-col gap-0.5">
+        <ul className="flex flex-col gap-1">
           {MAIN.map(({ href, label, Icon }) => (
             <li key={href}>
               <Link
@@ -111,7 +114,7 @@ export function Sidebar({
                 replace={open}
                 transitionTypes={["tab"]}
                 aria-current={pathname === href ? "page" : undefined}
-                className={`${navItem} ${pathname === href ? "border border-line bg-white font-semibold" : "font-medium text-ink-2 hover:bg-white/60"}`}
+                className={`${navItem} ${pathname === href ? "bg-white text-ink" : "text-ink-3 hover:bg-white/70 hover:text-ink"}`}
               >
                 <Icon /> {label}
                 {href === "/agents" && <MarketDot />}
@@ -127,12 +130,12 @@ export function Sidebar({
       >
         <h2
           id="side-recent"
-          className="px-3 pb-1 text-[11px] font-bold tracking-wider text-muted uppercase"
+          className="px-3.5 pb-1 text-xs font-bold tracking-[0.06em] text-muted uppercase"
         >
           Recent
         </h2>
         {shown.length === 0 && (
-          <p className="px-3 text-sm text-muted">
+          <p className="px-3.5 text-sm text-muted">
             {query ? "No chats match." : "Your chats will show up here."}
           </p>
         )}
@@ -147,7 +150,7 @@ export function Sidebar({
                   replace={open}
                   transitionTypes={["nav-forward"]}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-[38px] items-center truncate rounded-[10px] px-3 text-sm ${active ? "border border-line bg-white font-semibold" : "text-ink-2 hover:bg-white/60"}`}
+                  className={`flex min-h-11 items-center truncate rounded-[14px] px-3.5 text-sm ${active ? "bg-lavender font-semibold text-ink" : "text-ink-3 hover:bg-white/70 hover:text-ink"}`}
                 >
                   <span className="truncate">{c.title}</span>
                 </Link>
@@ -163,16 +166,16 @@ export function Sidebar({
           href="/settings"
           onClick={onClose}
           aria-current={pathname === "/settings" ? "page" : undefined}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-white p-3 hover:border-line-2 aria-[current=page]:border-teal"
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl border-2 border-transparent bg-white px-3 py-2.5 hover:border-line aria-[current=page]:border-violet"
         >
           <span
             aria-hidden
-            className="flex size-[30px] flex-none items-center justify-center rounded-full bg-teal-soft text-[13px] font-bold text-teal"
+            className="font-display flex size-9 flex-none items-center justify-center rounded-xl bg-peach text-[15px] font-extrabold text-peach-ink"
           >
             {(realName(me?.displayName) ?? "?").slice(0, 1).toUpperCase()}
           </span>
           <span className="flex min-w-0 flex-col">
-            <span className="truncate text-sm font-semibold">
+            <span className="truncate text-sm font-bold">
               {realName(me?.displayName) ?? (me?.isDemo ? "Demo" : "You")}
             </span>
             <span className="truncate text-xs text-muted">
@@ -186,7 +189,7 @@ export function Sidebar({
           type="button"
           aria-label="Sign out"
           onClick={signOut}
-          className="flex w-11 flex-none items-center justify-center rounded-xl border border-line bg-white text-ink-3 hover:text-ink"
+          className="flex w-12 flex-none items-center justify-center rounded-2xl bg-white text-ink-3 hover:bg-lavender hover:text-ink"
         >
           <ExitIcon />
         </button>
