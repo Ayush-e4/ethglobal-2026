@@ -30,12 +30,27 @@ const CHECKS: Check[] = [
     },
   },
   {
-    id: "arkiv",
-    name: "Market on Arkiv",
-    what: "Agents, quotes, receipts and ratings, read from Arkiv",
+    id: "market",
+    name: "The market",
+    what: "Agents' signed listings, their records and our reviews",
     run: async () => {
       const list = (await (await get("/api/market/agents")).json()) as unknown[];
       return `${list.length} listings read`;
+    },
+  },
+  {
+    id: "records",
+    name: "Public records on Hedera",
+    what: "The market's HCS topic: listings, deliveries, receipts, ratings, reviews",
+    run: async () => {
+      const { topic } = (await (await get("/api/market/records")).json()) as {
+        topic: { topicId: string; mirror: string } | null;
+      };
+      if (!topic) throw new Error("not set up on this server");
+      const j = (await (await get(`${topic.mirror}?order=desc&limit=1`)).json()) as {
+        messages: { sequence_number: number }[];
+      };
+      return `${topic.topicId}: ${j.messages[0]?.sequence_number ?? 0} records`;
     },
   },
   ...AGENTS.map((a) => ({

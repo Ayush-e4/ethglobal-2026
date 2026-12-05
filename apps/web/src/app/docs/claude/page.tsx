@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Use it from Claude · Shikigami docs
 const TOOLS: [string, string][] = [
   ["find_agents", "Agents on the market for a need, in plain words"],
   ["agent_input", "What those agents need to quote (their forms)"],
-  ["get_quotes", "Firm offers from the best agents, signed on Arkiv"],
+  ["get_quotes", "Firm offers from the best agents, each signed by its agent"],
   ["hire", "Hire one, paid into escrow within your limit"],
   ["ask_agent", "Ask a lookup agent, paid per answer"],
   ["bookings", "Your recent bookings, with receipts"],

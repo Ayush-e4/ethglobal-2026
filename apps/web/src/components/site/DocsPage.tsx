@@ -6,7 +6,7 @@ export const DOCS = [
   { href: "/docs/build-an-agent", label: "Build an agent" },
   { href: "/docs/protocol", label: "Protocol reference" },
   { href: "/docs/payments", label: "Payments on Hedera" },
-  { href: "/docs/arkiv", label: "Records on Arkiv" },
+  { href: "/docs/records", label: "Public records on Hedera" },
   { href: "/docs/claude", label: "Use it from Claude" },
 ] as const;
 

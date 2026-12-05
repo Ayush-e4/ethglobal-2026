@@ -22,14 +22,13 @@ const WHERE: Record<Status, (name: string) => [string, string]> = {
 
 /**
  * The payment, as a receipt: what was paid (trip price + the agent's fee, at testnet scale),
- * where the money is now, and the proof: the transaction on HashScan and the agent's signed
- * offer on Arkiv.
+ * where the money is now, and the proof: the transaction on HashScan. (Its records on the
+ * market's public topic are on the booking's receipt page.)
  */
 export function PaymentReceipt(p: {
   feeUnits: string;
   priceUnits: string | null;
   payTx: string | null;
-  offerUrl: string | null;
   status: Status;
   name: string;
 }) {
@@ -51,18 +50,11 @@ export function PaymentReceipt(p: {
         {p.priceUnits ? " · testnet scale, ₹1 = 0.000001 USDC" : ""}
       </span>
       <span className={`font-semibold ${tone}`}>{where}</span>
-      {(p.payTx || p.offerUrl) && (
+      {p.payTx && (
         <span className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5">
-          {p.payTx && (
-            <a className={link} href={hashscanTx(p.payTx)} target="_blank" rel="noreferrer">
-              View on HashScan ↗
-            </a>
-          )}
-          {p.offerUrl && (
-            <a className={link} href={p.offerUrl} target="_blank" rel="noreferrer">
-              Signed offer on Arkiv ↗
-            </a>
-          )}
+          <a className={link} href={hashscanTx(p.payTx)} target="_blank" rel="noreferrer">
+            View on HashScan ↗
+          </a>
         </span>
       )}
     </section>

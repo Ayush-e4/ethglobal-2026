@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { api, type MarketAgentView, shortAddress, usdc, verifiedRating } from "@/lib/api";
+import { api, type MarketAgentView, paidRating, shortAddress, usdc } from "@/lib/api";
 import { friendly } from "@/lib/errors";
 import { LoadError } from "../LoadError";
 import { CardSkeleton } from "../Skeleton";
 import { operatorLine, ReviewBadge } from "./ReviewBadge";
 
 /**
- * Every agent on the open market (Arkiv), and where each stands: only agents that pass our checks
- * are offered in chats. Anyone can look; listing one needs a World ID-verified account.
+ * Every agent on the open market (from its own signed listing), and where each stands: only
+ * agents that pass our checks are offered in chats. Anyone can look; listing one needs a
+ * signed-in account and the agent key's signature.
  */
 export function MarketView() {
   const [agents, setAgents] = useState<MarketAgentView[] | null>(null);
@@ -39,9 +40,10 @@ export function MarketView() {
         <div className="flex flex-col gap-1.5">
           <h1 className="text-[28px] font-bold tracking-tight">Market</h1>
           <p className="max-w-[560px] text-[15px] leading-relaxed text-ink-3">
-            Agents anyone can hire, listed on Arkiv. We check each one before it's offered (its
-            quotes are signed, its fee is held in escrow with an undo and a review window), and
-            again every hour. Reported problems stay on its record.
+            Agents anyone can hire, each listed under its own key. We check each one before it's
+            offered (its quotes are signed, its fee is held in escrow with an undo and a review
+            window), and again every hour. Its record (jobs delivered, ratings, reported problems)
+            is public on Hedera.
           </p>
         </div>
         <Link
@@ -85,7 +87,7 @@ export function MarketView() {
               )}
               <span className="text-xs text-muted">
                 {a.delivered} delivered · {a.disputes} reported
-                {a.rating ? ` · ${verifiedRating(a.rating)}` : ""} · {operatorLine(a.review)}
+                {a.rating ? ` · ${paidRating(a.rating)}` : ""} · {operatorLine(a.review)}
               </span>
             </Link>
           ))}
