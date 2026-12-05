@@ -19,7 +19,9 @@ export interface EscrowTiming {
 
 const UNDO_SLACK = 30; // clocks (Hedera's, ours) and the time between settling and booking
 const LOOKUP_UNDO_SLACK = 10; // a lookup has no undo: the answer is returned right after settling
-const DELIVER_SLACK = 5;
+// The buyer signs deliverBy from its own clock before paying; the contract sets startsAt when the
+// payment settles, seconds later. An honest escrow's window is short by that settle time.
+const DELIVER_SLACK = 120;
 const REVIEW_MAX_FACTOR = 4; // a longer review only delays our pay: allowed up to this many times
 
 /** Why these terms are not the ones offered, or null when they are. `lookup`: no undo at all. */

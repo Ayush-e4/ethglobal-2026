@@ -26,7 +26,12 @@ describe("escrow terms against what the agent offered", () => {
 
   it("refuses a delivery window shorter than offered (deliverBy just after startsAt)", () => {
     expect(check({ deliverBy: ok.startsAt + 1n })).toMatch(/delivery window/);
-    expect(check({ deliverBy: ok.startsAt + 1700n })).toMatch(/delivery window/);
+    expect(check({ deliverBy: ok.startsAt + 1600n })).toMatch(/delivery window/);
+  });
+
+  it("accepts an honest escrow whose window is short by the time it took to settle", () => {
+    // the buyer signed deliverBy from its clock; Hedera set startsAt ~60 s later
+    expect(check({ deliverBy: ok.startsAt + 1800n - 60n })).toBeNull();
   });
 
   it("refuses a shorter review, and an absurdly longer one", () => {
