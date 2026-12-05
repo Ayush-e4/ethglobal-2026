@@ -4,7 +4,7 @@ import { offerSigned } from "@app/records";
 import { type Hex, keccak256, parseEther, toHex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { describe, expect, it, vi } from "vitest";
-import type { PaidJob } from "../jobs/types";
+import { type PaidJob, StillPending } from "../jobs/types";
 import { JobWorker } from "../jobs/worker";
 import { JsonStore } from "../store";
 import { swapApp } from "./app";
@@ -52,6 +52,8 @@ function setup(chainOver: Partial<SwapChain> = {}) {
   const jobs = new JsonStore<PaidJob>(`${dir}/j.json`);
   const results = new JsonStore<SwapResult>(`${dir}/r.json`);
   const chain = fakeChain(chainOver);
+  let nowS = 1_000_000;
+  const setNow = (n: number) => void (nowS = n);
   const registry = {
     getEscrow: vi.fn(async () => ({ state: "held", mandateId: BigInt(1) })),
     markDelivered: vi.fn(async () => ({ transactionHash: "0xdelivered" })),
@@ -64,7 +66,7 @@ function setup(chainOver: Partial<SwapChain> = {}) {
     market,
     jobs,
     quotes,
-    supplier: swapSupplier({ chain, results, deadlineSeconds: 300, now: () => 1_000_000 }),
+    supplier: swapSupplier({ chain, results, deadlineSeconds: 300, now: () => nowS }),
   });
   const app = swapApp({
     config,
@@ -95,7 +97,7 @@ function setup(chainOver: Partial<SwapChain> = {}) {
       startsAt: 0,
     });
   };
-  return { app, quote, hold, quotes, jobs, results, chain, registry, market, worker };
+  return { app, quote, hold, quotes, jobs, results, chain, registry, market, worker, setNow };
 }
 
 describe("Swap: the quote", () => {
@@ -209,6 +211,51 @@ describe("Swap: the job", () => {
     expect(t.chain.swap).not.toHaveBeenCalled();
     expect(t.registry.refund).toHaveBeenCalledOnce();
     expect(t.jobs.get(ESCROW)?.note).toMatch(/too little ETH/);
+  });
+
+  it("keeps the job pending, never refunding, while a sent swap is not mined", async () => {
+    const t = setup({ receipt: vi.fn(async () => ({ status: "pending" as const })) });
+    await t.hold();
+    await expect(t.worker.process(ESCROW)).rejects.toBeInstanceOf(StillPending);
+    t.setNow(1_000_000 + 300 + 100); // past the deadline, inside the margin
+    await expect(t.worker.process(ESCROW)).rejects.toBeInstanceOf(StillPending);
+    expect(t.registry.refund).not.toHaveBeenCalled();
+    expect(t.chain.swap).toHaveBeenCalledOnce();
+    expect(t.jobs.get(ESCROW)?.status).toBe("booking");
+  });
+
+  it("refunds a swap that never landed only after its deadline and margin", async () => {
+    const t = setup({ receipt: vi.fn(async () => ({ status: "pending" as const })) });
+    await t.hold();
+    await expect(t.worker.process(ESCROW)).rejects.toBeInstanceOf(StillPending);
+    t.setNow(1_000_000 + 300 + 121);
+    await t.worker.process(ESCROW);
+    expect(t.registry.refund).toHaveBeenCalledOnce();
+    expect(t.jobs.get(ESCROW)?.note).toMatch(/never landed/);
+  });
+
+  it("does not refund a report on a swap that landed (tokens and refund), and says why", async () => {
+    const t = setup();
+    await t.hold();
+    await t.worker.process(ESCROW);
+    t.registry.getEscrow.mockResolvedValue({ state: "disputed", mandateId: BigInt(1) });
+    const r = await t.worker.onDispute(ESCROW, "wrong details");
+    expect(r.outcome).toBe("declined");
+    expect(t.registry.refund).not.toHaveBeenCalled();
+    expect(t.jobs.get(ESCROW)?.status).toBe("delivered");
+    expect(t.jobs.get(ESCROW)?.note).toMatch(/Reported, not refunded: the swap landed/);
+    const http = await t.app.request(`/jobs/${ESCROW}/dispute`, { method: "POST" });
+    expect(http.status).toBe(200);
+    expect(t.registry.refund).not.toHaveBeenCalled();
+  });
+
+  it("still refunds a report when the swap never happened", async () => {
+    const t = setup();
+    await t.hold();
+    t.registry.getEscrow.mockResolvedValue({ state: "disputed", mandateId: BigInt(1) });
+    const r = await t.worker.onDispute(ESCROW, "x");
+    expect(r.outcome).toBe("refunded");
+    expect(t.registry.refund).toHaveBeenCalledOnce();
   });
 
   it("never sends a second swap when a job is retried", async () => {

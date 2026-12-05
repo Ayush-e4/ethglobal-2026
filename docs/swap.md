@@ -40,8 +40,21 @@ address, an amount over the cap, an unknown token or a pair with no pool, and **
    agent's `bookingId`). The job shows the tx hash and `https://sepolia.etherscan.io/tx/<hash>`;
    `GET /jobs/:id/result` has the hash, the amount received and the block.
 5. A swap that can't be funded, reverts, or can't be sent (the price moved past the floor) throws,
-   and the worker refunds the escrow. A swap can't be undone: a buyer's report refunds the fee
-   only.
+   and the worker refunds the escrow.
+6. **A sent swap is never refunded while it might still land.** The receipt wait does not give up
+   into a refund: if the transaction isn't mined yet (or the node isn't answering) the job stays
+   `booking` and is re-checked every 20 s. Only after the swap's router deadline plus a 2 minute
+   margin (a late transaction reverts on chain) with still no receipt is it counted as never
+   landed, and the fee refunded.
+
+## Reports on a swap
+
+A swap can't be undone and the buyer keeps the tokens, so **a buyer's report does not refund a
+swap that landed** (or one that may still land). The agent records "Reported, not refunded" on
+the job, answers `outcome: "declined"`, and the escrow stays **disputed**: it is never paid to the
+agent, and only the buyer can `release` it (the contract has no timeout for a disputed escrow).
+A report on a swap that never happened (nothing sent, or it reverted) still refunds. Other agents
+are unchanged: bookings are cancelled then refunded; Browse and Scout (informational) refund.
 
 ## Uniswap contracts (Ethereum Sepolia, chain 11155111)
 
