@@ -18,6 +18,9 @@ describe("reading the number a condition compares", () => {
     });
     expect(readValue(priced(2950), "price").value).toBe(2950);
     expect(readValue(priced(2950), null).value).toBe(2950);
+    // Another agent names the same number differently: "Price" still finds "TWAP price".
+    const twap = { title: "t", lines: [{ label: "TWAP price", value: "1 WETH = 1,341.90 USDC" }] };
+    expect(readValue(twap, "Price").value).toBe(1341.9);
     const odd = { title: "t", lines: [{ label: "Rate", value: "about 0.00001234 BTC" }] };
     expect(readValue(odd, "Rate").value).toBe(0.00001234);
   });

@@ -23,8 +23,12 @@ export function readValue(
   field: string | null,
 ): { value: number | null; text: string } {
   const want = field?.trim().toLowerCase();
+  const label = (l: { label: string }) => l.label.trim().toLowerCase();
+  // The exact label, else one that contains it ("Price" reads "TWAP price": agents name the same
+  // number differently). A field no line matches reads nothing, rather than the wrong number.
   const line = want
-    ? answer.lines.find((l) => l.label.trim().toLowerCase() === want)
+    ? (answer.lines.find((l) => label(l) === want) ??
+      answer.lines.find((l) => label(l).includes(want) || want.includes(label(l))))
     : answer.lines[0];
   if (!line) return { value: null, text: answer.title };
   const right = line.value.includes("=") ? line.value.slice(line.value.lastIndexOf("=") + 1) : "";
