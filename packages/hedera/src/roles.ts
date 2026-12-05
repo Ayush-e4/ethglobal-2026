@@ -25,8 +25,8 @@ export const ROLES = {
   },
   logWriter: {
     env: "LOG_WRITER",
-    job: "Writes entries to the public log (an HCS topic)",
-    cannot: "Delete or edit the log (nobody can: the topic has no admin key), or pay anyone",
+    job: "Writes entries to the public topics on HCS: the spend log and the market's records",
+    cannot: "Delete or edit them (nobody can: the topics have no admin key), or pay anyone",
   },
 } as const;
 
