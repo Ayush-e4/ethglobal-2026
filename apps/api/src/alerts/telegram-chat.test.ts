@@ -1,7 +1,9 @@
 import type { Card } from "@app/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { turnRunner } from "../brain/turns/runner";
 import type { ConciergeInput } from "../brain/types";
+import { chatStore } from "../chats/store";
 import type { Db } from "../db/client";
 import { alertChannels, chats, messages, users } from "../db/schema";
 import { testDb } from "../test/db";
@@ -34,7 +36,7 @@ const QUOTES: Card = {
   ],
 };
 
-async function setup(o: { cards?: Card[] } = {}) {
+async function setup(o: { cards?: Card[]; shared?: boolean } = {}) {
   const db: Db = await testDb();
   const calls: Call[] = [];
   const fetchImpl = (async (url: string, init: { body: string }) => {
@@ -57,16 +59,19 @@ async function setup(o: { cards?: Card[] } = {}) {
     return reply;
   });
   const travellers = travellerService(db);
+  // The app's runner, when the test shares it with the web side (as index.ts does).
+  const turns = o.shared ? turnRunner({ db, concierge, log: () => {} }) : undefined;
   const chat = telegramChat({
     db,
     t,
     concierge,
+    turns,
     appOrigin: "http://localhost:3000",
     travellers,
     log: () => {},
   });
   const sent = (method: string) => calls.filter((c) => c.method === method);
-  return { db, user, calls, sent, chat, asked, concierge, travellers };
+  return { db, user, calls, sent, chat, asked, concierge, travellers, turns };
 }
 
 describe("the concierge in Telegram", () => {
@@ -182,6 +187,35 @@ describe("the concierge in Telegram", () => {
     expect(await db.select().from(chats)).toHaveLength(1); // one conversation, not two
     const rows = await db.select().from(messages).orderBy(messages.createdAt);
     expect(rows.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant"]);
+  });
+
+  it("shares the chat's queue with the web: a reply running there makes Telegram wait", async () => {
+    const { db, user, chat, sent, asked, concierge, turns } = await setup({ shared: true });
+    await chat.turn("42", "first"); // makes the Shikigami chat
+    const [c] = await db.select().from(chats);
+    if (!c || !turns) throw new Error("no chat");
+    let open = () => {};
+    const held = new Promise<void>((r) => {
+      open = r;
+    });
+    concierge.mockImplementationOnce(async () => {
+      await held;
+      return { text: "From the app.", cards: [] };
+    });
+    const { turn: web } = await turns.submit({
+      user,
+      chatId: c.id,
+      text: "asked in the app",
+      save: () => chatStore(db).add(c.id, "user", "asked in the app"),
+    });
+    const fromTelegram = chat.turn("42", "asked in Telegram");
+    const queued = "Got it: I'll answer that right after the reply I'm on.";
+    await vi.waitFor(() => expect(sent("sendMessage").map((x) => x.body.text)).toContain(queued));
+    expect(asked).toEqual(["first"]);
+    open();
+    expect((await web.finished).state).toBe("done");
+    await fromTelegram;
+    expect(asked).toEqual(["first", "asked in Telegram"]);
   });
 });
 
