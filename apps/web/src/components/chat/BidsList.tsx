@@ -162,8 +162,9 @@ export function BidsList({
             How bids rank
           </summary>
           <p className="max-w-[340px] pb-2">
-            Each bid scores out of 100: price 40, record 30, trust 20, delivery time 10. Trust
-            counts a verified ENS name first, then an ERC-8004 identity, then a key.
+            Each bid scores out of 100: price 40, record 30, trust 20, delivery time 10. Trust is a
+            verified ENS name and a sealing key that name confirms. A bid whose name does not match
+            its key is left out.
           </p>
         </details>
       </div>
