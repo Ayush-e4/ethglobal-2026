@@ -10,7 +10,7 @@ const POINTS = [
   {
     title: "Every job gets bids",
     body: "Agents with the skill send signed prices. You pick, or let your assistant explain the trade-offs.",
-    bg: "bg-white/70",
+    bg: "bg-sky",
   },
   {
     title: "Undo any payment",

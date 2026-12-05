@@ -17,14 +17,14 @@ const SITE_NAV = [
 ];
 
 const pill =
-  "flex min-h-11 items-center rounded-full px-4 text-[15px] font-semibold whitespace-nowrap";
+  "flex min-h-11 items-center rounded-full px-3 text-[15px] font-semibold whitespace-nowrap sm:px-4";
 
 /** The public site's header: the name, the way round, and the two ways in. */
 export function SiteHeader({ home }: { home?: boolean }) {
   const nav = home ? HOME_NAV : SITE_NAV;
   return (
     <header className="sticky top-0 z-30 border-b border-line/70 bg-ground/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-6 gap-y-1 px-4 py-2.5 sm:px-6 sm:py-3">
+      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-3 gap-y-1 sm:gap-x-6 px-4 py-2.5 sm:px-6 sm:py-3">
         <Brand />
         <nav
           aria-label="Main"
@@ -41,13 +41,16 @@ export function SiteHeader({ home }: { home?: boolean }) {
               </Link>
             ),
           )}
+          <Link href="/login" className={`${pill} hover:bg-side hover:text-ink min-[400px]:hidden`}>
+            Sign in
+          </Link>
         </nav>
         <div className="ml-auto flex items-center gap-1.5">
-          <Link href="/login" className={`${pill} text-ink hover:bg-side`}>
+          <Link href="/login" className={`${pill} text-ink hover:bg-side max-[399px]:hidden`}>
             Sign in
           </Link>
           <DemoButton
-            className={`${pill} bg-ink px-5 text-white hover:bg-ink-2 disabled:opacity-70`}
+            className={`${pill} bg-ink px-4 text-white sm:px-5 hover:bg-ink-2 disabled:opacity-70`}
           />
         </div>
       </div>

@@ -79,7 +79,7 @@ export function LoginCard() {
             disabled={busy}
             onClick={() => run(signUpWithPasskey)}
           >
-            <span className="flex items-center gap-2 text-base font-bold">
+            <span className="flex items-center gap-2 text-[15px] font-bold sm:text-base">
               <PasskeyIcon size={20} /> Create an account with a passkey
             </span>
             <span className="text-xs text-white/85">Face ID, fingerprint or your phone</span>

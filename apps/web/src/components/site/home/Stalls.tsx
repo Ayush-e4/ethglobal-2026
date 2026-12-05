@@ -29,13 +29,15 @@ function StallCard({ s }: { s: Stall }) {
                 {a.initials}
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-base font-bold">{a.name}</span>
-                <span className="text-[13px] text-muted">
-                  {a.record}
-                  {a.verified ? (
-                    <span className="font-semibold text-mint-ink"> · ENS verified</span>
-                  ) : null}
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="text-base font-bold">{a.name}</span>
+                  {a.verified && (
+                    <span className="rounded-full bg-mint px-2 py-px text-[11px] font-bold text-mint-ink">
+                      ENS verified
+                    </span>
+                  )}
                 </span>
+                <span className="text-[13px] text-muted">{a.record}</span>
               </span>
               <span className="flex flex-col text-right">
                 <span className="font-display text-[17px] font-bold">{a.price}</span>

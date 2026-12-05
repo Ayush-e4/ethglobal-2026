@@ -24,7 +24,11 @@ export function Band({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={label} className={`scroll-mt-20 ${className}`}>
+    <section
+      id={id}
+      aria-labelledby={label}
+      className={`scroll-mt-28 md:scroll-mt-20 ${className}`}
+    >
       <div className={`mx-auto max-w-[1240px] px-4 py-16 sm:px-6 md:py-28 ${inner}`}>
         {children}
       </div>
