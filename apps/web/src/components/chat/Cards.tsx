@@ -4,7 +4,6 @@ import type { Card } from "@app/shared";
 import { shortAddress, usdc, verifiedRating } from "@/lib/api";
 import { AnswerCard } from "./AnswerCard";
 import { HireCard } from "./HireCard";
-import { HumanCard } from "./HumanCard";
 import { LimitCard } from "./LimitCard";
 import { QuotesCard } from "./QuotesCard";
 import { TravellerCard } from "./TravellerCard";
@@ -43,8 +42,6 @@ export function CardView({ card, ctx }: { card: Card; ctx: CardCtx }) {
       return <HireCard card={card} ctx={ctx} />;
     case "limit":
       return <LimitCard card={card} ctx={ctx} />;
-    case "human":
-      return <HumanCard card={card} ctx={ctx} />;
     case "traveller":
       return <TravellerCard card={card} ctx={ctx} />;
     case "sources":

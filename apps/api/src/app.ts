@@ -34,7 +34,6 @@ import { walletLimitRoutes } from "./wallet/limits-routes";
 import type { WalletApprovals } from "./wallet/ops";
 import { walletRoutes } from "./wallet/routes";
 import type { WalletService } from "./wallet/service";
-import { approvalRoutes } from "./world/approval-routes";
 import type { WorldBonus } from "./world/bonus";
 import type { WorldChecks } from "./world/checks";
 import { ratingRoutes } from "./world/rating-routes";
@@ -62,11 +61,10 @@ export type AppOptions = {
   cards?: CardIssuerService; // the (mock) issuer of agents' one-time cards
   replyReadyAfterMs?: number; // how long a reply must take to be worth it (tests: 0)
   mirrorReply?: MirrorReply; // a reply made in the app, shown in the chat's Telegram chat too
-  // World ID: "prove you're a person", for the bonus and to approve hires from `minFeeUnits`
+  // World ID: "prove you're a person", for the bonus
   world?: {
     checks: WorldChecks | null;
     bonus: WorldBonus;
-    minFeeUnits: bigint;
     ratings?: WorldRatings | null; // verified people's ratings of agents, posted to Arkiv
   };
 };
@@ -95,7 +93,6 @@ export function createApp(o: AppOptions) {
   if (o.travellers) app.route("/", travellerRoutes(db, o.travellers));
   if (wallets) app.route("/", walletRoutes(db, wallets));
   if (wallets && o.world) app.route("/", worldRoutes(db, { ...o.world, wallets }));
-  if (o.world) app.route("/", approvalRoutes(db, o.world.checks, o.world.minFeeUnits));
   if (o.world?.ratings) app.route("/", ratingRoutes(db, o.world.ratings, o.world.checks));
   if (wallets && o.approvals)
     app.route("/", deviceRoutes(db, { wallets, approvals: o.approvals, links }));

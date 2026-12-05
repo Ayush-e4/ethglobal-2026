@@ -5,7 +5,7 @@ import type { JsonStore } from "../store";
 import { type InrRate, rupees } from "./fx";
 import type { FlightQuote } from "./types";
 
-const QUOTE_SECONDS = 600; // 10 min: long enough for a Face ID limit or a World ID approval in between
+const QUOTE_SECONDS = 600; // 10 min: long enough for a Face ID limit (and choosing who it's for) in between
 const minutes = (o: FlightOffer) => o.legs.reduce((n, l) => n + l.minutes, 0);
 /** The same flights at the same price are one choice, however many fare codes they come in. */
 const same = (o: FlightOffer) => `${o.legs.map((l) => l.flights.join("+")).join("/")}:${o.total}`;

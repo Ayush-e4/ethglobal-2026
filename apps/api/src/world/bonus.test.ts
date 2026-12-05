@@ -54,7 +54,7 @@ async function setup(o: { perDay?: number; giftFails?: boolean; noWorld?: boolea
     },
     concierge: async () => ({ text: "", cards: [] }),
     wallets,
-    world: { checks, bonus, minFeeUnits: 50_000n },
+    world: { checks, bonus },
   });
   /** A signed-in account; a passkey account with its wallet ready, unless it's a demo. */
   const account = async (isDemo = false) => {

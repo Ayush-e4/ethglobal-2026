@@ -32,9 +32,7 @@ import { hederaWalletChain } from "./wallet/chain";
 import { loadWalletConfig } from "./wallet/config";
 import { walletApprovals } from "./wallet/ops";
 import { walletService } from "./wallet/service";
-import { startSpendApproval } from "./world/approval-routes";
 import { loadBonusOptions, worldBonus } from "./world/bonus";
-import { humanCheckpoint, loadCheckpointOptions } from "./world/checkpoint";
 import { worldChecks } from "./world/checks";
 import { loadWorldConfig, worldClient } from "./world/oidc";
 import { onWorldVerified } from "./world/on-verified";
@@ -70,7 +68,6 @@ const ratings = process.env.RATINGS_SECRET
 const checks = worldCfg
   ? worldChecks(db, worldClient(worldCfg), onWorldVerified({ bonus, ratings }))
   : null;
-const { minFeeUnits } = loadCheckpointOptions();
 // Passkey accounts pay from their own Face ID wallet; demo accounts from the demo wallet.
 // Saved travellers: who each booking is for (private; sent only to the agent hired).
 const travellers = travellerService(db);
@@ -80,7 +77,6 @@ const disputes = arkivDisputes(db, platform);
 const { market, reviews } = marketplace(db, platform, config.appOrigin);
 const hiring = hiringService(db, loadHiringConfig(), (id) => wallets.get(id, false), {
   guest: travellers.gate(),
-  human: checks ? humanCheckpoint(checks, minFeeUnits) : undefined,
   async onDispute(hire, reason, outcome) {
     await disputes.onDispute(hire, reason, outcome);
     void reviews.onDispute(hire.quoteKey).catch(() => {});
@@ -154,11 +150,6 @@ const tgChat = telegramChat({
   t: alerts,
   concierge,
   appOrigin: config.appOrigin,
-  approve: checks
-    ? (userId, chatId, quoteKey) =>
-        startSpendApproval(db, checks, minFeeUnits, userId, chatId, quoteKey)
-    : undefined,
-  check: checks ? (id, userId) => checks.get(id, userId) : undefined,
   travellers,
 });
 startTelegramBot(alerts, (line) => console.error(line), {
@@ -179,7 +170,7 @@ const app = createApp({
   walletChain,
   approvals,
   demoToken: process.env.DEMO_TOKEN || undefined,
-  world: { checks, bonus, minFeeUnits, ratings },
+  world: { checks, bonus, ratings },
   travellers,
   alerts,
   tools,

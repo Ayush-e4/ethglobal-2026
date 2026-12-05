@@ -8,7 +8,6 @@ import type { Db } from "../db/client";
 import { type Hire, hires, type Limit, quotes, type User } from "../db/schema";
 import { inPersonPayer } from "../inperson/pay";
 import { type Guest, type GuestGate, guestFor } from "../travellers/service";
-import type { HumanGate } from "../world/checkpoint";
 import { cancelBooking } from "./cancel-booking";
 import { demoCapsAllow } from "./caps";
 import type { HiringConfig } from "./config";
@@ -45,12 +44,10 @@ export function hiringService(
   ownWallet?: OwnWallet,
   gates: {
     guest?: GuestGate; // who it's for: the chat's chosen traveller (asked first)
-    human?: HumanGate; // larger hires: a person approves with World ID
     onDispute?: DisputeHook; // a reported problem, for the public record
     onPaid?: (receipt: Receipt) => void; // every payment, for the public record (Arkiv)
   } = {},
 ) {
-  const { human } = gates;
   const registry = new MandateClient(cfg.registry);
   const ids = new HederaIds(cfg.mirrorUrl);
   const concierge = privateKeyToAccount(cfg.conciergeKey);
@@ -96,13 +93,6 @@ export function hiringService(
           summary: quote.summary,
         })) ?? TEST_TRAVELLER;
       const sent = guestFor(guest, quote.guestFields ?? []); // only what this agent needs
-      const approval = await human?.(user, chatId, {
-        key: quoteKey,
-        agentName: quote.agentName,
-        agentAddress: quote.agentAddress,
-        feeUnits: total, // fee + trip price: an expensive stay needs a person too
-        summary: quote.summary,
-      });
       const payee = quote.agentAddress as `0x${string}`;
       let own: Limit | null = null;
       if (!demo) {
@@ -122,8 +112,6 @@ export function hiringService(
           });
       }
 
-      if (approval && !(await approval.use()))
-        throw new HireError("That World ID approval was already used. Ask to book it again.");
       const [hire] = await db
         .insert(hires)
         .values({
