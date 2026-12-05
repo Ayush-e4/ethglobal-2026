@@ -22,6 +22,42 @@ export interface SubHire {
   tone: "now" | "done" | "bad";
   proofs: { label: string; url: string }[];
 }
+/** How an agent buys, from its own signed decision lines (absent from an older API). */
+export interface BuyingView {
+  decisions: {
+    id: string;
+    at: number;
+    skill: string;
+    description: string;
+    asked: { name: string; priceUnits: string; eligible: boolean; note: string | null }[];
+    chosen: { name: string; priceUnits: string } | null;
+    savedUnits: string;
+    hashscan: string;
+  }[];
+  decisionCount: number;
+  savedUnits: string;
+  pricedJobs: {
+    job: string | null;
+    at: number;
+    feeUnits: string;
+    expectedCostUnits: string;
+    expectedMarginUnits: string;
+    actual: { revenueUnits: string; costUnits: string; marginUnits: string } | null;
+  }[];
+}
+
+/**
+ * The margin per job, in USDC units: the real one (its fee booked, its costs paid) for the jobs
+ * that have one, else what it priced in. Null before it has priced a job.
+ */
+export function marginPerJob(b: BuyingView): { units: number; real: boolean } | null {
+  const real = b.pricedJobs.filter((j) => j.actual);
+  const rows = real.length ? real : b.pricedJobs;
+  if (rows.length === 0) return null;
+  const sum = rows.reduce((n, j) => n + Number(j.actual?.marginUnits ?? j.expectedMarginUnits), 0);
+  return { units: sum / rows.length, real: real.length > 0 };
+}
+
 export interface BooksView {
   topic: { id: string; hashscan: string };
   totals: {
@@ -41,6 +77,7 @@ export interface BooksView {
     builder: boolean;
   }[];
   subHires?: SubHire[]; // absent from an older API
+  buying?: BuyingView; // absent from an older API
   reconciliation: { lines: number; decisions: number; rejectedMessages: number; ok: boolean };
   lines: BooksLine[];
 }

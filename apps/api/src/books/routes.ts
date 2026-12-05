@@ -2,6 +2,7 @@ import { type Books, summarize } from "@app/records";
 import { Hono } from "hono";
 import { isAddress } from "viem";
 import { type PublicReadOptions, publicRead } from "../net/public-read";
+import { buying } from "./buying";
 import type { BooksLine, BooksReader } from "./reader";
 import { subHires } from "./subhires";
 
@@ -71,6 +72,7 @@ export function booksView(
     totals: { ...totals, outsideRevenueUnits: outside.toString() },
     revenueByPayer,
     subHires: subHires(read.lines, c.hashscanUrl),
+    buying: buying(read.lines, totals.jobs, (l) => tx(c.hashscanUrl, l.timestamp)),
     reconciliation: {
       lines: read.lines.length,
       moneyLines: money.length,
@@ -96,6 +98,8 @@ export function booksView(
       description: l.record.description,
       counterparty: l.record.counterparty ?? null,
       inference: l.record.inference ?? null,
+      procurement: l.record.procurement ?? null,
+      pricing: l.record.pricing ?? null,
       payment: l.record.tx ? { tx: l.record.tx, hashscan: tx(c.hashscanUrl, l.record.tx) } : null,
       hcs: {
         seq: l.seq,

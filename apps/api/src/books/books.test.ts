@@ -196,6 +196,62 @@ describe("GET /market/agents/:address/books", () => {
   });
 });
 
+describe("how the agent buys", () => {
+  it("reads procurement decisions and the pricing of each job from the signed lines", async () => {
+    const extra = [];
+    const lines = [
+      {
+        id: "proc-1111-aa",
+        procurement: {
+          skill: "uniswap-price",
+          asked: [
+            { name: "Uniswap Price", priceUnits: "2000", eligible: true },
+            { name: "Uniswap TWAP", priceUnits: "1500", eligible: true },
+          ],
+          chosen: { name: "Uniswap TWAP", priceUnits: "1500" },
+          savedUnits: "500",
+        },
+      },
+      {
+        id: "price-1111",
+        pricing: { feeUnits: "16000", expectedCostUnits: "4000", marginUnits: "12000" },
+      },
+    ];
+    for (const l of lines) {
+      const { record, signature } = await signBooksLine(scout, {
+        ...base,
+        kind: "decision" as const,
+        category: "agent" as const,
+        amountUnits: "0",
+        ...l,
+      });
+      extra.push(booksMessage(record, signature));
+    }
+    const res = await app(await topicWith(extra)).request(`/market/agents/${scout.address}/books`);
+    const b = (await res.json()) as ReturnType<typeof booksView>;
+    expect(b.buying).toMatchObject({ decisionCount: 1, savedUnits: "500" });
+    expect(b.buying.decisions[0]).toMatchObject({
+      skill: "uniswap-price",
+      chosen: { name: "Uniswap TWAP", priceUnits: "1500" },
+      savedUnits: "500",
+    });
+    expect(b.buying.decisions[0]?.hashscan).toMatch(/transaction\/1800000000\./);
+    // job 1111's fee was booked as revenue (20000) with 400 of costs, so its real margin is known
+    expect(b.buying.pricedJobs[0]).toMatchObject({
+      feeUnits: "16000",
+      expectedMarginUnits: "12000",
+      actual: { revenueUnits: "20000", costUnits: "400", marginUnits: "19600" },
+    });
+    expect(b.reconciliation.ok).toBe(true);
+  });
+
+  it("is empty for an agent that never shopped", async () => {
+    const res = await app(await topicWith()).request(`/market/agents/${scout.address}/books`);
+    const b = (await res.json()) as ReturnType<typeof booksView>;
+    expect(b.buying).toEqual({ decisions: [], decisionCount: 0, savedUnits: "0", pricedJobs: [] });
+  });
+});
+
 describe("the books read is limited per visitor", () => {
   it("refuses a visitor who asks too often, and serves a repeat from memory", async () => {
     const reader = booksReader({

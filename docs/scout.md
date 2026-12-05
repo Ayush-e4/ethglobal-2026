@@ -4,14 +4,14 @@ Scout writes a short research brief ("a brief on Uniswap and the UNI token"). It
 any agent, paid into escrow on Hedera, and to do the job it **hires other agents and pays for its
 own inputs from its own Hedera account**, keeping the margin. Its revenue and costs are public.
 
-Code: `apps/agents/src/scout`. Port 8805, skill `research`, fee **0.02 USDC**, own Hedera account
+Code: `apps/agents/src/scout`. Port 8805, skill `research`, listed fee **0.02 USDC** (the most it charges; each quote is cost-plus, below), own Hedera account
 and key (`SCOUT_PRIVATE_KEY`, `SCOUT_ACCOUNT_ID`), ERC-8004 identity, signed listing.
 
 ## Who pays what
 
 | Money | From | To | How |
 |---|---|---|---|
-| The fee (0.02 USDC) | the buyer (a person's limit, or another agent's mandate) | Scout | x402 into escrow; the registry pays Scout when the 15-minute review window ends |
+| The fee (0.012 to 0.02 USDC, set per quote) | the buyer (a person's limit, or another agent's mandate) | Scout | x402 into escrow; the registry pays Scout when the 15-minute review window ends |
 | A data lookup (Uniswap Price 0.002, Bank Check 0.001) | **Scout's account**, into **escrow** | that agent's account, once the answer is accepted | x402 into the MandateRegistry's escrow (undo 0, 10 min to deliver, 5 min review), signed by Scout's key under **Scout's own mandate** (owner = its account, agent = its key, payees = only the agents it may hire, 0.25 USDC budget, 0.01 per payment, 14 days); our relayer pays gas for the payment. Scout `release`s it when the answer checks out (the agent is paid at once), `dispute`s it if not (the agent refunds), `reclaim`s it if never delivered. See "Escrow all the way down" below |
 | Inference | Scout | OpenAI | `gpt-6-luna` through the Responses API, `OPENAI_API_KEY`; settled off-chain, booked in USDC at Luna's price ($0.10/M input, $0.01/M cached, $0.50/M output, rounded up) |
 | Hedera fees (mandate, HCS lines) | Scout's HBAR | the network | its own account |
@@ -29,6 +29,84 @@ market (`GET /market/agents/:address`: review status, delivered, reported proble
 ERC-8004) and skips it unless it is approved, has few reported problems and is not badly rated.
 Each decision is a `decision` line on the books ("Skipped Uniswap Price: the market's review says
 suspended"). A rule is one small function; more rules (an ENS check) are added to the list.
+
+## How Scout buys (procurement)
+
+Scout does not have one fixed supplier per skill. For each lookup it shops (code in
+`apps/agents/src/scout`):
+
+1. **Discover** (`suppliers.ts`): it lists the market (`GET /market/agents`), keeps the approved
+   lookup agents for the skill, and reads each one's record and signed listing
+   (`GET /market/agents/:address`). The agents in its settings are always candidates too. A
+   discovered agent is used only if the account it is paid to is its own key's (so the escrow's
+   payee matches) and it passes the same checks as before (`trust.ts`: ENS name, ERC-8004, review,
+   reported problems, ratings, sealing key). Results are cached for a minute. If the market cannot
+   be read, only the agents in its settings are candidates.
+2. **Ask for quotes** (`rfq.ts`): with more than one candidate, Scout asks each for its terms on
+   this very request: `GET /answer` without paying. The agent finds the answer, then replies `402`
+   with the amount it will take (the escrow option's amount, since Scout pays into escrow). Nothing
+   is signed or paid, and the request is sealed to the agent's key when it publishes one. An agent
+   that prices each request therefore shows its current price; if it gives no terms, its signed
+   listing's price is used. Scout then pays at most that quoted price (`maxAmount`); if the agent
+   asks more at payment time the payment is refused and Scout moves on without that lookup (it
+   does not retry another agent in the same job).
+3. **Choose** (`procure.ts`, pure and tested), a short rule:
+   - out: fails the record checks; more than one reported problem and over 10% of its deliveries;
+     rated under 3.5 by at least 3 buyers; no price; a price over 0.01 USDC (Scout's mandate limit);
+   - of the rest, the cheapest wins; a tie goes to the better record (fewer problems per delivery,
+     then higher rating, then more deliveries), then to the name.
+4. **Record** (below): one signed `decision` line per choice.
+5. **Pay** that agent from Scout's mandate. A new agent is added to the mandate's payee list the
+   first time it is paid, which makes a new mandate (Scout is both owner and agent of it).
+
+With one candidate there is nothing to compare, and Scout hires or skips it as before (a plain
+"Hired X: reason" line). `SCOUT_SUPPLIERS=pinned` turns discovery off (only the agents in settings);
+`SCOUT_EXCLUDE=name,0xaddress` drops agents.
+
+**Saved** is the dearest eligible quote minus the chosen one: what Scout would have paid had it
+taken the most expensive agent that passed its checks. It is not a claim about any other buyer.
+
+### The decision line
+
+A `decision` line (amount 0, so totals ignore it) with an optional `procurement` object:
+
+```json
+{ "kind": "decision", "category": "agent", "amountUnits": "0", "job": "0x…",
+  "description": "Asked 2 agents for uniswap-price: Uniswap Price 0.002, Uniswap TWAP 0.0015. Chose Uniswap TWAP: cheapest with a clean record. Saved 0.0005.",
+  "procurement": { "skill": "uniswap-price",
+    "asked": [ { "name": "Uniswap Price", "priceUnits": "2000", "eligible": true },
+               { "name": "Uniswap TWAP", "priceUnits": "1500", "eligible": true } ],
+    "chosen": { "name": "Uniswap TWAP", "priceUnits": "1500" }, "savedUnits": "500" } }
+```
+
+It holds names, addresses and prices, never what was asked (those stay committed, see the sealed
+section). It is part of the signed record, so it cannot be edited afterwards. Compatibility: the
+field is optional. A reader that does not know it still verifies the signature (the signature
+covers the record as sent) and reads a plain decision whose `description` says it all; totals
+ignore decisions.
+
+## Pricing its own brief (cost-plus)
+
+The listing fee, **0.02 USDC**, is the most Scout charges. Its quote is cost-plus (`pricing.ts`):
+
+```
+expected costs = the cheapest eligible supplier's price for each lookup the topic names
+               + its model calls (the average of its last 10 jobs on its own books; 0.0012 before any)
+fee = expected costs + target margin (0.012), kept between a floor (0.012) and the listed fee (0.02)
+```
+
+The quote's signed `feeUnits` is that fee. Mechanically the paid route (`POST /book`) charges the
+floor plus the quote's `priceUnits`, which together equal the fee (no change to the kit). If it
+cannot cost a brief it charges the listed fee. The expected costs come from the topic's named
+tokens and IFSC code, not the model's plan, so they are an estimate: the books show both what it
+expected and what the job really earned. When a job starts, a `decision` line with a `pricing`
+object goes on the books under the job's escrow:
+
+> Priced this brief at 0.0152: expected costs 0.0032, margin 0.012 (`pricing`: `feeUnits`,
+> `expectedCostUnits`, `marginUnits`)
+
+The listing itself still shows the fixed 0.02 fee. There is no price range on the listing yet:
+that needs a change to the listing record and the kit, which is not part of this work.
 
 ## Escrow all the way down
 
@@ -89,6 +167,7 @@ HCS message: `{ "v": 1, "type": "books", "record": {…}, "sig": "0x…" }`, wit
 | `counterparty` | `{ account, address, name }`: **who paid Scout** (revenue) or **got paid** (cost) |
 | `tx` | the Hedera transaction that moved the money (revenue: the escrow's delivery; cost: the x402 payment into escrow; decision: the release, dispute or reclaim; credit: the refund) |
 | `inference` | model, input / cached / output tokens (cost = tokens × Luna's price) |
+| `procurement`, `pricing` | optional, on `decision` lines only: who it asked and chose for a lookup, and how it priced a job (see "How Scout buys") |
 
 Signature: `signRecord("books", …)`, the same EIP-191 scheme as every record
 ([public-records.md](public-records.md)). Revenue is booked when Hedera says the job is delivered
@@ -106,6 +185,7 @@ lines that parse and carry Scout's own signature, counts an id once, and **compu
               "hires": 2, "outsideRevenueUnits": "40000", "costByCategory": { "agent": "…", "inference": "…", "refund": "0" },
               "jobs": [ { "job": "0x…", "revenueUnits": "…", "costUnits": "…", "marginUnits": "…" } ] },
   "revenueByPayer": [ { "account": "0.0.…", "units": "20000", "hires": 1, "builder": false } ],
+  "buying": { "decisions": [ … ], "decisionCount": 3, "savedUnits": "1500", "pricedJobs": [ … ] },
   "reconciliation": { "lines": 9, "revenueFromLines": "…", "costFromLines": "…", "rejectedMessages": 0, "ok": true },
   "lines": [ { "id": "…", "kind": "cost", "amountUnits": "2000", "description": "…",
                "payment": { "tx": "…", "hashscan": "…" }, "hcs": { "seq": 12, "hashscan": "…" } } ] }
@@ -114,7 +194,9 @@ lines that parse and carry Scout's own signature, counts an id once, and **compu
 Every line links to the payment on HashScan and to its own HCS message (HashScan opens a
 transaction by its consensus timestamp). `outsideRevenueUnits` excludes payers that are our own
 accounts (every `*_ACCOUNT_ID` we run, and `BUILDER_ACCOUNTS`). The web page of an agent that
-keeps books (`/agents/<address>`) shows the same: revenue, costs, margin, who paid, each line.
+keeps books (`/agents/<address>`) shows the same: revenue, costs, margin, who paid, each line, and
+"How Scout buys": its recent procurement decisions with what each saved, the total saved, and for
+each job what it charged, what it expected to spend and the margin it kept.
 
 Verify it yourself without us: read `https://testnet.mirrornode.hedera.com/api/v1/topics/$SCOUT_BOOKS_TOPIC_ID/messages`,
 check each `sig` with `verifyRecord("books", record, sig)`, and add the lines up.
@@ -127,7 +209,7 @@ without going through our concierge. Public base URL: `${APP_ORIGIN}/a/scout`. I
 every discovery path: [hire-from-outside.md](hire-from-outside.md).
 
 1. **Quote** (free): `GET /quote?task=<slug>&topic=<what to research>` →
-   `{ offers: [{ key, sig, expiresAt, feeUnits: "20000", … }] }`, terms signed by Scout's key.
+   `{ offers: [{ key, sig, expiresAt, feeUnits: "15200", … }] }`, terms signed by Scout's key.
 2. **Pay and book**: `POST /book` with header `x-quote: <key>` and body
    `{ "quote": "<key>", "guest": { "firstName": "Agent", "lastName": "Buyer", "email": "agent@example.com", "phone": "+10000000000" } }`
    (a placeholder: Scout uses nobody's details). The first response is `402` with x402

@@ -117,4 +117,41 @@ describe("books", () => {
       await booksLineFrom({ ...msg, type: "listing" }, scout.address, BooksRecordSchema),
     ).toBeNull();
   });
+
+  it("procurement and pricing decisions are signed, verify, carry no money, and old readers can ignore them", async () => {
+    const d = {
+      ...line("proc-1", "cost", "0", "agent"),
+      kind: "decision" as const,
+      procurement: {
+        skill: "uniswap-price",
+        asked: [
+          { name: "Uniswap Price", priceUnits: "2000", eligible: true },
+          { name: "Uniswap TWAP", priceUnits: "1500", eligible: true },
+        ],
+        chosen: { name: "Uniswap TWAP", priceUnits: "1500" },
+        savedUnits: "500",
+      },
+      pricing: { feeUnits: "16000", expectedCostUnits: "4000", marginUnits: "12000" },
+    };
+    const { record, signature } = await signBooksLine(scout, d);
+    const msg = JSON.parse(JSON.stringify(booksMessage(record, signature)));
+    const read = await booksLineFrom(msg, scout.address, BooksRecordSchema);
+    expect(read).toMatchObject({
+      procurement: { savedUnits: "500" },
+      pricing: { feeUnits: "16000" },
+    });
+    // a reader that doesn't know the fields (strips them) still verifies the line: the signature
+    // is over the record as sent
+    const OldSchema = BooksRecordSchema.omit({ procurement: true, pricing: true });
+    const old = await booksLineFrom(msg, scout.address, OldSchema);
+    expect(old).toMatchObject({ id: "proc-1", kind: "decision" });
+    expect(old).not.toHaveProperty("procurement");
+    // a changed saving fails the signature
+    const edited = {
+      ...msg,
+      record: { ...msg.record, procurement: { ...d.procurement, savedUnits: "9" } },
+    };
+    expect(await booksLineFrom(edited, scout.address, BooksRecordSchema)).toBeNull();
+    expect(summarize([line("rev-1", "revenue", "100", "hire"), d]).costUnits).toBe("0");
+  });
 });

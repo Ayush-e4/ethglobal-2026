@@ -14,7 +14,9 @@ export const SCOUT = {
   env: "SCOUT",
   name: "Scout",
   port: 8805,
-  feeUsd: "$0.02",
+  feeUsd: "$0.02", // the fee on its listing: the most it ever charges
+  floorUsd: "$0.012", // the least it charges (cost-plus pricing, pricing.ts)
+  marginUsd: "$0.012", // what it aims to keep on a brief, on top of its expected costs
   skill: "research",
   title: "A short research brief",
   description:
@@ -78,6 +80,10 @@ export function loadScoutConfig(env: Record<string, string | undefined> = proces
       OPENAI_API_KEY: z.string().optional(), // for its own inference; a job refunds without it
       // Pay the agents it hires into escrow (default), or "off": straight to them, as before.
       SCOUT_SUBHIRE_ESCROW: z.enum(["on", "off"]).default("on"),
+      // Where it buys: any agent on the market that sells the skill ("market"), or only the
+      // agents above ("pinned"). SCOUT_EXCLUDE drops agents by address or name, comma-separated.
+      SCOUT_SUPPLIERS: z.enum(["market", "pinned"]).default("market"),
+      SCOUT_EXCLUDE: z.string().default(""),
     })
     .safeParse(set);
   if (!parsed.success) {
@@ -118,6 +124,15 @@ export function loadScoutConfig(env: Record<string, string | undefined> = proces
     marketUrl: e.MARKET_URL,
     openAiKey: e.OPENAI_API_KEY,
     escrowSubhires: e.SCOUT_SUBHIRE_ESCROW === "on",
+    pinnedOnly: e.SCOUT_SUPPLIERS === "pinned",
+    exclude: e.SCOUT_EXCLUDE.split(",")
+      .map((x) => x.trim())
+      .filter(Boolean),
+    range: {
+      floorUnits: units(SCOUT.floorUsd),
+      ceilingUnits: units(SCOUT.feeUsd),
+      marginUnits: units(SCOUT.marginUsd),
+    },
     hires,
     dataDir: resolve(import.meta.dirname, "../../.data"),
     // The same windows as the other agents: 60 s to undo, 15 minutes to report a problem.

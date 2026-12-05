@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type BooksLine, cumulative, usd } from "./books";
+import { type BooksLine, type BuyingView, cumulative, marginPerJob, usd } from "./books";
 
 const line = (kind: BooksLine["kind"], at: number, amountUnits: string): BooksLine => ({
   id: `${kind}-${at}`,
@@ -39,5 +39,32 @@ describe("usd", () => {
   it("shows units as USDC to four places", () => {
     expect(usd("20000")).toBe("0.0200");
     expect(usd("-34")).toBe("−0.0000");
+  });
+});
+
+describe("marginPerJob", () => {
+  const job = (expected: string, actual?: string) => ({
+    job: null,
+    at: 1,
+    feeUnits: "16000",
+    expectedCostUnits: "4000",
+    expectedMarginUnits: expected,
+    actual: actual ? { revenueUnits: "16000", costUnits: "0", marginUnits: actual } : null,
+  });
+  const view = (pricedJobs: BuyingView["pricedJobs"]): BuyingView => ({
+    decisions: [],
+    decisionCount: 0,
+    savedUnits: "0",
+    pricedJobs,
+  });
+  it("is the real margin of the jobs it was paid for, else what it priced in, else nothing", () => {
+    expect(
+      marginPerJob(view([job("12000", "11000"), job("12000", "13000"), job("12000")])),
+    ).toEqual({
+      units: 12000,
+      real: true,
+    });
+    expect(marginPerJob(view([job("12000"), job("10000")]))).toEqual({ units: 11000, real: false });
+    expect(marginPerJob(view([]))).toBeNull();
   });
 });

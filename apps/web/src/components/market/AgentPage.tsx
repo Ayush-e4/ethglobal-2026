@@ -147,7 +147,7 @@ export function AgentPage({ address }: { address: string }) {
 
       {earnings && <Earnings e={earnings} />}
 
-      {books && <Books b={books} />}
+      {books && <Books b={books} name={a.name} />}
 
       <section className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-0.5">
