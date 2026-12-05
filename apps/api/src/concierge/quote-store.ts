@@ -3,7 +3,7 @@ import { quotes } from "../db/schema";
 import { guestFieldsOf } from "../travellers/service";
 import type { MarketOffer } from "./market";
 
-/** Remembers the offers shown in a chat (until they expire), so only those can be booked from it. */
+/** Remembers the offers shown in a chat (until they expire), so only those can be hired from it. */
 export async function saveQuotes(db: Db, chatId: string, shown: MarketOffer[]): Promise<void> {
   if (shown.length === 0) return;
   await db

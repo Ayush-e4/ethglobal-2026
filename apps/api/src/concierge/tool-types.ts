@@ -15,7 +15,7 @@ export interface ToolDeps {
     id: string;
     title: string;
     feeUnits: bigint;
-    priceUnits?: bigint | null; // the trip price, in the same escrow
+    priceUnits?: bigint | null; // the price of what it buys, in the same escrow
     undoUntil: Date | null;
     payTx: string | null;
   }>;

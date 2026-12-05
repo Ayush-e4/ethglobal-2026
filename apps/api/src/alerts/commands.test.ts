@@ -121,9 +121,9 @@ describe("the bot's commands and profile", () => {
     await send("/status");
     expect(calls.at(-1)?.body.text).toBe(
       [
-        "Your latest bookings (1 with the price watched):",
+        "Your latest jobs (1 with the price watched):",
         "",
-        "• Park Inn · 20–22 Dec · PriceGuard, 0.05 USDC: ✅ booked and paid (ref CMYKh_7JC)\n   📉 Saved ₹800 · 1 rebook",
+        "• Park Inn · 20–22 Dec · PriceGuard, 0.05 USDC: ✅ done and paid (ref CMYKh_7JC)\n   📉 Saved ₹800 · 1 rebook",
         "• DoubleTree Goa · 27–29 Dec · StayWise, 0.02 USDC: ↩ undone",
       ].join("\n"),
     );

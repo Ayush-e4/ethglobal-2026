@@ -7,8 +7,8 @@ import { type Hire, hires, type User } from "../db/schema";
 import { HireError } from "./errors";
 
 export const DISPUTE_REASONS = {
-  not_found: "They can't find my booking",
-  wrong_details: "Wrong dates, room or guest",
+  not_found: "They can't find my job",
+  wrong_details: "Wrong details or result",
   other: "Something else",
 } as const;
 export type DisputeReason = keyof typeof DISPUTE_REASONS;
@@ -26,7 +26,7 @@ export type DisputeHook = (
 ) => Promise<unknown>;
 
 /**
- * The buyer reports a problem with a delivered booking, within its review window. The fee freezes
+ * The buyer reports a problem with a delivered job, within its review window. The fee freezes
  * on Hedera (the concierge is a buyer on every limit, like undo: no Face ID), the dispute goes on
  * the record, and the agent is told. It settles by refunding (the follower sees it); until then
  * it's never paid.

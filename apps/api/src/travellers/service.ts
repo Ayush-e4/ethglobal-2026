@@ -58,10 +58,10 @@ export const guestFor = (g: Guest, needs: readonly GuestField[]): Guest => ({
   ...(needs.includes("gender") && g.gender ? { gender: g.gender } : {}),
 });
 
-/** Booking needs to know who it's for first (the card). */
+/** A job needs to know who it's for first (the card). */
 export class NeedsTraveller extends Error {
   constructor(readonly card: Extract<Card, { type: "traveller" }>) {
-    super(`booking ${card.agentName} needs to know who it's for`);
+    super(`${card.agentName} needs to know who it's for`);
   }
 }
 
@@ -107,7 +107,7 @@ export function travellerService(db: Db) {
         .from(travellers)
         .where(eq(travellers.userId, userId));
       if ((n?.n ?? 0) >= MAX_TRAVELLERS)
-        throw new TravellerError(`Up to ${MAX_TRAVELLERS} travellers: remove one first`);
+        throw new TravellerError(`Up to ${MAX_TRAVELLERS} people: remove one first`);
       if (isSelf)
         await db.update(travellers).set({ isSelf: false }).where(eq(travellers.userId, userId));
       const [t] = await db
@@ -119,7 +119,7 @@ export function travellerService(db: Db) {
     },
 
     async update(userId: string, id: string, guest: Guest, isSelf?: boolean) {
-      if (!(await get(userId, id))) throw new TravellerError("No such traveller");
+      if (!(await get(userId, id))) throw new TravellerError("No such person");
       if (isSelf)
         await db.update(travellers).set({ isSelf: false }).where(eq(travellers.userId, userId));
       const [t] = await db
@@ -173,7 +173,7 @@ export function travellerService(db: Db) {
         throw new NeedsTraveller({
           type: "traveller",
           agentName: quote.agentName,
-          reply: `Traveller chosen. Book ${quote.summary} (quote ${quote.key.slice(0, 10)})`,
+          reply: `Person chosen. Hire ${quote.agentName}: ${quote.summary} (quote ${quote.key.slice(0, 10)})`,
         });
       };
     },

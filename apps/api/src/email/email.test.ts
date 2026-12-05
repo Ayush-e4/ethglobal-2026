@@ -89,17 +89,17 @@ describe("the guest's confirmations", () => {
     const e = sent.at(-1);
     expect(e).toMatchObject({
       to: "asha.test@example.com",
-      subject: "Booked: Park Inn by Radisson Goa Candolim · 10–12 Jan (ref Tb8Y44VaX)",
+      subject: "Done: Park Inn by Radisson Goa Candolim · 10–12 Jan (ref Tb8Y44VaX)",
     });
     expect(e?.text).toMatch(
-      /^Hi Asha, it's booked\.[\s\S]*Booking reference: Tb8Y44VaX[\s\S]*Guest: Asha Test/,
+      /^Hi Asha, it's done\.[\s\S]*Reference: Tb8Y44VaX[\s\S]*For: Asha Test/,
     );
     expect(e?.text).toContain(
       "https://hashscan.io/testnet/transaction/0.0.11328382@1793936488.549097829",
     );
     expect(e?.text).toContain("https://app.example/chat/c1");
     expect(e?.text).toContain("https://app.example/receipts/h1");
-    expect(e?.text).toMatch(/test booking in a travel sandbox/);
+    expect(e?.text).toMatch(/test job in a sandbox/);
   });
 
   it("rebooked: the new reference and what comes back", async () => {
@@ -127,11 +127,11 @@ describe("the guest's confirmations", () => {
     );
     expect(sent.at(-1)?.subject).toBe(`Refunded after your report: ${hire.title}`);
     expect(sent.at(-1)?.text).toMatch(
-      /StayWise accepted your report: its fee is refunded and the booking is cancelled/,
+      /StayWise accepted your report: its fee is refunded and the job is cancelled/,
     );
     await c.refunded({ ...hire, note: null } as Hire, "not_booked");
-    expect(sent.at(-1)?.subject).toBe(`Not booked: ${hire.title}`);
-    expect(sent.at(-1)?.text).toMatch(/couldn't book it, so it refunded its fee/);
+    expect(sent.at(-1)?.subject).toBe(`Not done: ${hire.title}`);
+    expect(sent.at(-1)?.text).toMatch(/couldn't do it, so it refunded its fee/);
   });
 
   it("cancelled afterwards: the reference, and that the fee stays paid", async () => {
@@ -140,7 +140,7 @@ describe("the guest's confirmations", () => {
       to: "asha.test@example.com",
       subject: `Cancelled: ${hire.title} (ref Tb8Y44VaX)`,
     });
-    expect(sent.at(-1)?.text).toMatch(/0\.02 USDC, kept: it booked as promised/);
+    expect(sent.at(-1)?.text).toMatch(/0\.02 USDC, kept: it did the work as promised/);
   });
 
   it("an app connected: a security notice to the account's own email, without the sandbox note", async () => {
@@ -167,8 +167,8 @@ describe("the guest's confirmations", () => {
     );
     await withCopy.booked(hire, "R1");
     expect(out.map((e) => [e.to, e.subject])).toEqual([
-      ["asha.test@example.com", `Booked: ${hire.title} (ref R1)`],
-      ["me@example.com", `Copy: Booked: ${hire.title} (ref R1)`],
+      ["asha.test@example.com", `Done: ${hire.title} (ref R1)`],
+      ["me@example.com", `Copy: Done: ${hire.title} (ref R1)`],
     ]);
     expect(out[1]?.text).toMatch(/^A copy for you: this went to Asha Test\./);
     out.length = 0;
@@ -178,7 +178,7 @@ describe("the guest's confirmations", () => {
     // A job for nobody in particular (no traveller asked): just to the account, not a "copy".
     await withCopy.booked({ ...hire, guestName: null, guestEmail: null } as Hire, "R1");
     expect(out.map((e) => [e.to, e.subject])).toEqual([
-      ["me@example.com", `Booked: ${hire.title} (ref R1)`],
+      ["me@example.com", `Done: ${hire.title} (ref R1)`],
     ]);
   });
 

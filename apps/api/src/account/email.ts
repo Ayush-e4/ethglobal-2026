@@ -19,7 +19,7 @@ export const accountEmailOf = (db: Db) => async (userId: string) =>
   null;
 
 /**
- * The account's email (GET/PUT /account/email): account notices and a copy of each booking
+ * The account's email (GET/PUT /account/email): account notices and a copy of each job
  * email go there. POST /account/email/test sends a test and says exactly why it didn't go.
  */
 export function emailRoutes(

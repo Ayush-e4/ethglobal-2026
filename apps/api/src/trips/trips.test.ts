@@ -124,7 +124,7 @@ describe("cancelling a booked stay", () => {
     const [someone] = await db.insert(users).values({}).returning();
     if (!someone) throw new Error("no user");
     await expect(cancelBooking({ db, concierge }, someone, chat.id, hire.id)).rejects.toThrow(
-      /No such booking/,
+      /No such job/,
     );
   });
 });

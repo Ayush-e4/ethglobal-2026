@@ -47,7 +47,7 @@ const usdc = (units: bigint) => `${formatUsdc(units)} USDC`;
 
 /**
  * Each hire, live in its owner's Telegram: one message (with the hotel's photo) edited as the
- * hire moves on, so the phone shows where it is: held with an Undo button, booked with its
+ * hire moves on, so the phone shows where it is: held with an Undo button, done with its
  * reference, paid out, rebooked cheaper, rated. Edits are silent; the chat's own messages are the
  * alerts that buzz (routes.ts). Buttons work only from the chat the owner linked.
  */
@@ -79,11 +79,11 @@ export function liveHires(d: LiveHiresDeps) {
     const status: Record<Hire["status"], string> = {
       paying: "⏳ Paying the fee into escrow…",
       held: undoOpen
-        ? `⏳ Fee held on Hedera. You can undo until ${clock(h.undoUntil as Date)}; then ${esc(h.agentName)} books it.`
-        : `⏳ ${esc(h.agentName)} is booking it now.`,
-      delivered: `✅ Booked, ${ref}. Hedera pays ${esc(h.agentName)} when the review window ends.`,
-      released: `✅ Booked, ${ref}. 💸 Hedera paid ${esc(h.agentName)}.`,
-      cancelled: "↩ Undone: nothing was booked, and the fee is back on your limit.",
+        ? `⏳ Fee held on Hedera. You can undo until ${clock(h.undoUntil as Date)}; then ${esc(h.agentName)} gets on with it.`
+        : `⏳ ${esc(h.agentName)} is working on it now.`,
+      delivered: `✅ Done, ${ref}. Hedera pays ${esc(h.agentName)} when the review window ends.`,
+      released: `✅ Done, ${ref}. 💸 Hedera paid ${esc(h.agentName)}.`,
+      cancelled: "↩ Undone: nothing was done, and the fee is back on your limit.",
       refunded: `⚠️ ${esc(h.agentName)} couldn't do it and refunded the fee. Nothing was charged.`,
       failed: `⚠️ It didn't go through${h.note ? ` (${esc(h.note)})` : ""}. Nothing was charged.`,
       disputed: `⚠️ You reported a problem: the fee is frozen on Hedera while ${esc(h.agentName)} sorts it out.`,
@@ -186,7 +186,7 @@ export function liveHires(d: LiveHiresDeps) {
         .catch(() => null);
     const r = await load(hireId);
     if (!r?.tg || r.tg !== String(cq.message?.chat.id))
-      return answer("This booking isn't linked to this chat any more.", true);
+      return answer("This job isn't linked to this chat any more.", true);
     const [user] = await db.select().from(users).where(eq(users.id, r.hire.userId));
     if (!user) return answer("Account not found.", true);
     if (kind === "rp" && cq.message) {
@@ -226,7 +226,7 @@ export function liveHires(d: LiveHiresDeps) {
     if (kind === "undo") {
       try {
         await d.cancel(user, r.hire.chatId, hireId);
-        await answer("Undone: nothing was booked.");
+        await answer("Undone: nothing was done.");
       } catch (err) {
         await answer(err instanceof Error ? err.message : "Couldn't undo it.", true);
       }

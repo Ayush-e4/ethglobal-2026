@@ -65,7 +65,7 @@ export function hireRoutes(db: Db, hiring: HiringService, demoToken?: string) {
       await store.add(
         chat.id,
         "assistant",
-        `Undone: ${hire.title} wasn't booked, and the ${formatUsdc(hire.feeUnits)} USDC fee is back on your limit.`,
+        `Undone: ${hire.title} wasn't started, and the ${formatUsdc(hire.feeUnits)} USDC fee is back on your limit.`,
       );
       return c.json(show(hire));
     } catch (err) {
@@ -74,7 +74,7 @@ export function hireRoutes(db: Db, hiring: HiringService, demoToken?: string) {
       throw err;
     }
   });
-  // Cancel a booked stay at the hotel, after the undo window (cancel-booking.ts).
+  // Cancel a finished job (a booked stay, say), after the undo window (cancel-booking.ts).
   app.post("/chats/:id/hires/:hireId/cancel-booking", async (c) => {
     const user = await currentUser(db, c);
     if (!user) return c.json({ error: "signed_out" }, 401);
@@ -86,7 +86,7 @@ export function hireRoutes(db: Db, hiring: HiringService, demoToken?: string) {
       await store.add(
         chat.id,
         "assistant",
-        `Cancelled: ${hire.title}. ${hire.agentName} cancelled it with the hotel or airline. Its ${formatUsdc(hire.feeUnits)} USDC fee stays paid: the booking was made as promised.`,
+        `Cancelled: ${hire.title}. ${hire.agentName} cancelled it. Its ${formatUsdc(hire.feeUnits)} USDC fee stays paid: the job was done as promised.`,
       );
       return c.json(show(hire));
     } catch (err) {
@@ -96,7 +96,7 @@ export function hireRoutes(db: Db, hiring: HiringService, demoToken?: string) {
     }
   });
 
-  // Report a problem with a delivered booking, within its review window (disputes.ts).
+  // Report a problem with a delivered job, within its review window (disputes.ts).
   app.post("/chats/:id/hires/:hireId/dispute", async (c) => {
     const user = await currentUser(db, c);
     if (!user) return c.json({ error: "signed_out" }, 401);

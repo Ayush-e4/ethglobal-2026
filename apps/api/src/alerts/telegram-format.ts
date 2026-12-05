@@ -49,14 +49,14 @@ export interface Send {
 
 type Offer = Extract<Card, { type: "quotes" }>["quotes"][number];
 
-/** "PriceGuard: Book and keep watching · 0.05 USDC": one button per agent offering a hotel. */
+/** "PriceGuard: Book and keep watching · 0.05 USDC": one button per agent offering it. */
 export function bookLabel(q: Offer, withPrice = false) {
   const agent = q.title.split(" · ")[1];
   // A phone shows about 40 characters of a button: with the price, it comes first and the
   // agent's model (in the caption and the concierge's text) is left out.
   if (withPrice && q.itemTotal !== undefined)
-    return `${money(q.itemTotal, q.itemCurrency)} · ${agent ?? "Book"} · fee ${usdc(q.feeUnits)}`;
-  const who = agent ? (q.model ? `${agent}: ${q.model}` : `Book with ${agent}`) : "Book it";
+    return `${money(q.itemTotal, q.itemCurrency)} · ${agent ?? "Hire"} · fee ${usdc(q.feeUnits)}`;
+  const who = agent ? (q.model ? `${agent}: ${q.model}` : `Hire ${agent}`) : "Hire";
   return `${who} · ${usdc(q.feeUnits)}`;
 }
 

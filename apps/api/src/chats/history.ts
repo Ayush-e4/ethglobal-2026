@@ -32,7 +32,7 @@ export function cardNote(card: Card): string {
     case "limit":
       return `[limit card shown: the user approves with Face ID a spending limit from their own wallet: up to ${usdc(card.budgetUnits)} in this chat, at most ${usdc(card.capUnits)} a payment, only to ${card.agentName}, for ${card.hours} hours]`;
     case "traveller":
-      return `[traveller card shown: the user picks who booking ${card.agentName} is for, from their saved travellers or someone new; the details stay private, so never ask for names, emails or phone numbers in chat]`;
+      return `[person card shown: the user picks who ${card.agentName}'s job is for, from their saved people or someone new; the details stay private, so never ask for names, emails or phone numbers in chat]`;
     case "sources":
       return `[web sources shown: ${card.sources.map((x) => x.title).join("; ")}]`;
     case "options":

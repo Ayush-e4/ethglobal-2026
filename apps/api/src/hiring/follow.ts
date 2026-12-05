@@ -119,7 +119,7 @@ export function hireFollower(
           "assistant",
           job.data.result
             ? `Delivered: ${hire.title}. ${hire.agentName} is paid automatically by Hedera when the review window ends. Its brief (the agent's own words):\n\n${job.data.result}`
-            : `Booked: ${hire.title}. Booking reference ${ref ?? "pending"}. ${hire.agentName} is paid automatically by Hedera when the review window ends.`,
+            : `Done: ${hire.title}. Reference ${ref ?? "pending"}. ${hire.agentName} is paid automatically by Hedera when the review window ends.`,
         );
         if (ref) await tell("email", hooks.onBooked?.(hire, ref));
       }
@@ -134,7 +134,7 @@ export function hireFollower(
       await chats.add(
         hire.chatId,
         "assistant",
-        `${hire.agentName} cancelled ${hire.title} and refunded everything: the trip price and its fee.`,
+        `${hire.agentName} cancelled ${hire.title} and refunded everything: the price and its fee.`,
       );
       await tell("email", hooks.onRefunded?.({ ...hire, status: "refunded" }, "not_booked"));
       return;
@@ -154,7 +154,7 @@ export function hireFollower(
       await chats.add(
         hire.chatId,
         "assistant",
-        `${hire.agentName} accepted your report on ${hire.title}: the ${formatUsdc(hire.feeUnits)} USDC fee is refunded${note?.includes("booking is cancelled") ? ", and the booking is cancelled" : ""}.`,
+        `${hire.agentName} accepted your report on ${hire.title}: the ${formatUsdc(hire.feeUnits)} USDC fee is refunded${note?.includes("booking is cancelled") ? ", and the job is cancelled" : ""}.`,
       );
       await tell("dispute", hooks.onDisputeSettled?.(hire));
       await tell(

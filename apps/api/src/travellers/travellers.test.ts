@@ -63,7 +63,7 @@ describe("saved travellers", () => {
     expect((asked as NeedsTraveller).card).toEqual({
       type: "traveller",
       agentName: "StayWise",
-      reply: "Traveller chosen. Book Park Inn · 20–22 Dec (quote 0xabababab)",
+      reply: "Person chosen. Hire StayWise: Park Inn · 20–22 Dec (quote 0xabababab)",
     });
     expect(JSON.stringify((asked as NeedsTraveller).card)).not.toContain("@"); // no details on the card
     const asha = await t.add(user.id, ASHA);
