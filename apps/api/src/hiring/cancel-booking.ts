@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import type { LocalAccount } from "viem";
 import type { Db } from "../db/client";
 import { type Hire, hires, type User } from "../db/schema";
+import { agentFetch } from "../net/agent-fetch";
 import { HireError } from "./errors";
 
 /** A booked stay the guest can still cancel (every room we sell is refundable). */
@@ -33,7 +34,7 @@ export async function cancelBooking(
         : "Only a job that has been done can be cancelled.",
     );
   const signature = await d.concierge.signMessage({ message: cancelBookingMessage(hire.escrowId) });
-  const res = await fetch(`${hire.jobUrl}/cancel-booking`, {
+  const res = await agentFetch(`${hire.jobUrl}/cancel-booking`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ signature }),

@@ -1,6 +1,7 @@
 import { agentRegistry, type Erc8004Client, hashscanToken } from "@app/erc8004";
 import { keccak256, type LocalAccount, toHex } from "viem";
 import { z } from "zod";
+import { agentFetcher } from "../net/agent-fetch";
 
 const Card = z.object({
   registrations: z
@@ -22,7 +23,7 @@ export function erc8004Market(d: {
   fetchImpl?: typeof fetch;
   log?: (line: string) => void;
 }) {
-  const get = d.fetchImpl ?? fetch;
+  const get = d.fetchImpl ?? agentFetcher();
   const log = d.log ?? ((l: string) => console.error(l));
   const cache = new Map<string, { at: number; id: bigint | null }>();
 

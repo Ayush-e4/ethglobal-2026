@@ -1,5 +1,6 @@
 import { offerSigned } from "@app/records";
 import { checkForm, type Form, type Offer, QuoteReplySchema, type Service } from "@app/shared";
+import { agentFetcher } from "../net/agent-fetch";
 import type { MarketReads } from "../records/reads";
 
 export interface MarketAgent {
@@ -103,7 +104,7 @@ export const rankOffers = (offers: MarketOffer[]) =>
  */
 export function marketOf(
   reads: MarketReads,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = agentFetcher(),
   shown?: () => Promise<Set<string>>, // the agents our review let in (lowercase addresses)
 ) {
   /** The listed agents: only those our review let in, unless `all` (for the review itself). */

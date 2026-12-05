@@ -4,6 +4,7 @@ import type { LocalAccount } from "viem";
 import { z } from "zod";
 import type { Db } from "../db/client";
 import { type Hire, hires, marketAgents, quotes } from "../db/schema";
+import { agentFetcher } from "../net/agent-fetch";
 import { HireError } from "./errors";
 
 /** The skill of the agent that browses websites for you (apps/agents/src/browser). */
@@ -28,6 +29,14 @@ export interface Approval {
   expiresAt: string | null;
   /** A screenshot of the page was kept (see `shot`). */
   hasShot: boolean;
+}
+
+const MAX_SHOT_BYTES = 4_000_000;
+/** What a screenshot must be: a JPEG or a PNG by its first bytes. */
+export function imageType(b: Uint8Array): "jpeg" | "png" | null {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpeg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
+  return null;
 }
 
 const Steps = z.object({
@@ -103,7 +112,10 @@ export function browseApprovals(d: {
   fetchImpl?: typeof fetch;
   now?: () => number;
 }) {
-  const get = d.fetchImpl ?? fetch;
+  // Each hire's job is read only at the origin of the agent's listed endpoint.
+  const endpoints = new Map<string, string>();
+  const getFor = (hire: Hire): typeof fetch =>
+    d.fetchImpl ?? agentFetcher({}, endpoints.get(hire.id) ?? hire.jobUrl ?? undefined);
   const now = d.now ?? Date.now;
   const seen = new Map<string, { at: number; list: Approval[] }>();
 
@@ -111,9 +123,9 @@ export function browseApprovals(d: {
     if (!hire.jobUrl) return [];
     const have = seen.get(hire.id);
     if (have && now() - have.at < 1500) return have.list;
-    const res = await get(`${hire.jobUrl}/steps`, { signal: AbortSignal.timeout(5000) }).catch(
-      () => null,
-    );
+    const res = await getFor(hire)(`${hire.jobUrl}/steps`, {
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => null);
     // An agent that can't be reached for a moment: what we last saw stands.
     const list = res?.ok ? approvalsFromSteps(hire, await res.json().catch(() => null)) : null;
     if (!list) return have?.list ?? [];
@@ -125,7 +137,7 @@ export function browseApprovals(d: {
   /** The chat's hires of the browsing agent that are still at work (or just were). */
   async function browseHires(where: ReturnType<typeof eq>): Promise<Hire[]> {
     const rows = await d.db
-      .select({ hire: hires })
+      .select({ hire: hires, endpoint: quotes.endpoint })
       .from(hires)
       .innerJoin(quotes, eq(quotes.key, hires.quoteKey))
       .innerJoin(marketAgents, eq(marketAgents.address, quotes.agentAddress))
@@ -136,6 +148,7 @@ export function browseApprovals(d: {
           inArray(hires.status, ["held", "delivered", "released", "refunded"]),
         ),
       );
+    for (const r of rows) endpoints.set(r.hire.id, r.endpoint);
     return rows.map((r) => r.hire);
   }
 
@@ -175,7 +188,7 @@ export function browseApprovals(d: {
       const signature = await d.concierge.signMessage({
         message: approveStepMessage(hire.escrowId, approvalId, approve),
       });
-      const res = await get(`${hire.jobUrl}/approvals/${approvalId}`, {
+      const res = await getFor(hire)(`${hire.jobUrl}/approvals/${approvalId}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ approve, signature }),
@@ -194,17 +207,24 @@ export function browseApprovals(d: {
     async shot(chatId: string, hireId: string, approvalId: string) {
       const hire = await ofHire(hireId);
       if (!hire || hire.chatId !== chatId || !hire.jobUrl) return null;
-      const steps = await get(`${hire.jobUrl}/steps`, { signal: AbortSignal.timeout(5000) })
+      const steps = await getFor(hire)(`${hire.jobUrl}/steps`, {
+        signal: AbortSignal.timeout(5000),
+      })
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
       const seq = (Steps.safeParse(steps).data?.events ?? []).find(
         (e) => e.type === "approval_request" && e.id === approvalId && typeof e.shot === "string",
       )?.seq;
       if (!Number.isInteger(seq)) return null;
-      const res = await get(`${hire.jobUrl}/steps/${seq}/shot`, {
+      const fetchShot =
+        d.fetchImpl ?? agentFetcher({}, endpoints.get(hire.id) ?? hire.jobUrl, MAX_SHOT_BYTES);
+      const res = await fetchShot(`${hire.jobUrl}/steps/${seq}/shot`, {
         signal: AbortSignal.timeout(8000),
       }).catch(() => null);
-      return res?.ok ? Buffer.from(await res.arrayBuffer()) : null;
+      if (!res?.ok) return null;
+      const image = Buffer.from(await res.arrayBuffer());
+      // Only a real picture is passed on: whatever else an address returns never reaches the user.
+      return image.length <= MAX_SHOT_BYTES && imageType(image) ? image : null;
     },
   };
 }

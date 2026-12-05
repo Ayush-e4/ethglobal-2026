@@ -3,7 +3,7 @@ import { z } from "zod";
 import { currentUser } from "../auth/current";
 import { chatStore } from "../chats/store";
 import type { Db } from "../db/client";
-import { answeredNote, type BrowseApprovals } from "./approvals";
+import { answeredNote, type BrowseApprovals, imageType } from "./approvals";
 import { HireError } from "./errors";
 
 const Id = z.uuid();
@@ -68,7 +68,8 @@ export function approvalRoutes(db: Db, approvals: BrowseApprovals) {
     const jpeg = await approvals.shot(got.chat.id, hireId.data, approvalId.data);
     if (!jpeg) return c.json({ error: "gone", message: "The screenshot is no longer kept." }, 404);
     return c.body(new Uint8Array(jpeg), 200, {
-      "content-type": "image/jpeg",
+      "content-type": `image/${imageType(jpeg) ?? "jpeg"}`,
+      "x-content-type-options": "nosniff",
       "cache-control": "private, max-age=300",
     });
   });

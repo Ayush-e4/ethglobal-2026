@@ -1,6 +1,7 @@
 import { offerSigned } from "@app/records";
 import { checkForm, type Form, QuoteReplySchema } from "@app/shared";
 import { decodePaymentRequiredHeader } from "@x402/core/http";
+import { agentFetcher } from "../net/agent-fetch";
 import { lookupProblems } from "./lookup-check";
 
 /** The marketplace's minimums: what every agent's payment terms must give the buyer. */
@@ -78,7 +79,7 @@ export async function checkAgent(
     fetchImpl?: typeof fetch;
   },
 ): Promise<Check[]> {
-  const get = d.fetchImpl ?? fetch;
+  const get = d.fetchImpl ?? agentFetcher({ allowLocal: d.allowLocalHttp || undefined });
   const checks: Check[] = [];
   const add = (id: Check["id"], ok: boolean, note: string) => {
     checks.push({ id, ok, note: note.slice(0, 200) });

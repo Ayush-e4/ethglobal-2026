@@ -10,6 +10,7 @@ import { show } from "../hiring/routes";
 import { chatLive } from "../live/build";
 import { type Net, TESTNET } from "../live/links";
 import { liveMarket } from "../live/public";
+import { agentFetcher } from "../net/agent-fetch";
 
 type Server = import("@modelcontextprotocol/sdk/server/mcp.js").McpServer;
 
@@ -84,7 +85,7 @@ export function registerMarketTools(server: Server, c: MarketToolsCtx) {
       if (!h) return text("No such job.", true);
       const [events, progress] = await Promise.all([
         chatLive({ db: c.db, chatId: h.chatId, net, registry: c.registry, now: new Date() }),
-        agentProgress(h.jobUrl, c.fetchImpl ?? fetch),
+        agentProgress(h.jobUrl, c.fetchImpl ?? agentFetcher()),
       ]);
       const mine = events.filter((e: LiveEvent) => e.id.endsWith(h.id) || e.parent?.endsWith(h.id));
       const v = show(h);
