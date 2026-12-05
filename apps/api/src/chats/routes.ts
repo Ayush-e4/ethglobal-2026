@@ -1,6 +1,7 @@
 import { type Card, SendMessageSchema } from "@app/shared";
 import { Hono } from "hono";
 import { currentUser } from "../auth/current";
+import { ApprovalExpired, claimApproval } from "../brain/mcp/approvals";
 import type { TurnRunner } from "../brain/turns/runner";
 import { resumeFrom, streamTurn } from "../brain/turns/sse";
 import type { Db } from "../db/client";
@@ -77,20 +78,36 @@ export function chatRoutes(
     const body = SendMessageSchema.safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: "bad_request" }, 400);
 
-    const { text, images, files, thumbs, clientId } = body.data;
+    const { images, files, thumbs, clientId, mcpApproval } = body.data;
+    // Approve / Decline on a connected tool's card: only while that reply is the chat's latest
+    // (a retry with the same clientId still attaches); the words saved are ours.
+    const answer = mcpApproval ? await claimApproval(db, user.id, chat.id, mcpApproval) : null;
+    const text = answer?.text ?? body.data.text;
     const sent = Date.now();
     // The photos' thumbnails stay with the message; the model reads the full ones this turn only.
     // A retry with the same clientId attaches to the turn it started: no second message.
-    const { turn, attached } = await turns.submit({
-      user,
-      chatId: chat.id,
-      text,
-      images,
-      files,
-      clientId,
-      save: () =>
-        store.add(chat.id, "user", text, thumbs?.length ? [{ type: "photos", thumbs }] : []),
-    });
+    let submitted: Awaited<ReturnType<TurnRunner["submit"]>>;
+    try {
+      submitted = await turns.submit({
+        user,
+        chatId: chat.id,
+        text,
+        images,
+        files,
+        clientId,
+        ...(mcpApproval ? { mcpApproval } : {}),
+        save: () =>
+          answer?.expired
+            ? Promise.reject(new ApprovalExpired())
+            : store.add(chat.id, "user", text, thumbs?.length ? [{ type: "photos", thumbs }] : []),
+      });
+    } catch (err) {
+      if (!(err instanceof ApprovalExpired)) throw err;
+      return c.json({ error: "approval_expired", message: err.message }, 409);
+    } finally {
+      answer?.release();
+    }
+    const { turn, attached } = submitted;
     if (!attached)
       void turn.finished
         .then(async ({ state, reply, watched }) => {

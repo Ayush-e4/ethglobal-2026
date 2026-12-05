@@ -12,7 +12,7 @@ export interface Outcome {
 }
 
 const NO_SPEND_AFTER_READING =
-  "Not done: this reply read the web or a file, and paying an agent waits for the user's own go-ahead. Ask them to confirm in their next message.";
+  "Not done: this reply read the web, a file or a connected tool, and paying an agent waits for the user's own go-ahead. Ask them to confirm in their next message.";
 const MARKET = new Set([
   "find_agents",
   "agent_input",

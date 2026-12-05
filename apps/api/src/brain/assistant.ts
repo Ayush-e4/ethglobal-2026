@@ -8,6 +8,8 @@ import { replay } from "./history";
 import { userText } from "./items";
 import { runLoop } from "./loop/run";
 import { marketNote } from "./market-note";
+import { approvalResponse, settleApprovals } from "./mcp/items";
+import { personTools } from "./mcp/tools";
 import { getSettings } from "./settings";
 import type { Concierge, ConciergeInput, Item } from "./types";
 import { capState } from "./usage";
@@ -62,7 +64,7 @@ export function lunaAssistant(d: BrainDeps): Concierge {
   const store = chatStore(db);
   const onMarket = marketNote(d.market?.market);
   return async (input: ConciergeInput) => {
-    const { context, text, emit } = input;
+    const { context, text, emit, mcpApproval: approval } = input;
     const images = input.images ?? [];
     const files = input.files ?? [];
     const now = (d.now ?? (() => new Date()))();
@@ -83,9 +85,9 @@ export function lunaAssistant(d: BrainDeps): Concierge {
     const lastAnswer =
       [...rows].reverse().find((m) => m.role === "assistant" && m.id !== skip)?.text ?? "";
     const memoryOn = settings.memoryMode === "on";
-    const trivial = isTrivial(text) && images.length === 0 && files.length === 0;
+    const trivial = !approval && isTrivial(text) && images.length === 0 && files.length === 0;
     const retrieved =
-      settings.memoryMode !== "off" && !trivial
+      settings.memoryMode !== "off" && !trivial && !approval
         ? await retrieve({ db, luna }, userId, text, lastAnswer).catch(() => ({
             memories: [],
             summaries: [],
@@ -96,13 +98,26 @@ export function lunaAssistant(d: BrainDeps): Concierge {
     const top = (await d.memories.list(userId)).slice(0, 30);
     const profile =
       settings.memoryMode !== "off" ? profileItem(settings, top) : profileItem(settings, []);
-    const contextItem = await turnContextItem(
-      { db, loops: d.loops },
-      { userId, chatId: context.chatId, settings, retrieved, now, market: await onMarket() },
-    );
-    const current = userItem(text, images, files);
-    // Turn order: profile, history, this turn's context note, the user's message.
-    const sent: Item[] = [...(profile ? [profile] : []), ...history, contextItem, current];
+    // An answer to an approval card is sent as the answer item alone, right after the reply that
+    // asked (the shape the API expects); any other turn gets its context note and the message.
+    const contextItem = approval
+      ? null
+      : await turnContextItem(
+          { db, loops: d.loops },
+          { userId, chatId: context.chatId, settings, retrieved, now, market: await onMarket() },
+        );
+    const current = approval
+      ? approvalResponse(approval.requestId, approval.approve)
+      : userItem(text, images, files);
+    // Turn order: profile, history, this turn's context note, the user's message. A request
+    // nobody answered gets a decline after it (mcp/items.ts).
+    const sent: Item[] = settleApprovals([
+      ...(profile ? [profile] : []),
+      ...history,
+      ...(contextItem ? [contextItem] : []),
+      current,
+    ]);
+    const mcpTools = d.mcp ? await personTools(d.mcp, userId) : [];
 
     const turn: Turn = {
       user: context.user,
@@ -121,6 +136,8 @@ export function lunaAssistant(d: BrainDeps): Concierge {
       trivial,
       searchesLeft: caps.searchesLeft,
       codeLeft: caps.codeLeft,
+      mcpTools,
+      mcpLeft: caps.mcpLeft,
       signal: input.signal,
       agentName: onMarket.agentName,
       now,
@@ -132,7 +149,10 @@ export function lunaAssistant(d: BrainDeps): Concierge {
     return {
       text: out.text,
       cards: out.cards,
-      items: { user: [contextItem, savedUserItem(text, images, files)], assistant: out.items },
+      items: {
+        user: contextItem ? [contextItem, savedUserItem(text, images, files)] : [current],
+        assistant: out.items,
+      },
       memoryIds: retrieved.memories.map((m) => m.id),
       userMessageId: input.messageId,
       runIds: turn.runIds,

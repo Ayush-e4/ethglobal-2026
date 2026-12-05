@@ -1,7 +1,7 @@
 import type { ConciergeEvent } from "@app/shared";
 import type { Luna, LunaRequest, LunaResponse } from "../types";
 import { backoffMs, isTransient, LunaError, sleep } from "./retry";
-import { hostedStatus } from "./status";
+import { hostedStatus, mcpStatus } from "./status";
 
 export interface RoundIo {
   luna: Luna;
@@ -47,6 +47,7 @@ export async function modelRound(
           io.emit({ type: "status", ...hostedStatus("web_search", e.detail) });
         else if (e.type === "code")
           io.emit({ type: "status", ...hostedStatus("code_interpreter") });
+        else if (e.type === "mcp") io.emit({ type: "status", ...mcpStatus(e.server, e.tool) });
         else response = e.response;
       }
       if (response) return { kind: "ok", response, text };

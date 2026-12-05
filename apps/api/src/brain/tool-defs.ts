@@ -164,11 +164,19 @@ export const ALL_TOOLS: Record<string, unknown>[] = [
 /**
  * `tool_choice` for a round: anything; or, once a hosted tool's daily caps are used up, every tool
  * but that one (the list itself never changes, so the prompt cache holds); "none" on the last
- * round, which must be an answer.
+ * round, which must be an answer. `mcp`: the labels of the person's own servers in the list, and
+ * those that may still be used (none once the turn's or the day's MCP cap is reached).
  */
-export function toolChoice(o: { searchesLeft: number; codeLeft: number; last: boolean }): unknown {
+export function toolChoice(o: {
+  searchesLeft: number;
+  codeLeft: number;
+  last: boolean;
+  mcp?: { all: string[]; usable: string[] };
+}): unknown {
   if (o.last) return "none";
-  if (o.searchesLeft > 0 && o.codeLeft > 0) return "auto";
+  const mcpAll = o.mcp?.all ?? [];
+  const mcpUsable = (o.mcp?.usable ?? []).filter((l) => mcpAll.includes(l));
+  if (o.searchesLeft > 0 && o.codeLeft > 0 && mcpUsable.length === mcpAll.length) return "auto";
   return {
     type: "allowed_tools",
     mode: "auto",
@@ -176,15 +184,25 @@ export function toolChoice(o: { searchesLeft: number; codeLeft: number; last: bo
       ...(o.searchesLeft > 0 ? [{ type: "web_search" }] : []),
       ...(o.codeLeft > 0 ? [{ type: "code_interpreter" }] : []),
       ...FUNCTION_TOOLS.map((t) => ({ type: "function", name: t.name })),
+      ...mcpUsable.map((server_label) => ({ type: "mcp", server_label })),
     ],
   };
 }
 
 /**
- * `max_tool_calls` bounds the hosted tool calls (web search and code together) in one response:
- * by the searches left while there are some, so search caps hold exactly; else 3 for code.
+ * `max_tool_calls` bounds the hosted tool calls (web search, code and the person's MCP tools
+ * together) in one response: by the searches left while there are some, so search caps hold
+ * exactly, and by the MCP calls left when those may run; else 3 for code.
  */
-export function maxHostedCalls(searchesLeft: number, codeLeft: number): number | undefined {
-  if (searchesLeft > 0) return Math.min(3, searchesLeft);
+export function maxHostedCalls(
+  searchesLeft: number,
+  codeLeft: number,
+  mcpLeft = 0,
+): number | undefined {
+  const bounds = [
+    ...(searchesLeft > 0 ? [Math.min(3, searchesLeft)] : []),
+    ...(mcpLeft > 0 ? [Math.min(3, mcpLeft)] : []),
+  ];
+  if (bounds.length) return Math.min(...bounds);
   return codeLeft > 0 ? 3 : undefined;
 }

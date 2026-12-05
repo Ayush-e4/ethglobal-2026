@@ -95,3 +95,11 @@ export const hostedStatus = (tool: "web_search" | "code_interpreter", detail?: s
   const d = safeDetail(detail);
   return { label: LABEL[tool] ?? "Working", ...(d ? { detail: d } : {}) };
 };
+
+/** A tool on the person's own MCP server: "Using <server>" + the tool, or "Connecting to <server>". */
+export function mcpStatus(server: string, tool?: string): { label: string; detail?: string } {
+  const who = safeDetail(server) ?? "your tool";
+  if (tool === undefined) return { label: `Connecting to ${who}` };
+  const d = safeDetail(tool);
+  return { label: `Using ${who}`, ...(d ? { detail: d } : {}) };
+}
