@@ -91,8 +91,23 @@ describe("chats", () => {
     });
     expect(res.headers.get("content-type")).toMatch(/text\/event-stream/);
     expect(res.headers.get("cache-control")).toContain("no-transform"); // or Next gzips and holds it
-    const got = events(await res.text());
-    expect(got.map((e) => e.type)).toEqual(["status", "text", "text", "card", "done"]);
+    const body = await res.text();
+    const got = events(body);
+    // A turn (docs/chat-protocol.md): its state first and last, every message numbered.
+    expect(got.map((e) => e.type)).toEqual([
+      "turn",
+      "status",
+      "text",
+      "text",
+      "card",
+      "done",
+      "turn",
+    ]);
+    expect(got[0]).toEqual({ type: "turn", id: expect.any(String), state: "running" });
+    expect(got.at(-1)).toEqual({ type: "turn", id: got[0].id, state: "done" });
+    expect(body.match(/^id: \d+$/gm)).toEqual(
+      ["1", "2", "3", "4", "5", "6", "7"].map((n) => `id: ${n}`),
+    );
 
     const saved = await json(call(`/chats/${chat.id}`, me));
     expect(saved.messages.map((m) => m.role)).toEqual(["user", "assistant"]);

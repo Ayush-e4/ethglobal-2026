@@ -12,6 +12,8 @@ import type { MemoryStore } from "./brain/memory/store";
 import { brainRoutes } from "./brain/routes";
 import type { RunBus } from "./brain/routes/runs";
 import type { RunService } from "./brain/runs/service";
+import { turnRoutes } from "./brain/turns/routes";
+import { type TurnRunner, turnRunner } from "./brain/turns/runner";
 import type { Concierge, Luna } from "./brain/types";
 import type { CardIssuerService } from "./cards/issuer";
 import { chatRoutes, type MirrorReply, type ReplyReady } from "./chats/routes";
@@ -62,6 +64,7 @@ export type AppOptions = {
   db: Db;
   auth: AuthConfig;
   concierge: Concierge;
+  turns?: TurnRunner; // every chat reply runs through it (shared with Telegram); default: its own
   brain?: {
     memories: MemoryStore;
     loops: LoopStore;
@@ -109,7 +112,11 @@ export function createApp(o: AppOptions) {
   const onSignUp = wallets ? (id: string) => void wallets.ensure(id).catch(() => {}) : undefined;
   const links = deviceLinks(); // "use this account on another device" codes
   app.route("/", authRoutes(db, auth, onSignUp, links));
-  app.route("/", chatRoutes(db, concierge, o.replyReady, o.replyReadyAfterMs, o.mirrorReply));
+  // Chat replies run as turns: one at a time per chat, queued, resumable, stoppable.
+  const turns = o.turns ?? turnRunner({ db, concierge });
+  const { replyReady, replyReadyAfterMs: readyAfterMs, mirrorReply: mirror } = o;
+  app.route("/", chatRoutes(db, turns, { replyReady, readyAfterMs, mirror }));
+  app.route("/", turnRoutes(db, turns));
   if (o.brain) app.route("/", brainRoutes(db, o.brain));
   if (hiring) app.route("/", hireRoutes(db, hiring, o.demoToken));
   if (hiring?.approvals) app.route("/", approvalRoutes(db, hiring.approvals));
