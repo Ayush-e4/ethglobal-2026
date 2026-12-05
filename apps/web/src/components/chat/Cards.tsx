@@ -1,6 +1,6 @@
 "use client";
 
-import type { Card, McpApproval } from "@app/shared";
+import type { Card, McpApproval, StandingAnswer } from "@app/shared";
 import type { AnyCard } from "@/lib/files-card";
 import { AgentsCard } from "./AgentsCard";
 import { AnswerCard } from "./AnswerCard";
@@ -10,6 +10,7 @@ import { LimitCard } from "./LimitCard";
 import { McpApprovalCard } from "./McpApprovalCard";
 import { QuotesCard } from "./QuotesCard";
 import { ScreenshotsCard } from "./ScreenshotsCard";
+import { StandingOrderCard } from "./StandingOrderCard";
 import { TravellerCard } from "./TravellerCard";
 
 /** What a card can do: send a reply as the user, and know whether it's the latest one. */
@@ -20,6 +21,7 @@ export interface CardCtx {
   busy?: boolean; // only the latest reply's cards can be acted on
   latest?: boolean; // the card is on the newest reply
   onApproval?: (text: string, answer: McpApproval) => void; // a connected tool's Approve / Decline
+  onStanding?: (text: string, answer: StandingAnswer) => void; // a standing order's Start / Not now
 }
 
 type Of<T extends Card["type"]> = Extract<Card, { type: T }>;
@@ -48,6 +50,8 @@ export function CardView({ card, ctx }: { card: AnyCard; ctx: CardCtx }) {
       return <ScreenshotsCard card={card} />;
     case "mcp_approval":
       return <McpApprovalCard card={card} ctx={ctx} />;
+    case "standing_order":
+      return <StandingOrderCard card={card} ctx={ctx} />;
   }
 }
 

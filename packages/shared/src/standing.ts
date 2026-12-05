@@ -47,6 +47,7 @@ export interface StandingOrderView {
   condition: string;
   status: StandingStatus;
   why: string | null; // why it paused or ended, in words
+  canResume: boolean; // paused after failed runs: Resume runs it again
   feeUnits: string;
   maxRuns: number;
   budgetUnits: string;

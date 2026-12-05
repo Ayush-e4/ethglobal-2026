@@ -33,7 +33,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   latest: boolean; // the newest reply: its cards can be acted on, its actions always show
   busy: boolean;
   fresh: boolean; // arrived since the chat opened (not history)
-  ctx: Pick<CardCtx, "chatId" | "isDemo" | "onApproval">;
+  ctx: Pick<CardCtx, "chatId" | "isDemo" | "onApproval" | "onStanding">;
   onReply: (text: string) => void;
   onRetry: (key: string) => void;
 }) {

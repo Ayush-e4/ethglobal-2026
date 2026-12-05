@@ -72,6 +72,7 @@ export const orderView = (o: StandingOrder): StandingOrderView => ({
   condition: conditionText(o.condition),
   status: o.status,
   why: o.why ? (WHY[o.why] ?? o.why) : null,
+  canResume: o.status === "paused" && o.why === "failures",
   feeUnits: o.feeUnits.toString(),
   maxRuns: o.maxRuns,
   budgetUnits: o.budgetUnits.toString(),

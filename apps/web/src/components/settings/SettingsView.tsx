@@ -12,6 +12,7 @@ import { AboutYou } from "./AboutYou";
 import { McpServers } from "./McpServers";
 import { NameField } from "./NameField";
 import { Reminders } from "./Reminders";
+import { StandingOrders } from "./StandingOrders";
 
 const ABOUT = [
   { href: "/security", label: "Security" },
@@ -83,6 +84,7 @@ export function SettingsView() {
 
       <AboutYou />
       <Reminders />
+      <StandingOrders />
       <McpServers />
       <Alerts />
       <EmailSettings />
