@@ -12,6 +12,7 @@ import { createBrain } from "./brain";
 import { pgRunBus } from "./brain/bus";
 import { openAiLuna } from "./brain/luna";
 import { pgBossQueue } from "./brain/pgboss";
+import { offQueue } from "./brain/queue";
 import { cardIssuer } from "./cards/issuer";
 import { chatStore } from "./chats/store";
 import { saveQuotes } from "./concierge/quote-store";
@@ -137,7 +138,13 @@ const tools: ToolDeps = {
 };
 // The brain: a general assistant on the OpenAI Responses API (one model, gpt-6-luna), with
 // memory, follow-ups and background tasks. Its jobs run in pg-boss, inside this process.
-const queue = await pgBossQueue(db, (line) => console.error(line));
+// If the queue can't start, chat still works: background jobs are skipped (and logged).
+const queue = await pgBossQueue(process.env.DATABASE_URL ?? "", (line) =>
+  console.error(line),
+).catch((err) => {
+  console.error(`pg-boss didn't start, background jobs are off: ${String(err).slice(0, 300)}`);
+  return offQueue;
+});
 const brain = createBrain({
   db,
   luna: openAiLuna(),
