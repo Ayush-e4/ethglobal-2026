@@ -16,4 +16,6 @@ export {
 } from "./jobs/types";
 export { JobWorker } from "./jobs/worker";
 export { keepListed } from "./listing";
+export { inputOf, sealedHttp } from "./sealed-http";
+export { type AgentSealing, agentSealing } from "./sealing";
 export { JsonStore, quoteLimits } from "./store";

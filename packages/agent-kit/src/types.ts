@@ -1,6 +1,7 @@
 import type { QuoteBase } from "@app/agents/kit";
 import type { Form, FormValue, Service } from "@app/shared";
 import type { Hex } from "viem";
+import type { Pricing } from "./pricing";
 
 /** What a buyer is shown for one job before paying: all optional, derived from your form otherwise. */
 export interface QuoteView {
@@ -29,7 +30,9 @@ export interface AgentDef {
   description: string; // up to 1000 characters
   service: Service; // how you work, in your own words (a claim, shown as one)
   form: Form; // what you need to quote: every required field needs an example
-  feeUsd: string; // "$0.02", test USDC
+  feeUsd: string; // "$0.02", test USDC. With `pricing`, the lowest it charges (the "from" price).
+  /** Price each quote inside a range instead of one fixed fee (docs/rival-agents.md). */
+  pricing?: Pricing;
   /** The work. Runs after the undo window, for a paid job. Throw and the fee is refunded. */
   run(input: Record<string, FormValue>, job: { escrowId: Hex }): Promise<string>;
   quoteView?(input: Record<string, FormValue>): QuoteView;

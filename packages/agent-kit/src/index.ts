@@ -7,6 +7,7 @@
  */
 export { type Agent, type AgentDeps, createAgent } from "./agent";
 export { type AgentEnv, loadAgentEnv, PUBLIC_REGISTRY } from "./config";
+export { type PriceContext, type PriceFn, type Pricing, priceOf, pricingNote } from "./pricing";
 export { toOffer } from "./quote";
 export { kitSupplier } from "./supplier";
 export {

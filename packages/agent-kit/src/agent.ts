@@ -1,5 +1,7 @@
 import {
+  type AgentSealing,
   agentIdentity,
+  agentSealing,
   ensNameOf,
   guard,
   JobWorker,
@@ -8,6 +10,7 @@ import {
   type PaidJob,
   paidJobRoutes,
   quoteLimits,
+  sealedHttp,
 } from "@app/agents/kit";
 import { MandateClient } from "@app/mandates";
 import { type MarketClient, marketClient } from "@app/records";
@@ -16,6 +19,7 @@ import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { privateKeyToAccount } from "viem/accounts";
 import { type AgentEnv, loadAgentEnv } from "./config";
+import { priceBounds, pricingNote } from "./pricing";
 import { quoteRoute } from "./quote";
 import { kitSupplier } from "./supplier";
 import { type AgentDef, DEFAULT_TERMS, type KitQuote } from "./types";
@@ -43,6 +47,11 @@ export function createAgent(
   const registry = o.deps?.registry ?? new MandateClient(config.registryAddress);
   const market = o.deps?.market ?? marketClient({ url: config.marketUrl, account: agent });
   const terms = { ...DEFAULT_TERMS, ...def.terms };
+  const range = def.pricing ? priceBounds(def.pricing) : undefined;
+  const sealing: AgentSealing = agentSealing(config.key, agent.address);
+  const description = def.pricing
+    ? `${def.description} ${pricingNote(def.pricing)}`.slice(0, 1000)
+    : def.description;
   const id = def.skill;
   const quotes = new JsonStore<KitQuote>(`${dataDir}/${id}-quotes.json`, quoteLimits<KitQuote>());
   const jobs = new JsonStore<PaidJob>(`${dataDir}/${id}-jobs.json`);
@@ -57,11 +66,13 @@ export function createAgent(
 
   const app = new Hono();
   guard(app);
+  sealedHttp(app, sealing); // sealed requests (docs/sealed-jobs.md); plain ones are unchanged
   app.get("/health", (c) => c.json({ ok: true, agent: agent.address, name: def.name }));
-  quoteRoute(app, { def, agent, quotes });
+  quoteRoute(app, { def, agent, quotes, jobs, undoSeconds: terms.undoSeconds });
   paidJobRoutes(app, {
     config: {
-      feeUsd: def.feeUsd,
+      // A priced agent charges each quote's own fee: the base is $0 and the quote carries it.
+      feeUsd: def.pricing ? "$0" : def.feeUsd,
       registryId: config.registryId,
       facilitatorUrl: config.facilitatorUrl,
       publicUrl: config.publicUrl,
@@ -79,8 +90,9 @@ export function createAgent(
   const identity = agentIdentity({
     id,
     name: def.name,
-    description: def.description,
+    description,
     publicUrl: config.publicUrl,
+    sealing,
     skill: def.skill,
     title: def.title,
     feeUsd: def.feeUsd,
@@ -101,10 +113,11 @@ export function createAgent(
     name: def.name,
     skill: def.skill,
     title: def.title,
-    description: def.description,
+    description,
+    sealKey: sealing.publicKey,
     endpoint: config.publicUrl,
     hederaAccount: config.accountId,
-    feeUnits: parseUsdc(def.feeUsd.replace("$", "")).toString(),
+    feeUnits: (range?.min ?? parseUsdc(def.feeUsd.replace("$", ""))).toString(),
     form: def.form,
     service: def.service,
     ens: ensNameOf(def.name),
