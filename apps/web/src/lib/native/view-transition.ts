@@ -7,7 +7,7 @@
  */
 
 type Update = (() => void | Promise<void>) | { update?: (() => void | Promise<void>) | null };
-type Starter = (this: Document, arg?: Update) => ViewTransition;
+type Starter = (arg?: Update) => ViewTransition;
 
 const noop = () => {};
 
@@ -30,9 +30,9 @@ function skipped(doc: Document, arg?: Update): ViewTransition {
 
 /** Build the guarded `startViewTransition` around the browser's own (which may be absent). */
 export function guardStart(doc: Document, original?: Starter): Starter {
-  return function guarded(this: Document, arg?: Update) {
+  return (arg?: Update) => {
     if (!original || doc.visibilityState !== "visible") return skipped(doc, arg);
-    const t = original.call(doc, arg);
+    const t = original(arg);
     // Handled here, so an aborted transition is not an uncaught rejection. Callers who await
     // them still see the rejection.
     t.ready.catch(noop);
