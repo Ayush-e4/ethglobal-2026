@@ -82,12 +82,10 @@ export function ChatThread({ chatId }: { chatId: string }) {
       abort.current = new AbortController();
       let finished = false;
       try {
-        for await (const e of sendMessage(
+        for await (const { event: e } of sendMessage(
           chatId,
-          text,
+          { text, photos, files: files.map((f) => f.file), clientId: crypto.randomUUID() },
           abort.current.signal,
-          photos,
-          files.map((f) => f.file),
         )) {
           if (e.type === "text")
             patch((d) => ({ ...d, text: d.text + e.delta, status: undefined }));

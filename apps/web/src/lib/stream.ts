@@ -6,6 +6,12 @@ import type { Photo } from "./photos";
 /** Everything a reply can stream: the shared events, plus the brain's `memory` and `run`. */
 export type StreamEvent = ConciergeEvent | MemoryEvent | RunChatEvent;
 
+/** One SSE message: the event, and its place in the turn's log (`id: <seq>`), when it has one. */
+export interface Frame {
+  seq: number | null;
+  event: StreamEvent;
+}
+
 const MEMORY_OPS = ["add", "update", "supersede", "delete", "restore"];
 const RUN_STATUSES = ["queued", "running", "awaiting_approval", "succeeded", "failed", "cancelled"];
 
@@ -27,80 +33,136 @@ function brainEvent(e: unknown): MemoryEvent | RunChatEvent | null {
 }
 
 /**
- * Reads a Server-Sent Events body chunk by chunk and yields each concierge event as soon as
- * its block is complete. Blocks are separated by a blank line; only `data:` lines matter here.
- * Anything that doesn't parse as a known event is skipped rather than breaking the chat.
+ * Reads a Server-Sent Events body chunk by chunk and yields each frame as soon as its block is
+ * complete. Blocks are separated by a blank line; `id:` and `data:` lines matter here. Anything
+ * that doesn't parse as a known event is skipped rather than breaking the chat.
  */
-export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<StreamEvent> {
+export async function* readFrames(body: ReadableStream<Uint8Array>): AsyncGenerator<Frame> {
   const reader = body
     .pipeThrough(new TextDecoderStream() as unknown as TransformStream<Uint8Array, string>)
     .getReader();
   let buffer = "";
-  while (true) {
-    const { value, done } = await reader.read();
-    if (value) buffer += value.replace(/\r\n/g, "\n");
-    let end = buffer.indexOf("\n\n");
-    while (end !== -1) {
-      const event = parseBlock(buffer.slice(0, end));
-      buffer = buffer.slice(end + 2);
-      if (event) yield event;
-      end = buffer.indexOf("\n\n");
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (value) buffer = (buffer + value).replace(/\r\n/g, "\n"); // a CRLF split across chunks too
+      let end = buffer.indexOf("\n\n");
+      while (end !== -1) {
+        const frame = parseFrame(buffer.slice(0, end));
+        buffer = buffer.slice(end + 2);
+        if (frame) yield frame;
+        end = buffer.indexOf("\n\n");
+      }
+      if (done) {
+        const last = parseFrame(buffer);
+        if (last) yield last;
+        return;
+      }
     }
-    if (done) {
-      const last = parseBlock(buffer);
-      if (last) yield last;
-      return;
-    }
+  } finally {
+    reader.cancel().catch(() => {}); // stop reading a stream we left early (stopped, reconnecting)
   }
 }
 
-export function parseBlock(block: string): StreamEvent | null {
-  const data = block
-    .split("\n")
-    .filter((l) => l.startsWith("data:"))
-    .map((l) => l.slice(5).trimStart())
-    .join("\n");
-  if (!data) return null;
+/** Just the events (no sequence numbers): for callers that don't resume. */
+export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenerator<StreamEvent> {
+  for await (const f of readFrames(body)) yield f.event;
+}
+
+/** `id: 12` → 12; anything else (none, "abc", -1) → null. */
+const seqOf = (v: string | undefined) => {
+  if (v === undefined || !/^\d+$/.test(v)) return null;
+  const n = Number(v);
+  return Number.isSafeInteger(n) ? n : null;
+};
+
+export function parseFrame(block: string): Frame | null {
+  let id: string | undefined;
+  const data: string[] = [];
+  for (const line of block.split("\n")) {
+    if (line.startsWith("data:")) data.push(line.slice(5).replace(/^ /, ""));
+    else if (line.startsWith("id:")) id = line.slice(3).trim();
+  }
+  if (!data.length) return null;
   try {
-    const json: unknown = JSON.parse(data);
+    const json: unknown = JSON.parse(data.join("\n"));
     const parsed = ConciergeEventSchema.safeParse(json);
-    return parsed.success ? parsed.data : brainEvent(json);
+    const event = parsed.success ? parsed.data : brainEvent(json);
+    return event ? { seq: seqOf(id), event } : null;
   } catch {
     return null;
   }
 }
 
+export function parseBlock(block: string): StreamEvent | null {
+  return parseFrame(block)?.event ?? null;
+}
+
+/** A message on its way: the words, photos, a file, and the client's id for this one send. */
+export interface Outgoing {
+  text: string;
+  photos?: Photo[];
+  files?: ChatFile[];
+  clientId: string;
+}
+
+/** Waits between tries of a POST that never reached the server (the same clientId each time). */
+export const POST_RETRIES = [700, 2000, 5000];
+
+export const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(t);
+      resolve();
+    });
+  });
+
 /**
- * Sends a chat message and streams the reply's events. Not sent at all (offline, signed out,
- * refused) throws an ApiError in words before any event; a stream that drops part-way throws
+ * Sends a chat message and streams its turn's frames. A POST that never got an answer (offline,
+ * the connection dropped) is tried again with the same `clientId`, so the server attaches it to
+ * the same turn instead of starting a second. Not sent at all (signed out, refused, still
+ * offline) throws an ApiError in words before any event; a stream that drops part-way throws
  * something else, and the reply is still being made on the server.
  */
 export async function* sendMessage(
   chatId: string,
-  text: string,
+  msg: Outgoing,
   signal?: AbortSignal,
-  photos: Photo[] = [],
-  files: ChatFile[] = [],
-) {
-  const res = await fetch(`/api/chats/${chatId}/messages`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      text,
-      images: photos.map((p) => p.image),
-      ...(photos.length ? { thumbs: photos.map((p) => p.thumb) } : {}),
-      ...(files.length ? { files } : {}),
-    }),
-    credentials: "same-origin",
-    signal,
-  }).catch((err) => {
-    throw signal?.aborted ? err : noAnswer();
+  doFetch: typeof fetch = (...a) => fetch(...a),
+  waits: number[] = POST_RETRIES,
+): AsyncGenerator<Frame> {
+  const photos = msg.photos ?? [];
+  const body = JSON.stringify({
+    text: msg.text,
+    images: photos.map((p) => p.image),
+    ...(photos.length ? { thumbs: photos.map((p) => p.thumb) } : {}),
+    ...(msg.files?.length ? { files: msg.files } : {}),
+    clientId: msg.clientId,
   });
+  let res: Response | null = null;
+  for (const wait of [...waits, -1]) {
+    try {
+      res = await doFetch(`/api/chats/${chatId}/messages`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        credentials: "same-origin",
+        signal,
+      });
+      break;
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      if (wait < 0) throw noAnswer();
+      await sleep(wait, signal);
+    }
+  }
+  if (!res) throw noAnswer();
   if (!res.ok || !res.body) {
     const err = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
     if (res.status === 401 && err.error === "signed_out")
       window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
     throw new ApiError(res.status, saying(res.status, err), err.error);
   }
-  yield* readEvents(res.body);
+  yield* readFrames(res.body);
 }
