@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backoff, isOpen, toTurnInfo } from "./turns";
+import { backoff, isOpen, newClientId, toTurnInfo } from "./turns";
 
 describe("turns", () => {
   it("reads a turn from the list, and skips a bad one", () => {
@@ -20,5 +20,13 @@ describe("turns", () => {
   it("backs off 0.5 s, 1 s, 2 s … to 15 s at most", () => {
     const mid = () => 0.5;
     expect([0, 1, 2, 3, 10].map((n) => backoff(n, mid))).toEqual([500, 1000, 2000, 4000, 15000]);
+  });
+});
+
+describe("newClientId", () => {
+  it("is a v4 uuid", () => {
+    expect(newClientId()).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
   });
 });

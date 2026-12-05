@@ -88,3 +88,16 @@ export function backoff(attempt: number, random = Math.random) {
   const base = Math.min(15_000, 500 * 2 ** Math.max(0, attempt));
   return Math.round(base * (0.85 + random() * 0.3));
 }
+
+/**
+ * A fresh id for one send (a v4 uuid, as the API expects). `crypto.randomUUID` only exists on
+ * https and localhost; a phone testing over the LAN gets the same shape from random bytes.
+ */
+export function newClientId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}

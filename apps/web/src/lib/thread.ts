@@ -1,65 +1,15 @@
-import type { Card } from "@app/shared";
 import type { ChatMessage } from "./api";
-import type { MemoryEvent, RunRef } from "./brain";
 import type { StreamEvent } from "./stream";
-import type { TurnInfo, TurnState } from "./turns";
+import type { ChatItem, SendState, ThreadAction } from "./thread-types";
+import type { TurnState } from "./turns";
+
+export type { ChatItem, SendState, ThreadAction } from "./thread-types";
 
 /**
  * The conversation on screen, as a pure reducer: saved messages, the messages on their way (sent,
  * queued, held on this device), and the reply being written, built from its turn's events. The
  * chat screen feeds it; tests drive it directly.
  */
-
-/** Where a user message stands: on its way, waiting (on the server, or here when it has no queue), answered. */
-export type SendState = TurnState | "sending" | "held";
-
-export interface ChatItem {
-  id: string; // the saved message's id, or a local one until it's saved
-  uid: string; // the React key: stays put when a draft is saved under its real id
-  role: "user" | "assistant";
-  text: string;
-  cards: Card[];
-  at?: string; // ISO time it was written
-  key?: string; // its turn: a message and its reply share one
-  files?: string[]; // names of files sent with a user message
-  send?: { state: SendState; turnId?: string; position?: number; cancelling?: boolean };
-  proactive?: boolean; // the assistant wrote first (a reminder, a follow-up, a finished task)
-  streaming?: boolean;
-  status?: { label: string; detail?: string }; // what it's doing right now
-  thinking?: string; // its reasoning summary, as it streams
-  thinkingFrom?: number; // when thinking started (ms)
-  thinkingFor?: number; // how long it thought before writing (ms)
-  memories?: MemoryEvent[]; // notes saved or forgotten in this reply
-  runs?: RunRef[]; // background tasks this reply started
-  suggestions?: string[]; // follow-ups to tap
-  stopping?: boolean;
-  stopped?: boolean;
-  pendingSave?: boolean; // the stream dropped (old server): the saved reply shows up later
-  error?: string;
-  retryable?: boolean;
-}
-
-export type ThreadAction =
-  | { type: "loaded"; messages: ChatMessage[] }
-  | {
-      type: "sent";
-      key: string;
-      text: string;
-      cards: Card[];
-      files: string[];
-      at: string;
-      queue: "none" | "server" | "local";
-    }
-  | { type: "started"; key: string; at: string }
-  | { type: "events"; key: string; events: StreamEvent[]; now: number }
-  | { type: "failed"; key: string; message: string; retryable: boolean }
-  | { type: "dropped"; key: string }
-  | { type: "removed"; key: string }
-  | { type: "cancelling"; key: string }
-  | { type: "stopping"; key: string; on: boolean }
-  | { type: "resumed"; key: string; turn: TurnInfo; at: string }
-  | { type: "settled"; key: string; state: TurnState }
-  | { type: "batch"; actions: ThreadAction[] };
 
 type Items = ChatItem[];
 
@@ -123,6 +73,9 @@ const settle = (r: ChatItem, state?: TurnState): ChatItem => ({
 
 function applyEvent(items: Items, key: string, e: StreamEvent, now: number): Items {
   const at = new Date(now).toISOString();
+  // Most events add to the reply (made if it isn't there yet: a resumed or just-started turn).
+  const grow = (fn: (r: ChatItem) => Partial<ChatItem>) =>
+    patchReply(ensureReply(items, key, at), key, (r) => ({ ...r, ...fn(r) }));
   switch (e.type) {
     case "turn": {
       let next = patchAsk(items, key, (s) => ({
@@ -136,37 +89,25 @@ function applyEvent(items: Items, key: string, e: StreamEvent, now: number): Ite
       return next;
     }
     case "text":
-      return patchReply(ensureReply(items, key, at), key, (r) => ({
-        ...r,
+      return grow((r) => ({
         text: r.text + e.delta,
         status: undefined,
         thinkingFor:
           r.thinkingFor ?? (r.thinkingFrom !== undefined ? now - r.thinkingFrom : undefined),
       }));
     case "thinking":
-      return patchReply(ensureReply(items, key, at), key, (r) => ({
-        ...r,
+      return grow((r) => ({
         thinking: (r.thinking ?? "") + e.delta,
         thinkingFrom: r.thinkingFrom ?? now,
       }));
     case "status":
-      return patchReply(ensureReply(items, key, at), key, (r) => ({
-        ...r,
-        status: { label: e.label, detail: e.detail },
-      }));
+      return grow(() => ({ status: { label: e.label, detail: e.detail } }));
     case "card":
-      return patchReply(ensureReply(items, key, at), key, (r) => ({
-        ...r,
-        cards: [...r.cards, e.card],
-      }));
+      return grow((r) => ({ cards: [...r.cards, e.card] }));
     case "memory":
-      return patchReply(ensureReply(items, key, at), key, (r) => ({
-        ...r,
-        memories: [...(r.memories ?? []), e],
-      }));
+      return grow((r) => ({ memories: [...(r.memories ?? []), e] }));
     case "run":
-      return patchReply(ensureReply(items, key, at), key, (r) => ({
-        ...r,
+      return grow((r) => ({
         runs: [
           ...(r.runs ?? []).filter((x) => x.id !== e.id),
           { id: e.id, title: e.title, status: e.status },
@@ -192,16 +133,27 @@ function applyEvent(items: Items, key: string, e: StreamEvent, now: number): Ite
   }
 }
 
-/** Saved messages replace what's shown; a reply already on screen keeps its key and live extras. */
+/**
+ * Saved messages replace what's shown. A reply already on screen keeps its React key and live
+ * extras (thinking, suggestions), a message keeps its key, and one that never reached the server
+ * stays at the end with its "Try again".
+ */
 function load(items: Items, messages: ChatMessage[]): Items {
   const before = new Map(items.filter((i) => i.role === "assistant").map((i) => [i.id, i]));
-  return messages.map((m) => {
+  const unsent = new Set(items.filter((i) => i.send?.unsent).map((i) => i.key));
+  const loaded = messages.map((m, n) => {
     const saved = fromSaved(m);
+    const mine = items[n];
+    if (m.role === "user")
+      return mine?.role === "user" && mine.text === m.text && !mine.send?.unsent
+        ? { ...saved, uid: mine.uid, key: mine.key }
+        : saved;
     const old = before.get(m.id);
     if (!old) return saved;
     const { uid, key, thinking, thinkingFor, suggestions, memories, stopped } = old;
     return { ...saved, uid, key, thinking, thinkingFor, suggestions, memories, stopped };
   });
+  return [...loaded, ...items.filter((i) => i.key && unsent.has(i.key))];
 }
 
 export function reduce(items: Items, a: ThreadAction): Items {
@@ -235,7 +187,7 @@ export function reduce(items: Items, a: ThreadAction): Items {
     case "failed":
       return patchReply(
         ensureReply(
-          patchAsk(items, a.key, (s) => ({ ...s, state: "error" })),
+          patchAsk(items, a.key, (s) => ({ ...s, state: "error", unsent: true })),
           a.key,
           new Date().toISOString(),
         ),
@@ -290,6 +242,10 @@ export const waitingAsks = (items: Items) =>
   items.filter(
     (i) => i.role === "user" && (i.send?.state === "queued" || i.send?.state === "held"),
   );
+
+/** The server's turn for this key, once it has said (the reply can be stopped). */
+export const turnIdOf = (items: Items, key: string) =>
+  items.find((i) => isAsk(i, key))?.send?.turnId;
 
 /** A reply runs or a message waits: cards are history until it's over. */
 export const isBusy = (items: Items) =>

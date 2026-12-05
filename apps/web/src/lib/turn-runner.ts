@@ -31,6 +31,7 @@ export interface RunnerHooks {
   ended: (key: string, outcome: Outcome) => void;
   reconnecting: (key: string, on: boolean) => void;
   mode: (mode: "turns" | "legacy") => void;
+  stopFailed?: (key: string) => void; // the stop request itself didn't go through
 }
 
 interface Follower {
@@ -40,6 +41,7 @@ interface Follower {
   ended: boolean;
   cancelWanted: boolean; // cancel pressed before the server said which turn it is
   conn: AbortController | null;
+  wake: AbortController | null; // cuts a backoff wait short
   following: boolean;
   kick: boolean; // reconnect now (the tab came back), no backoff
 }
@@ -72,6 +74,10 @@ export class TurnRunner {
   follows(turnId: string) {
     return [...this.all.values()].some((f) => f.turnId === turnId);
   }
+  /** Every turn we follow has its id (no POST is waiting to hear which turn it started). */
+  allNamed() {
+    return [...this.all.values()].every((f) => f.turnId);
+  }
 
   private add(key: string, turnId?: string, lastSeq = 0): Follower {
     const f: Follower = {
@@ -81,6 +87,7 @@ export class TurnRunner {
       ended: false,
       cancelWanted: false,
       conn: null,
+      wake: null,
       following: false,
       kick: false,
     };
@@ -179,7 +186,8 @@ export class TurnRunner {
           continue;
         }
         this.hooks.reconnecting(f.key, true);
-        await this.deps.sleep(this.deps.backoff(attempt++));
+        f.wake = new AbortController();
+        await this.deps.sleep(this.deps.backoff(attempt++), f.wake.signal);
       }
     }
     if (attempt) this.hooks.reconnecting(f.key, false);
@@ -194,12 +202,16 @@ export class TurnRunner {
       if (!f.turnId || f.ended) continue;
       f.kick = true;
       f.conn?.abort();
+      f.wake?.abort();
     }
   }
 
   private async stopNow(f: Follower) {
     if (!f.turnId) return;
-    const state = await this.deps.stop(f.turnId).catch(() => null);
+    const state = await this.deps.stop(f.turnId).catch(() => {
+      this.hooks.stopFailed?.(f.key);
+      return null;
+    });
     // The stream brings the end; if it doesn't come (it had already closed), settle it here.
     if (state && !isOpen(state))
       setTimeout(() => {

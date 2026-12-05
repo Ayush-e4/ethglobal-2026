@@ -179,8 +179,19 @@ describe("resume and saved messages", () => {
       ev("a", { type: "done", messageId: "m2" }),
       { type: "loaded", messages: [saved("m1", "user", "ask a"), saved("m2", "assistant", "Yo")] },
     ]);
-    expect(items.map((i) => i.uid)).toEqual(["m1", "r-a"]);
+    // Same keys: nothing on screen remounts; the ids are the saved ones now.
+    expect(items.map((i) => i.uid)).toEqual(["u-a", "r-a"]);
+    expect(items.map((i) => i.id)).toEqual(["m1", "m2"]);
     expect(items[1].suggestions).toEqual(["Next"]);
+  });
+
+  it("keeps a message that never reached the server (with its Try again) through a reload", () => {
+    const items = run([
+      sent("a", "server"),
+      { type: "failed", key: "a", message: "You're offline.", retryable: true },
+      { type: "loaded", messages: [saved("m0", "assistant", "Earlier")] },
+    ]);
+    expect(items.map((i) => i.uid)).toEqual(["m0", "u-a", "r-a"]);
   });
 
   it("settles a reply that ended out of sight, and reports a lost one", () => {
