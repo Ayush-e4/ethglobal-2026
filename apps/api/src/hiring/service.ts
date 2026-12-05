@@ -10,7 +10,7 @@ import type { Receipt } from "../records/store";
 import { type Guest, type GuestGate, guestFor } from "../travellers/service";
 import { browseApprovals } from "./approvals";
 import { cancelBooking } from "./cancel-booking";
-import { demoCapsAllow } from "./caps";
+import { demoCapsAllow, insertUnderCaps } from "./caps";
 import type { HiringConfig } from "./config";
 import { type DisputeHook, type DisputeReason, disputeHire } from "./disputes";
 import { HireError } from "./errors";
@@ -125,21 +125,31 @@ export function hiringService(
           });
       }
 
-      const [hire] = await db
-        .insert(hires)
-        .values({
-          chatId,
-          userId: user.id,
-          quoteKey,
-          agentName: quote.agentName,
-          title: quote.summary,
-          feeUnits: quote.feeUnits,
-          priceUnits: quote.priceUnits,
-          demo,
-          guestName: guest ? `${guest.firstName} ${guest.lastName}` : null,
-          guestEmail: guest?.email ?? null,
-        })
-        .returning();
+      // The caps are checked again, with the insert, as one step: parallel hires can't both pass.
+      const placed = await insertUnderCaps(
+        db,
+        demo ? { userId: user.id, amount: total, caps: cfg.caps } : null,
+        async (tx) =>
+          (
+            await tx
+              .insert(hires)
+              .values({
+                chatId,
+                userId: user.id,
+                quoteKey,
+                agentName: quote.agentName,
+                title: quote.summary,
+                feeUnits: quote.feeUnits,
+                priceUnits: quote.priceUnits,
+                demo,
+                guestName: guest ? `${guest.firstName} ${guest.lastName}` : null,
+                guestEmail: guest?.email ?? null,
+              })
+              .returning()
+          )[0],
+      );
+      if ("blocked" in placed) throw new HireError(placed.blocked);
+      const hire = placed.row;
       if (!hire) throw new Error("could not save the hire");
       try {
         const limit =
