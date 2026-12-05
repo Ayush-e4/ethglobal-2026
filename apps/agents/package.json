@@ -13,7 +13,9 @@
     "priceguard": "tsx --env-file-if-exists=../../.env src/hotels/main.ts priceguard",
     "skyhop": "tsx --env-file-if-exists=../../.env src/flights/main.ts",
     "sign-listing": "tsx --env-file-if-exists=../../.env scripts/sign-listing.ts",
-    "bankcheck": "tsx --env-file-if-exists=../../.env src/lookups/main.ts"
+    "bankcheck": "tsx --env-file-if-exists=../../.env src/lookups/main.ts",
+    "browse": "tsx --env-file-if-exists=../../.env src/browser/main.ts",
+    "browse-smoke": "tsx --env-file-if-exists=../../.env scripts/browse-smoke.ts"
   },
   "dependencies": {
     "@app/erc8004": "workspace:*",

@@ -16,7 +16,7 @@ export const BROWSE = {
   service: {
     model: "Browse it, hand back the result",
     promise:
-      "I only visit the sites you list, watch-able step by step. I stop and hand back at a login, a payment or a CAPTCHA, and ask you before I submit or send anything.",
+      "I only visit the sites you list, and you can watch every step. I stop and hand back at a login, a payment or a CAPTCHA, and ask you before I submit or send anything.",
   } satisfies Service,
 } as const;
 
@@ -28,7 +28,7 @@ export const BROWSE_FORM: Form = {
       type: "string",
       maxLength: 500,
       description: "What to do on the site, in a sentence or two, and what to report back",
-      examples: ["Find the cheapest book in the Mystery category and tell me its title and price"],
+      examples: ["Find the cheapest Mystery book and its price"],
     },
     startUrl: {
       type: "string",

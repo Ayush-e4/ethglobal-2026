@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The API, the x402 facilitator and our four agents, in one container. The agents send their
+# The API, the x402 facilitator and our agents, in one container. The agents send their
 # signed listings to the API here (they keep trying until it's up). If any process stops, the
 # container stops and Docker starts it again. The agents' files (jobs, quotes, ERC-8004 ids)
 # are on a volume, so a deploy keeps them.
@@ -11,6 +11,7 @@ pnpm exec tsx src/hotels/main.ts staywise &
 pnpm exec tsx src/hotels/main.ts priceguard &
 pnpm exec tsx src/flights/main.ts &
 pnpm exec tsx src/lookups/main.ts &
+pnpm exec tsx src/browser/main.ts &
 cd /app/apps/api && pnpm exec tsx src/index.ts &
 wait -n
 echo "a backend process stopped; restarting the container" >&2

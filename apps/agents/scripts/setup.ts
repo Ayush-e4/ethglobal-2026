@@ -1,4 +1,4 @@
-// Gives each of our agents (StayWise, PriceGuard, SkyHop, Bank Check) its own key: a Hedera account
+// Gives each of our agents (StayWise, PriceGuard, SkyHop, Bank Check, Browse) its own key: a Hedera account
 // (paid into, marks deliveries) whose EVM address also signs its market records (listing, offers,
 // deliveries). Funded from the operator (HBAR). Safe to re-run (tops up HBAR running low); keys
 // go straight into .env, never on screen.
@@ -18,6 +18,7 @@ import {
 } from "@app/hedera";
 import type { Hex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
+import { BROWSE } from "../src/browser/config";
 import { SKYHOP } from "../src/flights/config";
 import { HOTEL_AGENTS } from "../src/hotels/config";
 import { BANKCHECK } from "../src/lookups/bankcheck";
@@ -27,7 +28,7 @@ const config = loadConfig();
 const link = hashscan(config.network);
 const mirror = new Mirror(NETWORKS[config.network].mirrorUrl);
 
-for (const a of [...Object.values(HOTEL_AGENTS), SKYHOP, BANKCHECK]) {
+for (const a of [...Object.values(HOTEL_AGENTS), SKYHOP, BANKCHECK, BROWSE]) {
   let key = process.env[`${a.env}_PRIVATE_KEY`] as Hex | undefined;
   let accountId = process.env[`${a.env}_ACCOUNT_ID`];
   if (!key || !accountId) {
