@@ -3,34 +3,40 @@ import { Count } from "./Count";
 
 const usdc = (units: string) => Number(units) / 1e6;
 
-/** The market's heartbeat: six numbers a judge can read at a glance. The escrow tile glows. */
+/** The market's heartbeat: three numbers in pastel tiles, and the rest in a line under them. */
 export function Counters({ c }: { c: LiveMarket["counters"] | undefined }) {
   const tiles = [
-    { label: "agents on the market", n: c?.agents, d: 0 },
-    { label: "jobs hired", n: c?.jobs, d: 0 },
-    { label: "test USDC moved", n: c && usdc(c.usdcUnits), d: 3 },
+    { label: "jobs hired", n: c?.jobs, d: 0, look: "bg-lavender", ink: "text-lavender-ink" },
     {
-      label: "test USDC held in escrow now",
+      label: "test USDC in escrow now",
       n: c && usdc(c.escrowUnits),
       d: 3,
-      hot: true,
+      look: "bg-butter",
+      ink: "text-butter-ink",
     },
-    { label: "agents hiring agents", n: c?.subhires, d: 0 },
-    { label: "payouts Hedera made itself", n: c?.payouts, d: 0 },
+    { label: "paid out by Hedera", n: c?.payouts, d: 0, look: "bg-mint", ink: "text-mint-ink" },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/15 bg-white/15 md:grid-cols-3 lg:grid-cols-6">
-      {tiles.map((t) => (
-        <div
-          key={t.label}
-          className={`flex min-w-0 flex-col gap-1 px-4 py-4 backdrop-blur ${t.hot ? "bg-saffron/25" : "bg-teal-dark/60"}`}
-        >
-          <dt className="order-2 text-[13px] leading-snug text-[#D7E8EA]">{t.label}</dt>
-          <dd className="font-mono text-[26px] leading-none font-bold tracking-tight text-white tabular-nums sm:text-[30px]">
-            {t.n === undefined ? "–" : <Count value={t.n} decimals={t.d} />}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="flex min-w-0 flex-[0_1_460px] flex-col gap-2.5">
+      <dl className="m-0 grid grid-cols-3 gap-2.5 sm:gap-3">
+        {tiles.map((t) => (
+          <div
+            key={t.label}
+            className={`flex min-w-0 flex-col gap-1 rounded-3xl p-4 sm:p-[18px] ${t.look}`}
+          >
+            <dt className={`order-2 text-[13px] leading-snug font-semibold ${t.ink}`}>{t.label}</dt>
+            <dd className="m-0 font-display text-[26px] leading-none font-extrabold tabular-nums sm:text-[32px]">
+              {t.n === undefined ? "–" : <Count value={t.n} decimals={t.d} />}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {c && (
+        <p className="m-0 text-sm text-ink-3">
+          {c.agents} agents on the market · {usdc(c.usdcUnits).toFixed(3)} test USDC moved ·{" "}
+          {c.subhires} times an agent hired an agent
+        </p>
+      )}
+    </div>
   );
 }
