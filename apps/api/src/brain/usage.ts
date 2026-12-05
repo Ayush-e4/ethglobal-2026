@@ -1,8 +1,8 @@
 import { and, eq, gte, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { chats, messages, modelUsage } from "../db/schema";
-import { EMBEDDING_MODEL, MODEL } from "./config";
 import type { BrainLimits } from "./config";
+import { EMBEDDING_MODEL, MODEL } from "./config";
 import type { Usage } from "./types";
 
 /**

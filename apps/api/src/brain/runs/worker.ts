@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../../db/client";
 import { agentRuns } from "../../db/schema";
-import { type Notify, deliver } from "../loops/followups";
-import { citations, textOf, searchCount, userText, devItem } from "../items";
 import type { BrainLimits } from "../config";
-import { WEB_SEARCH } from "../tool-defs";
+import { citations, devItem, searchCount, textOf, userText } from "../items";
+import { deliver, type Notify } from "../loops/followups";
 import type { JobQueue } from "../queue";
+import { WEB_SEARCH } from "../tool-defs";
 import type { Item, Luna } from "../types";
 import { capState, recordUsage } from "../usage";
 import { emitRunEvent, setRunStatus } from "./events";
@@ -30,7 +30,7 @@ export interface WorkerDeps {
 export async function runTask(d: WorkerDeps, runId: string): Promise<string> {
   const { db, luna, limits } = d;
   const [run] = await db.select().from(agentRuns).where(eq(agentRuns.id, runId));
-  if (!run || run.status !== "queued") return "gone";
+  if (run?.status !== "queued") return "gone";
   const goal = String((run.input as { goal?: string } | null)?.goal ?? "");
   await setRunStatus(db, runId, "running");
   await emitRunEvent(db, runId, "step", { label: "Starting" });

@@ -1,8 +1,8 @@
 import type { Card } from "@app/shared";
 import { z } from "zod";
 import { runTool } from "../concierge/tools";
-import { searchMemories, searchSummaries } from "./memory/search";
 import type { BrainDeps, Turn } from "./deps";
+import { searchMemories, searchSummaries } from "./memory/search";
 import { recordEmbedding } from "./usage";
 
 export interface Outcome {

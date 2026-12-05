@@ -84,7 +84,7 @@ export async function fireFollowup(d: FollowupDeps, followupId: string): Promise
   const { db, luna, queue } = d;
   const now = (d.now ?? (() => new Date()))();
   const [f] = await db.select().from(followups).where(eq(followups.id, followupId));
-  if (!f || f.status !== "scheduled") return "gone";
+  if (f?.status !== "scheduled") return "gone";
   const [loop] = f.openLoopId
     ? await db.select().from(openLoops).where(eq(openLoops.id, f.openLoopId))
     : [];
@@ -128,7 +128,10 @@ export async function fireFollowup(d: FollowupDeps, followupId: string): Promise
       `Reminder: ${loop?.title ?? "something you asked me to remind you of"}`,
     );
     if (loop) {
-      const next = store.nextDue(loop, now);
+      const next = store.nextDue(
+        loop,
+        new Date(Math.max(now.getTime(), loop.dueAt?.getTime() ?? 0)),
+      ); // a reminder fires at or after its time
       if (next) {
         await db
           .update(openLoops)

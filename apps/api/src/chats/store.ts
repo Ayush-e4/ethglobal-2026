@@ -1,7 +1,7 @@
 import type { Card } from "@app/shared";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import type { Db } from "../db/client";
 import type { ConciergeReply, Item } from "../brain/types";
+import type { Db } from "../db/client";
 import { agentRuns, type Chat, chats, messageItems, messages } from "../db/schema";
 
 const itemRows = (chatId: string, messageId: string, items: Item[]) =>

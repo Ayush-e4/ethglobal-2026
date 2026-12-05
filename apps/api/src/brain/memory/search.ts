@@ -11,6 +11,8 @@ const TOKEN_BUDGET = 800;
 export interface Hit {
   memory: Memory;
   score: number;
+  similarity: number | null; // cosine similarity to the query, if it was embedded
+  textMatch: boolean; // matched the words of the query
 }
 
 /** Roughly four characters to a token. */
@@ -46,16 +48,20 @@ export async function searchMemories(
   const now = o.now ?? new Date();
   const ranks = new Map<string, number>();
   const rows = new Map<string, Memory>();
-  const add = (list: Memory[]) =>
+  const sims = new Map<string, number>();
+  const texts = new Set<string>();
+  const add = (list: (Memory & { sim?: number })[], byText = false) =>
     list.forEach((m, i) => {
       rows.set(m.id, m);
+      if (m.sim !== undefined) sims.set(m.id, Number(m.sim));
+      if (byText) texts.add(m.id);
       ranks.set(m.id, (ranks.get(m.id) ?? 0) + 1 / (RRF_K + i + 1));
     });
   const cols = sql`id, user_id as "userId", kind, subject, subject_name as "subjectName", content,
     content_hash as "contentHash", tags, importance, confidence, source, status, valid_from as "validFrom",
     valid_to as "validTo", superseded_by as "supersededBy", pinned, last_used_at as "lastUsedAt",
     use_count as "useCount", created_at as "createdAt", updated_at as "updatedAt"`;
-  const fix = (r: Memory) => ({
+  const fix = (r: Memory & { sim?: number }) => ({
     ...r,
     validFrom: new Date(r.validFrom),
     createdAt: new Date(r.createdAt),
@@ -63,7 +69,8 @@ export async function searchMemories(
   });
 
   if (embedding) {
-    const near = await db.execute(sql`select ${cols} from memories
+    const near =
+      await db.execute(sql`select ${cols}, 1 - (embedding <=> ${vec(embedding)}::vector) as sim from memories
       where user_id = ${userId} and status = 'active' and embedding is not null
       order by embedding <=> ${vec(embedding)}::vector limit ${POOL}`);
     add(rowsOf<Memory>(near).map(fix));
@@ -72,11 +79,16 @@ export async function searchMemories(
     const text = await db.execute(sql`select ${cols} from memories
       where user_id = ${userId} and status = 'active' and tsv @@ websearch_to_tsquery('english', ${query})
       order by ts_rank_cd(tsv, websearch_to_tsquery('english', ${query})) desc limit ${POOL}`);
-    add(rowsOf<Memory>(text).map(fix));
+    add(rowsOf<Memory>(text).map(fix), true);
   }
 
   const scored = [...rows.values()]
-    .map((memory) => ({ memory, score: scoreOf(ranks.get(memory.id) ?? 0, memory, now) }))
+    .map((memory) => ({
+      memory,
+      score: scoreOf(ranks.get(memory.id) ?? 0, memory, now),
+      similarity: sims.get(memory.id) ?? null,
+      textMatch: texts.has(memory.id),
+    }))
     .sort((a, b) => b.score - a.score);
   const kept: { hit: Hit; w: Set<string> }[] = [];
   let used = 0;

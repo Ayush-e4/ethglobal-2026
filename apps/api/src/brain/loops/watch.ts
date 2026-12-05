@@ -38,7 +38,7 @@ export async function checkWatch(d: WatchDeps, loopId: string): Promise<string> 
   const now = (d.now ?? (() => new Date()))();
   const [loop] = await db.select().from(openLoops).where(eq(openLoops.id, loopId));
   const spec = loop?.watchSpec;
-  if (!loop || loop.kind !== "watch" || loop.status !== "open" || !spec) return "gone";
+  if (loop?.kind !== "watch" || loop.status !== "open" || !spec) return "gone";
   const store = loopStore(db, queue, () => now);
   const again = async (minutes: number, patch: Partial<typeof spec>) => {
     const next = new Date(now.getTime() + minutes * 60_000);

@@ -1,7 +1,7 @@
 import type { Card } from "@app/shared";
 import { and, desc, eq } from "drizzle-orm";
-import { chatStore } from "../chats/store";
 import type { Concierge } from "../brain/types";
+import { chatStore } from "../chats/store";
 import type { Db } from "../db/client";
 import { alertChannels, chats, messages, users } from "../db/schema";
 import type { TravellerService } from "../travellers/service";

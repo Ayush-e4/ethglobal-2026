@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Card, ChatFile, ChatImage, ConciergeEvent } from "@app/shared";
+import type { Card, ChatFile, ChatImage } from "@app/shared";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { chatStore } from "../chats/store";
 import { chats, messages } from "../db/schema";

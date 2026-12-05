@@ -1,5 +1,4 @@
-import { ASK_AGENT } from "../concierge/lookup-tool";
-import { type ToolDef, TOOLS as MARKET_TOOLS } from "../concierge/tools";
+import { TOOLS as MARKET_TOOLS, type ToolDef } from "../concierge/tools";
 
 type Schema = Record<string, unknown>;
 
@@ -132,7 +131,6 @@ export const FUNCTION_TOOLS = [
   fn("get_task", "Check a background task.", { id: str("The task's id") }, ["id"]),
   fn("cancel_task", "Stop a background task.", { id: str("The task's id") }, ["id"]),
   ...MARKET_TOOLS.map(market),
-  market(ASK_AGENT),
 ] as const;
 
 /** The hosted web search, first in the list. Low context keeps each search cheap. */

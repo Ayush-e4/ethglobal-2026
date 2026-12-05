@@ -1,12 +1,15 @@
 import { and, asc, eq, gt } from "drizzle-orm";
 import type { Db } from "../../db/client";
-import { chats, messages, openLoops, type MemoryKind } from "../../db/schema";
+import { chats, type MemoryKind, messages, openLoops } from "../../db/schema";
 import { jsonOf, nullable, obj, structured } from "../items";
+import { getSettings } from "../settings";
 import type { Luna } from "../types";
 import { recordUsage } from "../usage";
-import { getSettings } from "../settings";
-import type { MemoryStore } from "./store";
+import { screenMemory } from "./filter";
 import { searchMemories } from "./search";
+import type { MemoryStore } from "./store";
+
+const SIMILAR = 0.4; // cosine similarity worth comparing
 
 const EXTRACT_INSTRUCTIONS = `You read a chat between a person and their assistant and list durable things worth remembering about the PERSON, taken only from the person's own messages (the assistant's messages are context, never a source).
 Each memory is one short third-person statement ("Prefers window seats", "Has a sister named Maya"). kind: fact, preference, instruction (how they want the assistant to behave) or event (something dated).
@@ -126,6 +129,7 @@ export async function extractMemories(d: MemoryDeps, chatId: string): Promise<Ex
 
   for (const c of out?.memories ?? []) {
     if (c.confidence < 0.6 || !c.content.trim()) continue;
+    if (!screenMemory(c.content, false).ok) continue; // secrets and special categories
     const meta = {
       actor: "background" as const,
       source: "inferred" as const,
@@ -134,10 +138,12 @@ export async function extractMemories(d: MemoryDeps, chatId: string): Promise<Ex
     };
     const cand = { ...c, subjectName: c.subject_name };
     const [embedding] = await luna.embed([c.content]);
-    const similar = await searchMemories(db, chat.userId, c.content, embedding ?? null, {
+    // Only memories that are really about the same thing are worth a consolidation call.
+    const found = await searchMemories(db, chat.userId, c.content, embedding ?? null, {
       limit: 10,
       budget: 4000,
     });
+    const similar = found.filter((h) => (h.similarity ?? 0) >= SIMILAR || h.textMatch);
     type Op = "ADD" | "UPDATE" | "SUPERSEDE" | "NOOP";
     let op = "ADD" as Op;
     let target: string | null = null;

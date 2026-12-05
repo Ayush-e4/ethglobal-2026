@@ -207,7 +207,7 @@ export function memoryStore(db: Db, luna: Luna) {
         .select()
         .from(memories)
         .where(and(eq(memories.id, id), eq(memories.userId, userId)));
-      if (!old || old.status !== "deleted") return null;
+      if (old?.status !== "deleted") return null;
       // Something else may have taken the same words since: then there is nothing to restore.
       const [clash] = await db
         .select({ id: memories.id })
