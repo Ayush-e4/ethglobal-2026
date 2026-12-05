@@ -154,6 +154,8 @@ export type AgentPageView = MarketAgentView & {
     reporter: string | null; // who gave that feedback: our concierge
   } | null;
   links: { label: string; url: string }[];
+  /** Its sealing key: jobs are sealed to it (post-quantum). `verified`: its ENS name commits to it. */
+  seal: { fingerprint: string; status: "verified" | "unverified" | "mismatch" } | null;
   /** What its ENS name says and the checks behind the badge (null: it has no name). */
   ensDetail: {
     name: string | null;

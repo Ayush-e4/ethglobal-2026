@@ -6,6 +6,7 @@ import { paidRating, usdc } from "@/lib/api";
 import { FreshTurn, useEnter } from "@/lib/native/motion";
 import { PinIcon, StarIcon } from "../icons";
 import { EnsName } from "../market/EnsName";
+import { SealedBadge } from "../SealedBadge";
 import type { CardCtx } from "./Cards";
 
 type QuotesCardData = Extract<Card, { type: "quotes" }>;
@@ -95,6 +96,7 @@ function Offer({ q, first, ctx }: { q: Quote; first: boolean; ctx: CardCtx }) {
             {q.agentEns && q.agentEnsStatus && (
               <EnsName name={q.agentEns} status={q.agentEnsStatus} />
             )}
+            {q.sealed && <SealedBadge status={q.sealed} />}
             {q.model && (
               <span className="rounded-full bg-teal-soft px-2 py-px text-[11px] font-semibold text-teal">
                 {q.model}

@@ -1,3 +1,4 @@
+import { fingerprint } from "@app/seal";
 import { and, count, eq, ne } from "drizzle-orm";
 import { Hono } from "hono";
 import { isAddress, recoverMessageAddress } from "viem";
@@ -126,9 +127,14 @@ export function marketRoutes(
     const review = d.pub?.link(r?.hcsSeq, r?.hcsTx);
     const signed = await d.reads?.signedListing(a.agent).catch(() => null);
     const named = a.ens ? await d.ens?.profile(a.agent).catch(() => null) : null;
+    // Its sealing key (docs/sealed-jobs.md): the fingerprint its ENS name commits to, and whether it does.
+    const sealing = a.sealKey
+      ? ((await d.ens?.sealing(a).catch(() => null)) ?? { status: "unverified" as const })
+      : null;
     return c.json({
       ...agentView(a, r, d.pub, named?.badge ?? undefined),
       ensDetail: named ? ensView(named) : null,
+      seal: a.sealKey ? { fingerprint: fingerprint(a.sealKey), status: sealing?.status } : null,
       form: a.form ?? null,
       endpointHost: new URL(a.endpoint).host,
       erc8004,

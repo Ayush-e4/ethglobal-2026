@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { type AgentPageView, ApiError, api, paidRating, usdc } from "@/lib/api";
 import { friendly } from "@/lib/errors";
 import { LoadError, quietButton } from "../LoadError";
+import { SealedBadge } from "../SealedBadge";
 import { Books } from "./Books";
 import { IdentityLinks } from "./books/IdentityLinks";
 import { useBooks } from "./books/useBooks";
@@ -12,6 +13,7 @@ import { Earnings, useEarnings } from "./Earnings";
 import { EnsName } from "./EnsName";
 import { EnsSection } from "./EnsSection";
 import { operatorLine, ReviewBadge } from "./ReviewBadge";
+import { SealSection } from "./SealSection";
 
 const CHECK_NAMES: Record<string, string> = {
   name: "Its name isn't another agent's",
@@ -79,6 +81,11 @@ export function AgentPage({ address }: { address: string }) {
             {a.ens && (
               <span className="self-start">
                 <EnsName name={a.ens.name} status={a.ens.status} />
+              </span>
+            )}
+            {a.seal && a.seal.status !== "mismatch" && (
+              <span className="self-start">
+                <SealedBadge status={a.seal.status} />
               </span>
             )}
             <span className="text-sm text-muted">
@@ -171,6 +178,7 @@ export function AgentPage({ address }: { address: string }) {
       </section>
 
       <EnsSection a={a} />
+      <SealSection a={a} />
 
       <section className="flex flex-col gap-2 rounded-2xl border border-line bg-white p-5 text-sm sm:p-6">
         <h2 className="text-[17px] font-bold">On-chain identity (ERC-8004)</h2>

@@ -1,5 +1,6 @@
 import type { Card } from "@app/shared";
 import { hashscanTx, usdc } from "@/lib/api";
+import { SealedBadge } from "../SealedBadge";
 
 /** A lookup agent's answer: what it found, where from, and its fee's payment on Hedera. */
 export function AnswerCard({ card }: { card: Extract<Card, { type: "answer" }> }) {
@@ -19,6 +20,7 @@ export function AnswerCard({ card }: { card: Extract<Card, { type: "answer" }> }
       </dl>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#F1EEE8] px-4 py-2.5 text-xs text-muted">
         <span>From {card.source}</span>
+        {card.sealed && <SealedBadge status={card.sealed} />}
         <span className="ml-auto">
           Paid {usdc(card.feeUnits)} USDC ·{" "}
           <a
