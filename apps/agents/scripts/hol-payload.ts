@@ -24,7 +24,6 @@ export function registrationPayload(card: Card, endpoint: string, e: Enums) {
       type: e.ProfileType.AI_AGENT,
       display_name: card.name,
       bio: card.description.slice(0, 500),
-      ...(card.documentationUrl ? { socials: [] } : {}),
       aiAgent: {
         type: e.AIAgentType.MANUAL,
         model: "gpt-6-luna",
