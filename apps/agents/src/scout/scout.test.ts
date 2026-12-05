@@ -85,7 +85,7 @@ describe("researcher", () => {
       ok: false,
       reason: "the market's review says suspended",
     });
-    await r.brief("ETH today", JOB);
+    await expect(r.brief("ETH today", JOB)).rejects.toThrow(/no agent on the market/);
     expect(pay).not.toHaveBeenCalled();
     expect(ledger.all().find((l) => l.record.kind === "decision")?.record.description).toMatch(
       /^Skipped Uniswap Price: .*suspended/,
@@ -96,12 +96,17 @@ describe("researcher", () => {
     const { r, pay } = setup(
       '{"lookups":[{"skill":"bank-check","ifsc":"nope"},{"skill":"uniswap-price"}]}',
     );
-    await r.brief("x", JOB);
+    await expect(r.brief("x", JOB)).rejects.toThrow(/no brief/);
     expect(pay).not.toHaveBeenCalled();
   });
 
-  it("reads a plan from messy text, and falls back to an IFSC code in the topic", () => {
+  it("reads a plan from messy text, and falls back to what the topic names", () => {
     expect(parsePlan('Sure: {"lookups":[]} done', "x")).toEqual([]);
+    // a cut-off reply (the model ran out of output): the tokens the topic names, not stablecoins
+    expect(parsePlan('{"lookups":[{"skill":"unis', "1 WBTC in USDC, vs ETH")).toEqual([
+      { skill: "uniswap-price", base: "WBTC", quote: "USDC" },
+      { skill: "uniswap-price", base: "WETH", quote: "USDC" },
+    ]);
     expect(parsePlan("nonsense", "branch HDFC0000240 please")).toEqual([
       { skill: "bank-check", ifsc: "HDFC0000240" },
     ]);

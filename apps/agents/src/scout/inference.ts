@@ -51,6 +51,7 @@ export function openAiLuna(apiKey: string | undefined, fetchImpl: typeof fetch =
           instructions: req.instructions,
           input: req.input,
           max_output_tokens: req.maxOutputTokens,
+          reasoning: { effort: "low" }, // short, structured work: little thinking needed
           store: false,
         }),
         signal: AbortSignal.timeout(60_000),

@@ -33,6 +33,7 @@ services:
       BANKCHECK_URL: ${APP_ORIGIN}/a/bankcheck
       SCOUT_URL: ${APP_ORIGIN}/a/scout
       UNISWAP_PRICE_URL: ${APP_ORIGIN}/a/uniswapprice
+      BROWSE_URL: ${APP_ORIGIN}/a/browse
       HEDERA_NETWORK: ${HEDERA_NETWORK:-}
       HEDERA_ACCOUNT_ID: ${HEDERA_ACCOUNT_ID:-}
       HEDERA_PRIVATE_KEY: ${HEDERA_PRIVATE_KEY:-}

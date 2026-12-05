@@ -6,6 +6,7 @@
 import { resolve } from "node:path";
 import {
   account,
+  associateToken,
   createAccount,
   createClient,
   createTopic,
@@ -55,6 +56,17 @@ for (const a of [...Object.values(HOTEL_AGENTS), SKYHOP, BANKCHECK, BROWSE, UNIS
       client.close();
       console.log(`${a.name} Hedera account ${accountId} topped up with 30 HBAR: ${link.tx(tx)}`);
     } else console.log(`${a.name} Hedera account ${accountId}: ${formatHbar(tinybars)}`);
+  }
+
+  // Paid in USDC through the registry (a contract): the account must hold the token already, as
+  // an automatic association doesn't happen for a payment the facilitator first simulates.
+  const usdc = NETWORKS[config.network].usdcTokenId;
+  const held = (await mirror.balances(accountId))?.tokens[usdc];
+  if (held === undefined) {
+    const client = createClient(config.network, account(config, "operator"));
+    const tx = await associateToken(client, { id: accountId, key: key.slice(2) }, usdc);
+    client.close();
+    console.log(`${a.name} can now be paid in USDC (${usdc}): ${link.tx(tx)}`);
   }
 
   console.log(`${a.name} signs its market records as ${privateKeyToAccount(key).address}`);
