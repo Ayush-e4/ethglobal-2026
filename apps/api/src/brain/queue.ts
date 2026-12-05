@@ -47,3 +47,9 @@ export function memoryQueue() {
     },
   };
 }
+
+/** A queue that drops jobs: the fallback when pg-boss can't start, so chat keeps working. */
+export const offQueue: JobQueue = {
+  async send() {},
+  async work() {},
+};

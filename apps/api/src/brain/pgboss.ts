@@ -1,14 +1,17 @@
-import { sql } from "drizzle-orm";
-import { fromDrizzle, PgBoss } from "pg-boss";
-import type { Db } from "../db/client";
+import { PgBoss } from "pg-boss";
 import { type JobQueue, QUEUES } from "./queue";
 
 /**
- * pg-boss in its own `pgboss` schema, over our Drizzle connection (postgres-js). `short` queues
- * keep one waiting job per key, which is what debouncing needs.
+ * pg-boss in its own `pgboss` schema, on its own small connection pool (its bundled `pg` driver).
+ * Not over our postgres-js pool: pg-boss runs BEGIN ... COMMIT in plain queries, which postgres-js
+ * refuses on a shared pool (UNSAFE_TRANSACTION). `short` queues keep one waiting job per key,
+ * which is what debouncing needs.
  */
-export async function pgBossQueue(db: Db, log: (line: string) => void): Promise<JobQueue> {
-  const boss = new PgBoss({ db: fromDrizzle(db as never, sql as never), schema: "pgboss" });
+export async function pgBossQueue(
+  connectionString: string,
+  log: (line: string) => void,
+): Promise<JobQueue> {
+  const boss = new PgBoss({ connectionString, schema: "pgboss", max: 3 });
   boss.on("error", (err) => log(`pg-boss: ${String(err).slice(0, 200)}`));
   await boss.start();
   for (const name of QUEUES) await boss.createQueue(name, { policy: "short", retryLimit: 2 });
