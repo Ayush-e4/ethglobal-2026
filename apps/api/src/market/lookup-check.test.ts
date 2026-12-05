@@ -48,7 +48,6 @@ const fakeLookup = (t: { payTo?: string; amount?: string; found?: boolean } = {}
 const check = (fetchImpl: unknown, a = lookup) =>
   checkAgent(a, {
     registryId: "0.0.1",
-    signedQuotes: async () => new Set(),
     fetchImpl: fetchImpl as never,
   });
 

@@ -2,7 +2,7 @@
 
 import type { Card } from "@app/shared";
 import { useContext, useRef, useState } from "react";
-import { usdc, verifiedRating } from "@/lib/api";
+import { paidRating, usdc } from "@/lib/api";
 import { FreshTurn, useEnter } from "@/lib/native/motion";
 import { PinIcon, StarIcon } from "../icons";
 import type { CardCtx } from "./Cards";
@@ -97,8 +97,8 @@ function Offer({ q, first, ctx }: { q: Quote; first: boolean; ctx: CardCtx }) {
               </span>
             )}
             {q.agentRating && (
-              <span title="Rated by people who used it, one each, on Arkiv">
-                {verifiedRating(q.agentRating)}
+              <span title="Rated by the people who paid for its jobs, one rating per hire, on its public record on Hedera">
+                {paidRating(q.agentRating)}
               </span>
             )}
           </span>

@@ -30,8 +30,8 @@ for things; only our code and Hedera move money.
 ## No domain knowledge in the prompt
 
 The instructions are about working with the market, not about hotels: which skill fits a need,
-what a field means, examples and how each agent works all come from the agents' own listings on
-Arkiv, as tool results ([agents.md](agents.md#the-markets-protocol-any-agent)). New kinds of
+what a field means, examples and how each agent works all come from the agents' own signed
+listings, as tool results ([agents.md](agents.md#the-markets-protocol-any-agent)). New kinds of
 agents need no prompt change.
 
 ## Rules we added

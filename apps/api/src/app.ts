@@ -20,12 +20,18 @@ import { hireRoutes } from "./hiring/routes";
 import type { HiringService } from "./hiring/service";
 import { inPersonRoutes } from "./inperson/routes";
 import type { Erc8004Market } from "./market/identity";
+import { ratingRoutes } from "./market/rating-routes";
+import type { HireRatings } from "./market/ratings";
 import type { AgentReviewService } from "./market/reviews";
 import { marketRoutes } from "./market/routes";
 import { statsRoutes } from "./market/stats";
 import { grantRoutes } from "./mcp/grants";
 import { oauthRoutes } from "./mcp/oauth";
 import { mcpRoutes } from "./mcp/routes";
+import type { RecordPublisher } from "./records/publisher";
+import type { MarketReads } from "./records/reads";
+import { recordRoutes } from "./records/routes";
+import type { MarketRecords } from "./records/store";
 import { travellerRoutes } from "./travellers/routes";
 import type { TravellerService } from "./travellers/service";
 import { tripRoutes } from "./trips/routes";
@@ -34,8 +40,6 @@ import { walletLimitRoutes } from "./wallet/limits-routes";
 import type { WalletApprovals } from "./wallet/ops";
 import { walletRoutes } from "./wallet/routes";
 import type { WalletService } from "./wallet/service";
-import { ratingRoutes } from "./world/rating-routes";
-import type { WorldRatings } from "./world/ratings";
 
 export type AppOptions = {
   appOrigin: string;
@@ -50,7 +54,16 @@ export type AppOptions = {
   alerts?: TelegramAlerts; // phone alerts in Telegram
   travellers?: TravellerService; // saved travellers: who bookings are for
   tools?: ToolDeps; // the concierge's tools, also offered to connected apps over MCP
-  market?: { market: Market; reviews: AgentReviewService; erc8004?: Erc8004Market }; // agent pages, listing
+  // Agent pages and listing; agents' signed records; ratings; the market's public topic (HCS).
+  market?: {
+    market: Market;
+    reviews: AgentReviewService;
+    erc8004?: Erc8004Market;
+    records?: MarketRecords;
+    reads?: MarketReads;
+    ratings?: HireRatings;
+    pub?: RecordPublisher;
+  };
   onAppConnected?: (userId: string, app: string) => Promise<unknown>; // the security email
   deals?: DealService; // deal drops: one claim per Face ID account (not offered in the app now)
   email?: { available: boolean; tryEmail: TryEmail; test: (to: string) => Email }; // account email
@@ -58,7 +71,6 @@ export type AppOptions = {
   cards?: CardIssuerService; // the (mock) issuer of agents' one-time cards
   replyReadyAfterMs?: number; // how long a reply must take to be worth it (tests: 0)
   mirrorReply?: MirrorReply; // a reply made in the app, shown in the chat's Telegram chat too
-  ratings?: WorldRatings | null; // people's ratings of agents, posted to Arkiv
 };
 
 export function createApp(o: AppOptions) {
@@ -71,8 +83,11 @@ export function createApp(o: AppOptions) {
   app.route("/", authRoutes(db, auth, onSignUp, links));
   app.route("/", chatRoutes(db, concierge, o.replyReady, o.replyReadyAfterMs, o.mirrorReply));
   if (hiring) app.route("/", hireRoutes(db, hiring, o.demoToken));
-  if (hiring) app.route("/", tripRoutes(db, hiring));
+  if (hiring) app.route("/", tripRoutes(db, hiring, o.market?.pub));
   if (o.market) app.route("/", marketRoutes(db, o.market));
+  const { records, ratings, pub } = o.market ?? {};
+  if (records && pub) app.route("/", recordRoutes(records, pub));
+  if (ratings && pub) app.route("/", ratingRoutes(db, ratings, pub));
   app.route("/", statsRoutes(db)); // public counts for the landing page
   if (o.deals) app.route("/", dealRoutes(db, o.deals));
   if (o.cards) app.route("/", o.cards.routes);
@@ -84,8 +99,6 @@ export function createApp(o: AppOptions) {
   if (o.alerts) app.route("/", alertRoutes(db, o.alerts));
   if (o.travellers) app.route("/", travellerRoutes(db, o.travellers));
   if (wallets) app.route("/", walletRoutes(db, wallets));
-  // No World ID checks any more (null): ratings come from accounts that already have one.
-  if (o.ratings) app.route("/", ratingRoutes(db, o.ratings, null));
   if (wallets && o.approvals)
     app.route("/", deviceRoutes(db, { wallets, approvals: o.approvals, links }));
   if (hiring && wallets) app.route("/", inPersonRoutes(db, hiring, wallets));

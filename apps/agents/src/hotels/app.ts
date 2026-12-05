@@ -1,8 +1,8 @@
-import type { SafeArkivWriter } from "@app/arkiv";
 import type { MandateClient } from "@app/mandates";
 import { checkForm } from "@app/shared";
 import type { LiteApiClient } from "@app/travel";
 import { Hono } from "hono";
+import type { LocalAccount } from "viem";
 import { z } from "zod";
 import { paidJobRoutes } from "../jobs/routes";
 import type { JsonStore } from "../store";
@@ -23,7 +23,7 @@ export function hotelAgentApp(d: {
   config: HotelAgentConfig;
   registry: MandateClient;
   lite: LiteApiClient;
-  arkiv: SafeArkivWriter;
+  agent: LocalAccount; // its key: signs each offer
   quotes: JsonStore<StoredQuote>;
   jobs: JsonStore<Job>;
   worker: HotelWorker;
@@ -31,9 +31,9 @@ export function hotelAgentApp(d: {
 }) {
   const app = new Hono();
 
-  app.get("/health", (c) => c.json({ ok: true, agent: d.arkiv.address }));
+  app.get("/health", (c) => c.json({ ok: true, agent: d.agent.address }));
 
-  // The market's protocol: the form from our Arkiv listing in, offers (each signed on Arkiv) out.
+  // The market's protocol: the form from our listing in, offers (each signed with our key) out.
   app.get("/quote", async (c) => {
     const task = Task.safeParse(c.req.query("task"));
     const filled = checkForm(HOTEL_FORM, c.req.query(), { coerce: true });
@@ -60,7 +60,7 @@ export function hotelAgentApp(d: {
 
   paidJobRoutes(app, {
     ...d,
-    payee: d.arkiv.address,
+    payee: d.agent.address,
     what: "Book the quoted room.",
   });
 

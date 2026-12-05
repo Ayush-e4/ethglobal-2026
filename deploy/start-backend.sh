@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The API, the x402 facilitator and our four agents, in one container. The agents list
-# themselves on Arkiv at localhost addresses, which the API reaches here. If any process stops,
-# the container stops and Docker starts it again. The agents' files (jobs, quotes, ERC-8004 ids)
+# The API, the x402 facilitator and our four agents, in one container. The agents send their
+# signed listings to the API here (they keep trying until it's up). If any process stops, the
+# container stops and Docker starts it again. The agents' files (jobs, quotes, ERC-8004 ids)
 # are on a volume, so a deploy keeps them.
 set -euo pipefail
 cd /app/apps/facilitator && pnpm exec tsx src/index.ts &

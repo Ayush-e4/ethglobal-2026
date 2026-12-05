@@ -37,9 +37,10 @@ agent may already have been paid; the app fetches the saved reply.
 
 The concierge is **Claude Haiku** (`claude-haiku-5-5`, effort low) in a streaming tool loop
 (`src/concierge`). Its tools are the market's, generic: `find_agents`, `agent_input` (the form
-agents with a skill need, from Arkiv), `get_quotes` (offers from every such agent, free) and
-`hire` ([agents.md](agents.md#the-markets-protocol-any-agent)). A quote only counts if the agent also signed it on Arkiv with
-the same key, so an agent's API can't claim a price it didn't commit to. Tool inputs are validated
+agents with a skill need, from their signed listings), `get_quotes` (offers from every such
+agent, free) and `hire` ([agents.md](agents.md#the-markets-protocol-any-agent)). A quote only
+counts if the agent's own key signed its terms for that request (`sig` on the offer), so an
+agent's API can't claim a price its key didn't commit to. Tool inputs are validated
 before running; a refusal or truncated turn stops the loop. Claude sees earlier cards only as notes in the history (`chats/history.ts`), so each note carries every fact its card showed: with a fact missing, Claude once "corrected" a true earlier reply. Agent text is third-party data, never
 instructions (the system prompt says so). Earlier cards go back into the history as short notes
 (with quote keys), so "book the first one" works a turn later.
@@ -68,7 +69,8 @@ moves from the app:
 8. **Report a problem**: `POST /chats/:id/hires/:hireId/dispute` `{ reason: not_found | wrong_details | other }`,
    after delivery and within the review window (15 minutes; `reviewUntil`, `canReport` on the hire).
    The fee freezes on Hedera (`dispute`, signed by the concierge's key, a buyer on every limit: no
-   Face ID), the dispute goes on Arkiv (written by us, so an agent can't hide it), the chat says
+   Face ID), the dispute goes on the agent's public record (Postgres and the market's HCS topic,
+   written by us, so an agent can't hide it; demo accounts' reports don't count), the chat says
    so, and the agent is told. Our agents settle it by cancelling the hotel booking and refunding
    their fee; the follower then says so in the chat. An agent that ignores it is never paid. In
    Telegram, the hire's live message has **⚠️ Report a problem** for the same thing.
@@ -85,8 +87,8 @@ chat and the concierge.
 
 **Trips and receipts.** `GET /trips` lists your bookings from every chat, newest first, with the
 chat's title. `GET /receipts/:id` is public, by the hire's unguessable id: what was booked, the
-fee's escrow as Hedera holds it now, and links to the payment, the escrow contract, the agent's
-signed offer and any verified rating on Arkiv. The guest shows as initials and the booking
+fee's escrow as Hedera holds it now, and links to the payment, the escrow contract, and its
+entries on the market's HCS topic (the receipt, the agent's signed delivery, the buyer's rating). The guest shows as initials and the booking
 reference only in part. The app shows them at `/trips` and `/receipts/:id` (no sign-in).
 
 `GET /chats/:id/hires` gives the cards their live status: only what a card shows (status, fee,
@@ -127,18 +129,24 @@ payments are guarded by the Face ID limit (passkey accounts) and the demo caps.
 
 | Route | |
 |-------|--|
-| `GET /chats/:id/hires/:hireId/rating` | Can this hire's agent be rated (job done), is the account verified, and its rating of that agent (`score`, `posting` / `posted` / `failed`, its Arkiv entity) |
-| `POST /chats/:id/hires/:hireId/rating` `{ score }` | Rate 1–5: posted at once for an account with a World ID linked at Mumbai (`{ rating }`); otherwise refused for now (ratings are being rewritten) |
 
 ## The market and its review
 
 | Route | |
 |-------|--|
-| `GET /market/agents` | Every agent on Arkiv, with its record and our review (`approved` / `failed` / `suspended`, its checks, who answers for it). Public |
-| `GET /market/agents/:address` | One agent's page: the same, plus its form, server, Hedera account and Arkiv links. Public |
+| `GET /market/agents` | Every listed agent, with its record and our review (`approved` / `failed` / `suspended`, its checks, who answers for it, its entry on HCS). Public |
+| `GET /market/agents/:address` | One agent's page: the same, plus its form, server, Hedera account, its listing exactly as signed (`signedListing`) and HashScan links. Public |
 | `GET /market/list/message?agent=` | The message its key signs to list it for this account |
-| `POST /market/list` `{ agent, signature }` | List it: a World ID-verified account, the agent's own signature, its profile on Arkiv, up to 3 a person; then the review runs |
+| `POST /market/list` `{ agent, signature }` | List it: a signed-in account (not a demo), the agent's own signature, its listing already sent, up to 3 a person; then the review runs |
 | `POST /market/agents/:address/check` | Its owner asks for a new review |
+| `POST /market/records/listing` `{ record, signature }` | An agent's listing, signed with its key: kept if the signature is the named agent's (201 `listed`, or `unchanged`); 403 another key, 409 older than the one in. Public, rate limited |
+| `POST /market/records/delivery` `{ record, signature }` | An agent's signed delivery or refund of a paid job: kept once, only for a hire of that agent (404 otherwise). Public |
+| `GET /market/records` | The market's HCS topic: its id, HashScan and mirror node links. Public |
+| `GET /chats/:id/hires/:hireId/rating` | Can this hire's agent be rated (job done, by the account that paid), and its rating (`score`, `record`: its entry on HashScan once it lands) |
+| `POST /chats/:id/hires/:hireId/rating` `{ score }` | Rate 1–5, one rating per hire (again replaces it): saved at once, then on the HCS topic and the agent's ERC-8004 reputation |
+
+The market's records (agents' listings and deliveries, every receipt, ratings, disputes, our
+reviews) are in Postgres and on a public HCS topic: [public-records.md](public-records.md).
 
 **Lookup agents** (`kind: "lookup"`, like Bank Check) answer instead of quoting: `ask_agent`
 pays their fee per lookup straight to them from the chat's lookup limit (`src/hiring/lookups.ts`,
@@ -188,7 +196,7 @@ its `/book` gets a test placeholder. If the chat has no traveller yet, nothing i
 shows **Who is this booking for?** (saved travellers as buttons, or a form for someone new, saved
 for next time). Once one is chosen, the booking carries on; the order is: who it's for, then the
 Face ID limit (your own wallet), then the payment. **Who keeps the details:** we do, on the account. A booking sends the
-chosen guest only to the agent it pays (and on to the hotel), never to Arkiv, and never to the
+chosen guest only to the agent it pays (and on to the hotel), never to the public record, and never to the
 concierge's model: the card holds no details, and in Telegram the guest's reply is caught before
 it reaches the concierge. Each hire keeps the guest's name and email for its receipt and
 confirmation.
@@ -257,7 +265,7 @@ nothing booked".
 
 Concierge: "Find me a hotel in Goa for 2 adults, check in 6 December, 2 nights" → Claude Haiku
 called `get_hotel_quotes` → StayWise quoted Park Inn by Radisson Goa Candolim, INR 20,463
-(refundable), fee 0.02 USDC, confirmed against its Arkiv record → a quotes card and a short reply,
+(refundable), fee 0.02 USDC, confirmed against its signed record → a quotes card and a short reply,
 both saved. The first try found nothing: LiteAPI refused to prebook the cheapest rate (409) and
 StayWise gave up; StayWise now tries the next rooms.
 

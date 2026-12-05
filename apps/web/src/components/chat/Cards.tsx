@@ -1,7 +1,7 @@
 "use client";
 
 import type { Card } from "@app/shared";
-import { shortAddress, usdc, verifiedRating } from "@/lib/api";
+import { paidRating, shortAddress, usdc } from "@/lib/api";
 import { AnswerCard } from "./AnswerCard";
 import { HireCard } from "./HireCard";
 import { LimitCard } from "./LimitCard";
@@ -89,9 +89,9 @@ function Agents({ card }: { card: Of<"agents"> }) {
                 <span className="text-[11px] text-muted">
                   {a.delivered === 0
                     ? "No jobs delivered yet"
-                    : `${a.delivered} job${a.delivered === 1 ? "" : "s"} delivered, on Arkiv`}
+                    : `${a.delivered} job${a.delivered === 1 ? "" : "s"} delivered, on its public record`}
                   {a.disputes ? ` · ${a.disputes} reported` : ""}
-                  {a.rating && ` · ${verifiedRating(a.rating)}`}
+                  {a.rating && ` · ${paidRating(a.rating)}`}
                 </span>
               )}
             </span>

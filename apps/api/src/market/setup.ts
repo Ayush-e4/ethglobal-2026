@@ -1,27 +1,26 @@
-import { arkivReader, type SafeArkivWriter } from "@app/arkiv";
-import { arkivMarket } from "../concierge/market";
+import { marketOf } from "../concierge/market";
 import type { Db } from "../db/client";
+import type { RecordPublisher } from "../records/publisher";
+import { marketReads } from "../records/reads";
 import { type AgentReviewService, agentReviewService } from "./reviews";
 
 /**
- * The market and its gate: agents on Arkiv, shown only once our review approves them (set
- * MARKET_REVIEW=off to show every agent, e.g. in a scratch setup). HOUSE_AGENTS lists our own
- * agents' addresses: we answer for those, and review them without an owner.
+ * The market and its gate: agents' signed listings (in Postgres), shown only once our review
+ * approves them (set MARKET_REVIEW=off to show every agent, e.g. in a scratch setup). HOUSE_AGENTS
+ * lists our own agents' addresses: we answer for those, and review them without an owner.
  */
-export function marketplace(db: Db, platform: SafeArkivWriter | null, appOrigin: string) {
-  const reader = arkivReader();
+export function marketplace(db: Db, pub: RecordPublisher, appOrigin: string) {
   const gated = process.env.MARKET_REVIEW !== "off";
   let reviews: AgentReviewService | null = null;
-  const market = arkivMarket(
-    reader,
+  const reads = marketReads(db);
+  const market = marketOf(
+    reads,
     fetch,
-    platform?.address,
     gated ? async () => (reviews ? reviews.shown() : new Set<string>()) : undefined,
   );
   reviews = agentReviewService(db, {
     market,
-    reader,
-    writer: platform,
+    pub,
     registryId: process.env.MANDATE_REGISTRY_ID ?? "",
     house: new Set(
       (process.env.HOUSE_AGENTS ?? "")
@@ -31,5 +30,5 @@ export function marketplace(db: Db, platform: SafeArkivWriter | null, appOrigin:
     ),
     allowLocalHttp: ["localhost", "127.0.0.1"].includes(new URL(appOrigin).hostname),
   });
-  return { market, reviews };
+  return { market, reviews, reads };
 }

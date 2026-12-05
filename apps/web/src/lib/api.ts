@@ -50,7 +50,6 @@ export interface HireView {
     | "failed"
     | "disputed";
   payTx: string | null; // the Hedera transaction that holds the fee
-  offerUrl: string | null; // the agent's signed offer on Arkiv (its explorer page)
   undoUntil: string | null;
   bookingRef: string | null;
   note: string | null;
@@ -97,14 +96,14 @@ export interface Receipt {
 /** The marketplace's review of an agent: shown only when approved. */
 export interface AgentReviewView {
   status: "approved" | "failed" | "suspended";
-  operator: "agentnet" | "verified-person";
+  operator: "agentnet" | "person";
   checks: { id: string; ok: boolean; note: string }[];
   note: string | null;
   checkedAt: string;
-  arkiv: string | null;
+  record: string | null; // this review on the market's public topic (HashScan)
 }
 
-/** GET /market/agents: an agent on Arkiv, its record and our review of it. */
+/** GET /market/agents: an agent from its signed listing, its record and our review of it. */
 export interface MarketAgentView {
   address: string;
   name: string;
@@ -131,7 +130,7 @@ export type AgentPageView = MarketAgentView & {
   erc8004: {
     agentId: string;
     url: string;
-    reputation: { count: number; average: number } | null; // verified people's ratings
+    reputation: { count: number; average: number } | null; // paying buyers' ratings
     reporter: string | null; // who gave that feedback: our concierge
   } | null;
   links: { label: string; url: string }[];
@@ -245,9 +244,9 @@ export const usdc = (units: string | bigint) => {
   const n = Number(units) / 1e6;
   return n > 0 && n < 0.01 ? String(Number(n.toFixed(4))) : n.toFixed(2);
 };
-/** "★ 4.0 · 3 verified people": an agent's ratings by people who proved it with World ID. */
-export const verifiedRating = (r: { average: number; count: number }) =>
-  `★ ${r.average.toFixed(1)} · ${r.count} verified ${r.count === 1 ? "person" : "people"}`;
+/** "★ 4.0 · 3 paid hires": an agent's ratings, one per delivered hire, by the buyer who paid. */
+export const paidRating = (r: { average: number; count: number }) =>
+  `★ ${r.average.toFixed(1)} · ${r.count} paid ${r.count === 1 ? "hire" : "hires"}`;
 export const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 /** HashScan opens a transaction by its Hedera id (0.0.x@seconds.nanos). */
 export const hashscanTx = (tx: string) => `https://hashscan.io/testnet/transaction/${tx}`;

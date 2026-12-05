@@ -41,9 +41,9 @@ function setup(state: string, book: () => Promise<unknown>) {
     getMandate: vi.fn(async () => ({ owner: buyerWallet.address, agent: buyerAi.address })),
   };
   const lite = { book: vi.fn(book), cancel: vi.fn(async () => ({})) };
-  const arkiv = { address: agent.address, run: vi.fn(async () => ({ txHash: "0x1" })) };
-  const worker = hotelWorker({ registry, agent, lite, arkiv, jobs, quotes } as never);
-  return { worker, jobs, quotes, registry, lite };
+  const market = { delivery: vi.fn(async () => ({})) };
+  const worker = hotelWorker({ registry, agent, lite, market, jobs, quotes } as never);
+  return { worker, jobs, quotes, registry, lite, market };
 }
 
 describe("paying the hotel with a one-time card", () => {
@@ -79,7 +79,7 @@ describe("paying the hotel with a one-time card", () => {
         registry: t.registry,
         agent,
         lite: t.lite,
-        arkiv: { address: agent.address, run: vi.fn(async () => ({ txHash: "0x1" })) },
+        market: { delivery: vi.fn(async () => ({})) },
         jobs: t.jobs,
         quotes: t.quotes,
         cards,
@@ -119,6 +119,10 @@ describe("HotelWorker", () => {
     expect(t.lite.book).toHaveBeenCalledWith("pre1", expect.anything(), ESCROW.slice(0, 18));
     expect(t.registry.markDelivered).toHaveBeenCalled();
     expect(t.jobs.get(ESCROW)).toMatchObject({ status: "delivered", bookingId: "B1" });
+    // Its own signed record for the market: the job, and a hash of the booking (not the booking).
+    expect(t.market.delivery).toHaveBeenCalledWith(
+      expect.objectContaining({ job: ESCROW, status: "delivered", resultHash: expect.any(String) }),
+    );
   });
 
   it("does nothing if the buyer undid it", async () => {
@@ -136,6 +140,9 @@ describe("HotelWorker", () => {
     expect(t.registry.refund).toHaveBeenCalled();
     expect(t.registry.markDelivered).not.toHaveBeenCalled();
     expect(t.jobs.get(ESCROW)?.status).toBe("refunded");
+    expect(t.market.delivery).toHaveBeenCalledWith(
+      expect.objectContaining({ job: ESCROW, status: "refunded" }),
+    );
   });
 
   it("never books twice: a restart mid-booking is flagged, not retried", () => {

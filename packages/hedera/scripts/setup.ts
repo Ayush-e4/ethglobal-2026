@@ -1,4 +1,5 @@
-// Sets up testnet from the operator account: USDC opt-in, one account per role, the public log.
+// Sets up testnet from the operator account: USDC opt-in, one account per role, the two public
+// topics (the spend log, and the market's records).
 // Safe to re-run: it only creates what's missing, and tops up accounts low on HBAR. New keys go straight into .env, never on screen.
 // Run: pnpm setup:testnet
 import { resolve } from "node:path";
@@ -99,6 +100,19 @@ try {
     });
     upsertEnv(ENV_PATH, { SPEND_LOG_TOPIC_ID: topicId });
     console.log(`log         ${topicId} created (no admin key): ${link.topic(topicId)}`);
+  }
+
+  // The market's public records: listings, deliveries, receipts, ratings, disputes and reviews,
+  // written by the API with the same log writer (docs/public-records.md).
+  if (config.marketTopicId) console.log(`market      ${config.marketTopicId} (already set up)`);
+  else {
+    const writer = account(config, "logWriter");
+    const { topicId } = await createTopic(client, {
+      memo: "Shikigami market records",
+      writerKey: writer.key,
+    });
+    upsertEnv(ENV_PATH, { MARKET_TOPIC_ID: topicId });
+    console.log(`market      ${topicId} created (no admin key): ${link.topic(topicId)}`);
   }
 } finally {
   client.close();

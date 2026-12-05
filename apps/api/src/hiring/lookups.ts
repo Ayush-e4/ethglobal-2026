@@ -1,4 +1,3 @@
-import type { Receipt } from "@app/arkiv";
 import type { MandateClient } from "@app/mandates";
 import type { HederaIds } from "@app/x402";
 import { and, count, eq, gte } from "drizzle-orm";
@@ -6,6 +5,7 @@ import { keccak256, type LocalAccount, toHex } from "viem";
 import type { MarketAgent } from "../concierge/market";
 import type { Db } from "../db/client";
 import { lookups, type User } from "../db/schema";
+import type { Receipt } from "../records/store";
 import { demoCapsAllow } from "./caps";
 import { HireError } from "./errors";
 import { demoLimitFor, LOOKUP_TERMS, liveLimit, NeedsLimit } from "./limits";
@@ -28,7 +28,7 @@ export function lookupAsker(d: {
   ownWallet?: (
     userId: string,
   ) => Promise<{ status: string; address: string; hederaId?: string | null } | null>;
-  onPaid?: (receipt: Receipt) => void; // for the public record (Arkiv)
+  onPaid?: (receipt: Receipt) => void; // for the public record (HCS)
 }) {
   // The shared demo wallet pays demo lookups: a daily count per account on top of the caps.
   const demoAsked = async (userId: string) => {

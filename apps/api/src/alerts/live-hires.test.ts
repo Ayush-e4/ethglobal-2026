@@ -1,10 +1,10 @@
-import type { Rating } from "@app/arkiv";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Db } from "../db/client";
 import { alertChannels, chats, hires, quotes, users } from "../db/schema";
+import { hireRatings } from "../market/ratings";
 import { testDb } from "../test/db";
-import { worldRatings } from "../world/ratings";
+import { fakeTopic } from "../test/topic";
 import { liveHires } from "./live-hires";
 import { telegramAlerts } from "./telegram";
 
@@ -59,14 +59,9 @@ async function setup(o: { photoFails?: boolean; image?: string | null } = {}) {
   if (!hire) throw new Error("no hire");
   const cancelled: string[] = [];
   const reported: string[] = [];
-  const posted: Rating[] = [];
-  const ratings = worldRatings(db, {
-    secret: "s",
-    post: async (r) => {
-      posted.push(r);
-      return { entityKey: `0x${"0e".repeat(32)}`, txHash: `0x${"0f".repeat(32)}` };
-    },
-  });
+  const topic = fakeTopic();
+  const posted = topic.messages; // what went on the market's public topic
+  const ratings = hireRatings(db, { pub: topic.pub });
   const live = liveHires({
     db,
     t,
@@ -175,19 +170,16 @@ describe("a hire, live in Telegram", () => {
     expect(calls.at(-1)?.body.caption).toMatch(/↩ Undone/);
   });
 
-  it("rating from Telegram counts only from a verified person", async () => {
-    const { db, live, hire, user, calls, posted, set, rows, tap } = await setup();
-    await set({ status: "released", bookingRef: "LiugdfvpL" });
+  it("rating from Telegram: the buyer of a delivered hire, on its public record", async () => {
+    const { live, hire, calls, posted, set, rows, tap } = await setup();
+    await set({ status: "held" });
     await live.show(hire.id);
     await tap(`rate:${hire.id}:5`);
-    expect(posted).toHaveLength(0);
-    expect(calls.at(-1)?.body.text).toMatch(/only from verified people/);
-    await db
-      .update(users)
-      .set({ worldIss: "https://sandbox.auth.world.org", worldSub: "human-1" })
-      .where(eq(users.id, user.id));
+    expect(posted).toHaveLength(0); // not before the job is done
+    expect(calls.at(-1)?.body.text).toMatch(/can't be rated/);
+    await set({ status: "released", bookingRef: "LiugdfvpL" });
     await tap(`rate:${hire.id}:5`);
-    expect(posted[0]).toMatchObject({ score: 5, verified: "world-id" });
+    await vi.waitFor(() => expect(posted[0]).toMatchObject({ type: "rating", score: 5 }));
     const last = calls.at(-1);
     expect(last?.body.caption).toMatch(/You rated PriceGuard 5\/5/);
     expect(rows(last)[0]?.[4]).toMatchObject({ text: "5★", style: "success" });

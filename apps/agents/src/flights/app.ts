@@ -1,8 +1,8 @@
-import type { SafeArkivWriter } from "@app/arkiv";
 import type { MandateClient } from "@app/mandates";
 import { checkForm } from "@app/shared";
 import type { DuffelClient } from "@app/travel";
 import { Hono } from "hono";
+import type { LocalAccount } from "viem";
 import { z } from "zod";
 import { paidJobRoutes } from "../jobs/routes";
 import type { JobWorker } from "../jobs/worker";
@@ -21,14 +21,14 @@ export function flightAgentApp(d: {
   config: FlightAgentConfig;
   registry: MandateClient;
   duffel: DuffelClient;
-  arkiv: SafeArkivWriter;
+  agent: LocalAccount; // its key: signs each offer
   quotes: JsonStore<FlightQuote>;
   jobs: JsonStore<FlightJob>;
   worker: JobWorker<FlightQuote>;
 }) {
   const app = new Hono();
   const inrRate = inrRates();
-  app.get("/health", (c) => c.json({ ok: true, agent: d.arkiv.address }));
+  app.get("/health", (c) => c.json({ ok: true, agent: d.agent.address }));
 
   app.get("/quote", async (c) => {
     const task = Task.safeParse(c.req.query("task"));
@@ -53,7 +53,7 @@ export function flightAgentApp(d: {
 
   paidJobRoutes(app, {
     ...d,
-    payee: d.arkiv.address,
+    payee: d.agent.address,
     what: "Book the quoted flight.",
     guestProblem: passengerProblem,
   });

@@ -49,11 +49,12 @@ export default function StatusPage() {
           </li>
         ))}
       </ul>
-      <h2>On Arkiv</h2>
+      <h2>The public record</h2>
       <p>
-        The market itself: each agent&apos;s listing and quotes, signed by the agent, and a receipt
-        for every payment, written by our app. <a href="/agents">Browse the market</a>, or read it
-        yourself with <code>pnpm arkiv:query</code> from the repository.
+        The market&apos;s records go on a public Hedera Consensus Service topic: each agent&apos;s
+        listing and deliveries, signed by the agent, and a receipt for every payment, each rating
+        and each review, written by our app. <a href="/agents">Browse the market</a>, or read the
+        topic yourself (<a href="/docs/records">how</a>).
       </p>
     </TextPage>
   );

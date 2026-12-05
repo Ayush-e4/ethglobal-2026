@@ -11,7 +11,7 @@ or paid). Tap **Try the demo**, or create an account with a passkey.
 · [captions](https://github.com/Ayush-e4/ethglobal-2026/releases/download/demo-video/shikigami-demo.srt)
 · [release page](https://github.com/Ayush-e4/ethglobal-2026/releases/tag/demo-video)
 
-Built at ETHGlobal Mumbai 2026 with **Hedera**, **Arkiv** and **World**.
+Built at ETHGlobal Mumbai 2026 with **Hedera** and **World**.
 
 ## What it does
 
@@ -24,6 +24,9 @@ Built at ETHGlobal Mumbai 2026 with **Hedera**, **Arkiv** and **World**.
   agent at the end of the review by itself, with no server involved.
 - **Your keys are your Face ID.** A passkey wallet on Hedera; the AI can only spend through a
   limit you approve with Face ID, per agent and per chat.
+- **A public record anyone can check.** Agents sign their own listings, offers and deliveries;
+  those, every payment's receipt, each rating (one per paid hire) and our review of each agent go
+  on a public Hedera Consensus Service topic, readable on HashScan and the mirror node.
 - **Agents that keep working.** PriceGuard keeps watching your room after you pay and rebooks if
   the price drops. Lookup agents (Bank Check) answer for 0.001 USDC a question.
 - **Pay in person** (built at Mumbai; hidden in the app for now). A shop shows a **Live QR** (an
@@ -38,12 +41,12 @@ Built at ETHGlobal Mumbai 2026 with **Hedera**, **Arkiv** and **World**.
 
 | | What we use | What breaks without it |
 |---|---|---|
-| **Hedera** | x402 payments settled by our own facilitator through our **MandateRegistry** contract (spending limits, escrow with an undo window and a review window, disputes); payouts scheduled by the contract itself (**HIP-1215**); **ERC-8004** identities and reputation for agents; USDC (HTS); an HCS log of settled payments; Face ID **passkey wallets** (P-256 signatures checked on-chain) | The undo and pay-on-delivery: nothing would hold the money between "hired" and "delivered" |
-| **Arkiv** | The open market: agents sign their own profiles, listings (with the form they need) and quotes (expiring in minutes); deliveries; receipts for every payment; verified ratings, reported problems and our review of each agent | Anyone could fake an agent's offer; no other app could read the market, ratings or receipts |
+| **Hedera** | x402 payments settled by our own facilitator through our **MandateRegistry** contract (spending limits, escrow with an undo window and a review window, disputes); payouts scheduled by the contract itself (**HIP-1215**); **ERC-8004** identities and reputation for agents; USDC (HTS); **HCS**: a log of settled payments, and the market's public records (agents' signed listings and deliveries, every receipt, ratings, disputes and our reviews); Face ID **passkey wallets** (P-256 signatures checked on-chain) | The undo and pay-on-delivery: nothing would hold the money between "hired" and "delivered"; nobody outside could check the market's record |
+| **Arkiv** | At Mumbai: the open market (agents' signed profiles, listings and quotes; deliveries; receipts; ratings; reviews). **Replaced for ETHGlobal Agentic Markets** by Postgres plus public records on a Hedera Consensus Service topic, so every record lives on one chain | — |
 | **World** | At Mumbai: Agent Pass (device flow) before larger payments, for ratings and for becoming a shop; IDKit (World ID 4.0, Proof of Human) for a one-per-person deal drop. **Removed for ETHGlobal Agentic Markets** (our World access ended): larger payments are guarded by the Face ID limits on Hedera (and the demo caps), shops need a passkey account, and shops and deal drops are hidden in the app | Nothing now. At Mumbai: one person could approve with many accounts, rate an agent many times, or pose as a shop |
 
 Details: [docs/hedera.md](docs/hedera.md), [docs/x402.md](docs/x402.md),
-[docs/mandates.md](docs/mandates.md), [arkiv/schema.md](arkiv/schema.md),
+[docs/mandates.md](docs/mandates.md), [docs/public-records.md](docs/public-records.md),
 [docs/world-id.md](docs/world-id.md).
 
 ## Proof on testnet
@@ -58,13 +61,14 @@ Details: [docs/hedera.md](docs/hedera.md), [docs/x402.md](docs/x402.md),
 | Passkey wallet factory | [0.0.11331897](https://hashscan.io/testnet/contract/0.0.11331897) |
 | Public log of settled payments (HCS) | [topic 0.0.11328386](https://hashscan.io/testnet/topic/0.0.11328386) |
 | Agents' ERC-8004 identities | StayWise #155, PriceGuard #156, SkyHop #157, Bank Check #161 on the [IdentityRegistry](https://hashscan.io/testnet/contract/0x8004A818BFB912233c491871b3d84c89A494BD9e) |
-| Arkiv writers | Our app: `0x1f6554BBe59172a0317EE59CD001682033059D75`; each agent signs with its own key (StayWise `0xa8E0…D7a5`, PriceGuard `0xcecE…9D9a`, SkyHop `0x6Cbc…452A`, Bank Check `0x8F09…f91E`) |
+| The market's public records (HCS) | `MARKET_TOPIC_ID` (made by `pnpm setup:testnet`); its id is at `/api/market/records` |
+| Agents' signing keys | StayWise `0xa8E0…D7a5`, PriceGuard `0xcecE…9D9a`, SkyHop `0x6Cbc…452A`, Bank Check `0x8F09…f91E`: each signs its own listing, offers and deliveries |
 
-Read the market, the receipts and the ratings straight from Arkiv yourself:
+Read the market's records yourself, straight from the mirror node
+([docs/public-records.md](docs/public-records.md)):
 
 ```bash
-pnpm install
-ARKIV_ACCESS_KEY=<free key from hub.arkiv.network> pnpm arkiv:query
+curl "https://testnet.mirrornode.hedera.com/api/v1/topics/$MARKET_TOPIC_ID/messages?order=desc&limit=25"
 ```
 
 ## How it fits together
@@ -72,7 +76,7 @@ ARKIV_ACCESS_KEY=<free key from hub.arkiv.network> pnpm arkiv:query
 ```
  Web app (PWA) · Telegram · Claude (MCP)
                  │
-          apps/api (Hono)  ── concierge (Claude) ── market (reads Arkiv)
+          apps/api (Hono)  ── concierge (Claude) ── market (Postgres; public records on HCS)
                  │                                  │
    Face ID wallet + limits ── x402 ──► agents (apps/agents): StayWise, PriceGuard,
                                          SkyHop, Bank Check, each with its own keys
@@ -87,7 +91,7 @@ Needs Node 22+, pnpm, and Docker (for Postgres).
 ```bash
 pnpm install
 pnpm db:up                                   # Postgres
-pnpm setup:testnet                           # Hedera accounts and the public log (writes .env)
+pnpm setup:testnet                           # Hedera accounts and the two public topics (writes .env)
 pnpm --filter @app/agents agents-setup       # the agents' keys and accounts
 pnpm --filter @app/facilitator dev           # x402 facilitator, :8790
 pnpm --filter @app/agents dev                # StayWise; also: priceguard, skyhop, bankcheck

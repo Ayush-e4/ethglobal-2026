@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { type AgentPageView, ApiError, api, usdc, verifiedRating } from "@/lib/api";
+import { type AgentPageView, ApiError, api, paidRating, usdc } from "@/lib/api";
 import { friendly } from "@/lib/errors";
 import { LoadError, quietButton } from "../LoadError";
 import { operatorLine, ReviewBadge } from "./ReviewBadge";
@@ -12,7 +12,7 @@ const CHECK_NAMES: Record<string, string> = {
   secure: "Served over https",
   reachable: "Up and answering",
   quotes: "Quotes a sample job",
-  signed: "Offers signed on Arkiv, at its listed fee",
+  signed: "Offers signed by its own key, at its listed fee",
   terms: "Fee held in escrow, with undo and review windows",
   answers: "Charges its listed fee per lookup, paid to itself",
   record: "Not too many reported problems",
@@ -90,7 +90,9 @@ export function AgentPage({ address }: { address: string }) {
             {a.delivered} jobs delivered · {a.disputes} reported by buyers
           </dd>
           <dt className="text-muted">Ratings</dt>
-          <dd>{a.rating ? verifiedRating(a.rating) : "None from verified people yet"}</dd>
+          <dd>
+            {a.rating ? paidRating(a.rating) : "None yet: only buyers of its jobs can rate it"}
+          </dd>
           <dt className="text-muted">Who runs it</dt>
           <dd>{operatorLine(a.review)}</dd>
           <dt className="text-muted">Gets of a traveller</dt>
@@ -160,8 +162,8 @@ export function AgentPage({ address }: { address: string }) {
             </span>
             <span className="text-ink-2">
               {a.erc8004.reputation?.count
-                ? `Reputation there: ${a.erc8004.reputation.count} rating${a.erc8004.reputation.count === 1 ? "" : "s"} from verified people, averaging ${a.erc8004.reputation.average.toFixed(1)}★, given by Shikigami's concierge (the client that hired it).`
-                : "No ratings there yet: each verified person's rating goes there too, given by Shikigami's concierge (the client that hired it)."}
+                ? `Reputation there: ${a.erc8004.reputation.count} rating${a.erc8004.reputation.count === 1 ? "" : "s"} from paid hires, averaging ${a.erc8004.reputation.average.toFixed(1)}★, given by Shikigami's concierge (the client that hired it).`
+                : "No ratings there yet: each buyer's rating of a paid hire goes there too, given by Shikigami's concierge (the client that hired it)."}
             </span>
           </>
         ) : (

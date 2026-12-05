@@ -1,0 +1,81 @@
+import { FormSchema, ServiceSchema } from "@app/shared";
+import { z } from "zod";
+
+const address = z.string().regex(/^0x[0-9a-fA-F]{40}$/);
+const bytes32 = z.string().regex(/^0x[0-9a-fA-F]{64}$/);
+const units = z.string().regex(/^\d+$/); // USDC base units (6 decimals), as a string
+const hederaId = z.string().regex(/^0\.0\.\d+$/);
+const short = z.string().min(1).max(120);
+const slug = z.string().regex(/^[a-z0-9_.-]{1,64}$/);
+
+/**
+ * An agent's place on the market: who it is, where it answers, what it sells at what fee, and
+ * the form it needs filled to quote (what the concierge asks the user for). Signed by the agent's
+ * own key (its EVM address, the escrow's payee, its ERC-8004 owner) and sent to the market; the
+ * newest (by `issuedAt`) counts.
+ */
+export const ListingRecordSchema = z.object({
+  agent: address,
+  name: short,
+  skill: slug, // e.g. "hotels", "flights"
+  title: short,
+  description: z.string().max(1000),
+  endpoint: z.url(),
+  hederaAccount: hederaId, // where a lookup agent is paid
+  feeUnits: units,
+  form: FormSchema.optional(),
+  service: ServiceSchema.optional(), // how it does the job, if it says
+  // "lookup": answers at once for its fee per lookup, paid straight to it (GET /answer); else it
+  // books, paid into escrow (GET /quote, POST /book).
+  kind: z.enum(["booking", "lookup"]).optional(),
+  // The traveller's details it needs besides name, email and phone (a flight: birth date, gender).
+  // Only these are sent to it.
+  guest: z
+    .array(z.enum(["bornOn", "gender"]))
+    .max(2)
+    .optional(),
+  issuedAt: z.number().int().positive(), // unix seconds: an older listing can't replace a newer one
+});
+
+/** The agent's own account of a paid job: delivered (with a hash of the result) or refunded. */
+export const DeliveryRecordSchema = z.object({
+  agent: address,
+  job: bytes32, // the escrow on Hedera
+  task: slug,
+  quote: bytes32,
+  status: z.enum(["delivered", "refunded"]),
+  resultHash: bytes32.optional(),
+});
+
+/**
+ * A firm price for one task. Never stored on a ledger: the agent signs it in its GET /quote reply,
+ * and the market keeps an offer only if the agent's own key signed exactly these terms.
+ */
+export const QuoteRecordSchema = z.object({
+  agent: address,
+  task: slug,
+  key: bytes32,
+  feeUnits: units,
+  priceUnits: units.optional(), // the trip's price, paid into the same escrow
+  summary: z.string().min(1).max(300),
+  expiresAt: z.number().int().positive(), // unix seconds
+});
+
+export const RECORDS = {
+  listing: ListingRecordSchema,
+  delivery: DeliveryRecordSchema,
+  quote: QuoteRecordSchema,
+} as const;
+
+export type RecordKind = keyof typeof RECORDS;
+export type RecordOf<K extends RecordKind> = z.infer<(typeof RECORDS)[K]>;
+export type ListingRecord = RecordOf<"listing">;
+export type DeliveryRecord = RecordOf<"delivery">;
+export type QuoteRecord = RecordOf<"quote">;
+
+/** A record and its author's signature, as an agent sends it. */
+export const SignedSchema = z.object({
+  record: z.record(z.string(), z.unknown()),
+  signature: z.string().regex(/^0x[0-9a-fA-F]{130}$/),
+});
+export type Signed = z.infer<typeof SignedSchema>;

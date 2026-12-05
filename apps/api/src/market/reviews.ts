@@ -1,12 +1,12 @@
-import { type ArkivReader, liveQuotes, recordReview, type SafeArkivWriter } from "@app/arkiv";
 import { eq } from "drizzle-orm";
 import type { Market, MarketAgent } from "../concierge/market";
 import type { Db } from "../db/client";
 import { type AgentReview, agentReviews, quotes, type ReviewStatus } from "../db/schema";
+import type { RecordPublisher } from "../records/publisher";
 import { type Check, checkAgent } from "./checks";
 
 const EVERY_MS = 60 * 60_000; // approved agents are checked again hourly
-const ARKIV_REFRESH_MS = 24 * 60 * 60_000; // an unchanged review is re-posted daily
+const REPUBLISH_MS = 24 * 60 * 60_000; // an unchanged review goes on the public topic daily
 
 /**
  * The marketplace's gate. An agent is shown only once its review passes; approved agents are
@@ -17,13 +17,11 @@ export function agentReviewService(
   db: Db,
   d: {
     market: Market;
-    reader: ArkivReader;
-    writer: SafeArkivWriter | null; // our Arkiv writer: posts each review
+    pub?: RecordPublisher; // puts each review on the market's public topic
     registryId: string;
     house: Set<string>; // our own agents (lowercase addresses): answered for by Shikigami
     allowLocalHttp: boolean;
     log?: (line: string) => void;
-    signedQuotes?: (task: string) => Promise<Set<string>>; // tests: instead of Arkiv
   },
 ) {
   const log = d.log ?? ((l: string) => console.log(l));
@@ -49,7 +47,7 @@ export function agentReviewService(
 
   async function review(
     a: MarketAgent,
-    who: { operator: "agentnet" | "verified-person"; ownerUserId?: string | null },
+    who: { operator: "agentnet" | "person"; ownerUserId?: string | null },
   ): Promise<AgentReview> {
     const id = a.agent.toLowerCase();
     const prev = await get(id);
@@ -68,12 +66,6 @@ export function agentReviewService(
         registryId: d.registryId,
         // Our own agents run beside the API on the server, at local addresses.
         allowLocalHttp: d.allowLocalHttp || d.house.has(id),
-        signedQuotes:
-          d.signedQuotes ??
-          (async (task) =>
-            new Set(
-              (await liveQuotes(d.reader, task)).map((x) => `${x.key}|${x.creator}`.toLowerCase()),
-            )),
       },
     ).catch((err): Check[] => [{ id: "reachable", ok: false, note: String(err).slice(0, 120) }]);
     // No look-alikes: a name already taken by one of ours or an approved agent stays theirs.
@@ -120,25 +112,24 @@ export function agentReviewService(
     if (status !== prev?.status)
       log(`review: ${a.name} ${prev?.status ?? "new"} → ${status}${note ? ` (${note})` : ""}`);
 
-    // On Arkiv: when it changed, and daily otherwise (a review lives 30 days there).
-    const stale = !prev?.arkivAt || Date.now() - prev.arkivAt.getTime() > ARKIV_REFRESH_MS;
-    if (d.writer && (status !== prev?.status || stale)) {
-      const posted = await recordReview(d.writer, {
-        agent: a.agent,
-        status,
-        operator: who.operator,
-        checks,
-        reviewedAt: Math.floor(Date.now() / 1000),
-      }).catch((err) => {
-        log(`review: Arkiv record for ${a.name} failed: ${String(err).slice(0, 120)}`);
-        return null;
-      });
-      if (posted)
-        await db
-          .update(agentReviews)
-          .set({ arkivKey: posted.entityKey, arkivAt: new Date() })
-          .where(eq(agentReviews.agent, id));
-    }
+    // On the public topic: when it changed, and daily otherwise (best effort, in the background).
+    const stale = !prev?.publishedAt || Date.now() - prev.publishedAt.getTime() > REPUBLISH_MS;
+    if (d.pub && (status !== prev?.status || stale))
+      void d.pub.publish(
+        {
+          type: "review",
+          agent: id,
+          status,
+          operator: who.operator,
+          failed: failed.map((c) => c.id), // the checks it didn't pass (notes stay on its page)
+          reviewedAt: Math.floor(Date.now() / 1000),
+        },
+        (at) =>
+          db
+            .update(agentReviews)
+            .set({ hcsSeq: at.seq, hcsTx: at.tx, publishedAt: new Date() })
+            .where(eq(agentReviews.agent, id)),
+      );
     return (await get(id)) as AgentReview;
   }
 
@@ -150,10 +141,7 @@ export function agentReviewService(
       const house = d.house.has(a.agent.toLowerCase());
       const due = !r || Date.now() - r.checkedAt.getTime() > EVERY_MS;
       if (!due || (!house && r?.status !== "approved")) continue;
-      await review(
-        a,
-        house ? { operator: "agentnet" } : { operator: r?.operator ?? "verified-person" },
-      );
+      await review(a, house ? { operator: "agentnet" } : { operator: r?.operator ?? "person" });
     }
   }
 
@@ -172,6 +160,21 @@ export function agentReviewService(
       return set;
     },
     all: () => db.select().from(agentReviews),
+    /**
+     * An agent sent a new or changed listing: one of ours, or one someone listed, is checked
+     * again now (so a fresh deploy's agents are shown in seconds, not at the next round).
+     */
+    async onListed(agent: string) {
+      const id = agent.toLowerCase();
+      const r = await get(id);
+      if (!r && !d.house.has(id)) return; // nobody has asked to list it
+      const a = (await d.market.all()).find((x) => x.agent.toLowerCase() === id);
+      if (a)
+        await review(
+          a,
+          r ? { operator: r.operator, ownerUserId: r.ownerUserId } : { operator: "agentnet" },
+        );
+    },
     /** A buyer reported a problem with a job (by its quote): look at the agent's record now. */
     async onDispute(quoteKey: string) {
       const [q] = await db

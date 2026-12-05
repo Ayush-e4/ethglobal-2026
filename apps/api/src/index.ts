@@ -1,4 +1,3 @@
-import { rateAgent, recordReceipt, SafeArkivWriter } from "@app/arkiv";
 import { Erc8004Client } from "@app/erc8004";
 import { serve } from "@hono/node-server";
 import { privateKeyToAccount } from "viem/accounts";
@@ -20,18 +19,21 @@ import { dealService } from "./deals/service";
 import { confirmations } from "./email/confirmations";
 import { resendEmail, resendTry } from "./email/resend";
 import { loadHiringConfig } from "./hiring/config";
-import { arkivDisputes } from "./hiring/dispute-record";
+import { disputeRecords } from "./hiring/dispute-record";
 import { reportedNote } from "./hiring/disputes";
 import { hireFollower } from "./hiring/follow";
 import { hiringService } from "./hiring/service";
 import { erc8004Market } from "./market/identity";
+import { hireRatings } from "./market/ratings";
 import { marketplace } from "./market/setup";
+import { recordPublisher } from "./records/publisher";
+import { marketRecords } from "./records/store";
+import { hederaTopic } from "./records/topic";
 import { travellerService } from "./travellers/service";
 import { hederaWalletChain } from "./wallet/chain";
 import { loadWalletConfig } from "./wallet/config";
 import { walletApprovals } from "./wallet/ops";
 import { walletService } from "./wallet/service";
-import { worldRatings } from "./world/ratings";
 
 const config = loadConfig();
 const { db } = await connectDb(config.databaseUrl);
@@ -39,43 +41,42 @@ const walletCfg = loadWalletConfig();
 const walletChain = hederaWalletChain(walletCfg);
 const wallets = walletService(db, walletChain, walletCfg);
 const approvals = walletApprovals(db, walletChain, config.auth.site);
-// Verified people's ratings, posted to Arkiv by our own writer (the only ratings readers trust).
-const arkivKey = process.env.ARKIV_WRITER_PRIVATE_KEY as `0x${string}` | undefined;
-const platform = arkivKey ? new SafeArkivWriter(arkivKey) : null;
-// ERC-8004 on Hedera: agents' identities, and each verified rating as feedback from our
-// concierge (the client that hires agents).
+// The market's records live in Postgres; the ones anyone should be able to check also go on its
+// public topic on Hedera (HCS, MARKET_TOPIC_ID): listings, deliveries, receipts, ratings, disputes
+// and our reviews. Best effort: Hedera being slow never holds anyone up.
+const pub = recordPublisher(hederaTopic());
+// ERC-8004 on Hedera: agents' identities, and each rating as feedback from our concierge (the
+// client that hires agents).
 const conciergeKey = process.env.CONCIERGE_PRIVATE_KEY as `0x${string}` | undefined;
 const erc8004 = erc8004Market({
   registry: new Erc8004Client(),
   reporter: conciergeKey ? privateKeyToAccount(conciergeKey) : null,
 });
-const ratings = process.env.RATINGS_SECRET
-  ? worldRatings(db, {
-      secret: process.env.RATINGS_SECRET,
-      post: platform ? (r) => rateAgent(platform, r) : null,
-      alsoTo: erc8004.feedback,
-    })
-  : null;
+// Ratings: one per delivered hire, from the account that paid for it.
+const ratings = hireRatings(db, { pub, alsoTo: erc8004.feedback });
 // Passkey accounts pay from their own Face ID wallet; demo accounts from the demo wallet.
 // Saved travellers: who each booking is for (private; sent only to the agent hired).
 const travellers = travellerService(db);
-// Reported problems, on the public record (Arkiv): the market counts them per agent.
-const disputes = arkivDisputes(db, platform);
+// Reported problems, on the agent's public record: the market counts them per agent.
+const disputes = disputeRecords(db, pub);
 // The market, gated by our review of each agent (checked again hourly, and after a report).
-const { market, reviews } = marketplace(db, platform, config.appOrigin);
+const { market, reviews, reads } = marketplace(db, pub, config.appOrigin);
+// Agents' signed listings and deliveries, and every payment's receipt. A new or changed listing
+// of one of ours (or one someone listed) is reviewed at once.
+const records = marketRecords(db, pub, {
+  onListed: (agent) => void reviews.onListed(agent).catch(() => {}),
+});
 const hiring = hiringService(db, loadHiringConfig(), (id) => wallets.get(id, false), {
   guest: travellers.gate(),
   async onDispute(hire, reason, outcome) {
     await disputes.onDispute(hire, reason, outcome);
     void reviews.onDispute(hire.quoteKey).catch(() => {});
   },
-  // Every payment's receipt on Arkiv (our writer), pointing at its Hedera transaction.
-  onPaid: platform
-    ? (r) =>
-        void recordReceipt(platform, r)
-          .then(() => console.log(`arkiv: receipt for ${r.task} (${r.hederaTx})`))
-          .catch((err) => console.error(`arkiv receipt ${r.task}: ${String(err).slice(0, 160)}`))
-    : undefined,
+  // Every payment's receipt: kept, and on the public topic pointing at its Hedera transaction.
+  onPaid: (r) =>
+    void records
+      .receipt(r)
+      .catch((err) => console.error(`receipt ${r.task}: ${String(err).slice(0, 160)}`)),
 });
 // Phone alerts in Telegram (our own bot; off without TELEGRAM_BOT_TOKEN): each hire is one live
 // message there, with Undo and ratings, and the chats' own news buzzes as alerts.
@@ -158,11 +159,10 @@ const app = createApp({
   walletChain,
   approvals,
   demoToken: process.env.DEMO_TOKEN || undefined,
-  ratings,
   travellers,
   alerts,
   tools,
-  market: { market, reviews, erc8004 },
+  market: { market, reviews, erc8004, records, reads, ratings, pub },
   cards,
   deals,
   // An app (Claude) was connected: tell the account's own traveller ("me"), if it has one.

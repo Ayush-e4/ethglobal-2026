@@ -91,7 +91,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
               you approve with Face ID.
             </p>
             <p className="text-xs text-muted">
-              Testnet and sandboxes only: nothing real is booked or paid. Built on Hedera and Arkiv.
+              Testnet and sandboxes only: nothing real is booked or paid. Built on Hedera.
             </p>
           </div>
           {FOOTER.map((col) => (
