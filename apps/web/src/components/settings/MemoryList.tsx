@@ -8,7 +8,7 @@ import { PinIcon } from "../icons";
 import { RetryLine } from "../LoadError";
 
 const small =
-  "press flex min-h-11 items-center rounded-lg px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50 md:min-h-9";
+  "press flex min-h-11 items-center rounded-[12px] px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50 md:min-h-9";
 
 /**
  * Everything it remembers about you: what it learned and when, with Edit, Pin (a pinned note is
@@ -89,20 +89,20 @@ export function MemoryList({ memoryMode }: { memoryMode: MemoryMode }) {
                     maxLength={500}
                     rows={2}
                     onChange={(e) => setEditing({ id: m.id, text: e.target.value })}
-                    className="rounded-xl border border-line-2 px-3 py-2 text-base"
+                    className="rounded-[14px] border-2 border-line px-3 py-2 text-base focus:border-violet"
                   />
                   <span className="flex gap-2">
                     <button
                       type="submit"
                       disabled={busy === m.id || !editing.text.trim()}
-                      className="press min-h-11 rounded-xl bg-teal px-4 font-semibold text-white disabled:opacity-50"
+                      className="press min-h-11 rounded-[14px] bg-teal px-4 font-semibold text-white disabled:opacity-50"
                     >
                       Save
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditing(null)}
-                      className="press min-h-11 rounded-xl border border-line-2 px-4 font-semibold"
+                      className="press min-h-11 rounded-[14px] border-2 border-line px-4 font-semibold"
                     >
                       Cancel
                     </button>

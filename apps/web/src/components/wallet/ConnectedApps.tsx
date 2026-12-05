@@ -51,10 +51,10 @@ export function ConnectedApps() {
   return (
     <section
       aria-label="Connected apps"
-      className="flex flex-col gap-3 rounded-2xl border border-line p-4 text-sm"
+      className="flex flex-col gap-3 rounded-[24px] bg-side p-4 text-sm"
     >
       <div className="flex flex-col gap-1">
-        <span className="font-semibold">Connected apps</span>
+        <span className="font-display text-xl font-bold">Connected apps</span>
         <span className="text-ink-3">
           Use Shikigami from Claude: add a custom connector with{" "}
           <span className="font-mono text-ink-2">{mcpUrl}</span> and sign in here when it asks. It
@@ -64,7 +64,7 @@ export function ConnectedApps() {
       {grants.map((g) => (
         <div
           key={g.id}
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border-2 border-line px-3 py-2"
         >
           <span className="flex flex-col">
             <span className="font-semibold">{g.app}</span>
@@ -77,7 +77,7 @@ export function ConnectedApps() {
             {g.chatId && (
               <Link
                 href={`/chat/${g.chatId}`}
-                className="flex h-9 max-md:h-11 items-center rounded-[10px] border border-line-2 bg-white px-3 text-[13px] font-semibold"
+                className="flex h-9 max-md:h-11 items-center rounded-[10px] border-2 border-line bg-white px-3 text-[13px] font-semibold"
               >
                 Its chat
               </Link>
@@ -85,7 +85,7 @@ export function ConnectedApps() {
             <button
               type="button"
               onClick={() => void api(`/oauth/grants/${g.id}`, { method: "DELETE" }).then(load)}
-              className="h-9 max-md:h-11 rounded-[10px] border border-line-2 bg-white px-3 text-[13px] font-semibold text-bad"
+              className="h-9 max-md:h-11 rounded-[10px] border-2 border-line bg-white px-3 text-[13px] font-semibold text-bad"
             >
               Disconnect
             </button>

@@ -6,7 +6,8 @@ import { friendly } from "@/lib/errors";
 import { SectionRetry } from "../LoadError";
 import { TravellerForm } from "../travellers/TravellerForm";
 
-const small = "h-8 max-md:h-11 rounded-lg border border-line-2 bg-white px-3 text-xs font-semibold";
+const small =
+  "h-8 max-md:h-11 rounded-[12px] border-2 border-line bg-white px-3 text-xs font-semibold";
 
 /** Your saved people (up to 5): who a job can be for. Add, change, remove. */
 export function Travellers() {
@@ -47,10 +48,10 @@ export function Travellers() {
     <section
       id="travellers"
       aria-label="Saved people"
-      className="flex flex-col gap-3 rounded-2xl border border-line p-4 text-sm"
+      className="flex flex-col gap-3 rounded-[24px] bg-side p-4 text-sm"
     >
       <div className="flex flex-col gap-1">
-        <span className="font-semibold">Saved people</span>
+        <span className="font-display text-xl font-bold">Saved people</span>
         <span className="text-ink-3">
           Who a job can be for, up to {max}. A job sends the chosen one's details only to the agent
           you hire, and only the parts it needs. Each gets their own emails about it; you get a copy
@@ -58,7 +59,7 @@ export function Travellers() {
         </span>
       </div>
       {list.length > 0 && (
-        <ul className="flex flex-col divide-y divide-line rounded-xl border border-line">
+        <ul className="flex flex-col divide-y divide-line rounded-[14px] border-2 border-line">
           {list.map((t) =>
             editing !== "new" && editing?.id === t.id ? (
               <li key={t.id} className="p-3">

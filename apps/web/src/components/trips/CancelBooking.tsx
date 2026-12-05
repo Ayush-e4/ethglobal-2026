@@ -37,13 +37,13 @@ export function CancelBooking({
       <button
         type="button"
         onClick={() => setSure(true)}
-        className="min-h-9 self-start rounded-lg border border-line-2 bg-white px-3 text-xs font-semibold text-bad"
+        className="min-h-9 self-start rounded-[12px] border-2 border-line bg-white px-3 text-xs font-semibold text-bad"
       >
         Cancel this job
       </button>
     );
   return (
-    <div className="flex w-full flex-col gap-2 rounded-xl border border-bad/30 bg-bad-soft p-3 text-sm">
+    <div className="flex w-full flex-col gap-2 rounded-[14px] border border-bad/30 bg-bad-soft p-3 text-sm">
       <span className="font-semibold">Cancel the job?</span>
       <span className="text-xs text-ink-3">
         {agentName} cancels it for you. Its fee stays paid: it did the work as promised. This can't
@@ -54,7 +54,7 @@ export function CancelBooking({
           type="button"
           disabled={busy}
           onClick={cancel}
-          className="min-h-9 rounded-lg bg-bad px-3 text-xs font-semibold text-white disabled:opacity-50"
+          className="min-h-9 rounded-[12px] bg-bad px-3 text-xs font-semibold text-white disabled:opacity-50"
         >
           {busy ? "Cancelling…" : "Yes, cancel it"}
         </button>

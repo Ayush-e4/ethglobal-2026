@@ -97,7 +97,7 @@ export function Devices() {
   return (
     <section id="devices" aria-labelledby="devices-h" className="flex scroll-mt-6 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="devices-h" className="text-lg font-bold">
+        <h2 id="devices-h" className="text-xl font-bold">
           Your devices
         </h2>
         {!link && (
@@ -116,7 +116,7 @@ export function Devices() {
         ID or fingerprint; nobody can add one without yours.
       </p>
       {link && url && (
-        <div className="flex flex-wrap items-center gap-5 rounded-2xl border border-line bg-white p-4">
+        <div className="flex flex-wrap items-center gap-5 rounded-[24px] bg-side p-4">
           <QRCodeSVG value={url} size={148} marginSize={1} aria-label="QR code to add a device" />
           <div className="flex min-w-[220px] flex-1 flex-col gap-2 text-sm">
             <span className="text-ink-3">On the new device, scan this, or open</span>
@@ -138,12 +138,12 @@ export function Devices() {
           </button>
         </div>
       )}
-      {note && <p className="rounded-xl bg-side px-4 py-3 text-sm text-ink-3">{note}</p>}
-      <ul className="overflow-hidden rounded-2xl border border-line">
+      {note && <p className="rounded-[16px] bg-white px-4 py-3 text-sm text-ink-3">{note}</p>}
+      <ul className="overflow-hidden rounded-[24px] bg-side">
         {list.map((d) => (
           <li
             key={d.id}
-            className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[#F1EEE8] px-4 py-3 text-sm first:border-t-0"
+            className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t-2 border-white px-4 py-3 text-sm first:border-t-0"
           >
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="font-semibold">
@@ -171,7 +171,7 @@ export function Devices() {
                 type="button"
                 onClick={() => (d.onWallet ? faceId(d, "remove") : forget(d))}
                 disabled={busy !== null}
-                className={`${small} border-[#E8B4AE] bg-white text-bad`}
+                className={`${small} border-bad/40 bg-white text-bad`}
               >
                 Remove
               </button>

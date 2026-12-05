@@ -25,7 +25,7 @@ export function NameField() {
             setValue(current ?? "");
             setEditing(true);
           }}
-          className="min-h-11 flex-none rounded-lg px-2 text-sm font-semibold text-teal"
+          className="min-h-11 flex-none rounded-[12px] px-2 text-sm font-semibold text-teal"
         >
           {current ? "Edit" : "Add"}
         </button>
@@ -56,12 +56,12 @@ export function NameField() {
           maxLength={40}
           placeholder="Your name"
           aria-label="Your name"
-          className="min-h-11 w-full min-w-0 rounded-xl border border-line-2 px-3 text-base"
+          className="min-h-11 w-full min-w-0 rounded-[14px] border-2 border-line px-3 text-base focus:border-violet"
         />
         <button
           type="submit"
           disabled={busy || !value.trim()}
-          className="min-h-11 flex-none rounded-xl bg-teal px-4 text-sm font-semibold text-white disabled:opacity-50"
+          className="min-h-11 flex-none rounded-[14px] bg-teal px-4 text-sm font-semibold text-white disabled:opacity-50"
         >
           Save
         </button>

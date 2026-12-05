@@ -31,7 +31,7 @@ export function SettingsView() {
   return (
     <main className="mx-auto flex w-full max-w-[800px] flex-col gap-6 px-4 pt-6 pb-14 sm:px-6 sm:pt-8">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[28px] font-bold tracking-tight sm:text-[32px]">Settings</h1>
+        <h1 className="text-[34px] leading-tight font-extrabold sm:text-[44px]">Settings</h1>
         <p className="text-[15px] leading-relaxed text-ink-3">
           Your account, what it remembers about you, your reminders, the tools it can use for you,
           where alerts go, and the apps and devices that can use Shikigami for you. Money and
@@ -45,11 +45,11 @@ export function SettingsView() {
 
       <section
         aria-label="Your account"
-        className="flex flex-wrap items-center gap-4 rounded-2xl border border-line p-4"
+        className="flex flex-wrap items-center gap-4 rounded-[24px] bg-side p-4"
       >
         <span
           aria-hidden
-          className="flex size-12 flex-none items-center justify-center rounded-full bg-teal-soft text-lg font-bold text-teal"
+          className="flex size-12 flex-none items-center justify-center font-display rounded-2xl bg-peach text-lg font-extrabold text-peach-ink"
         >
           {name.slice(0, 1).toUpperCase()}
         </span>
@@ -70,13 +70,13 @@ export function SettingsView() {
         <button
           type="button"
           onClick={() => void signOut()}
-          className="flex min-h-11 items-center gap-2 rounded-xl border border-line-2 bg-white px-4 text-sm font-semibold"
+          className="flex min-h-11 items-center gap-2 rounded-[14px] border-2 border-line bg-white px-4 text-sm font-semibold"
         >
           <ExitIcon size={16} /> Sign out
         </button>
       </section>
       {me.isDemo && (
-        <p className="rounded-2xl bg-side px-4 py-3 text-sm leading-relaxed text-ink-3">
+        <p className="rounded-[22px] bg-lavender px-4 py-3 text-sm leading-relaxed text-ink-3">
           A demo account is throwaway: it holds no personal data and gets no email. For your own
           wallet, sign out and create an account with a passkey.
         </p>

@@ -6,7 +6,7 @@ import { friendly } from "@/lib/errors";
 import { SectionRetry } from "../LoadError";
 
 const small =
-  "h-9 max-md:h-11 rounded-[10px] border border-line-2 bg-white px-3 text-[13px] font-semibold";
+  "h-9 max-md:h-11 rounded-[10px] border-2 border-line bg-white px-3 text-[13px] font-semibold";
 
 /**
  * Your email: account notices (like an app being connected) and a copy of every job email,
@@ -72,12 +72,9 @@ export function EmailSettings() {
   const changed = draft.trim().toLowerCase() !== (state.email ?? "");
 
   return (
-    <section
-      aria-label="Email"
-      className="flex flex-col gap-3 rounded-2xl border border-line p-4 text-sm"
-    >
+    <section aria-label="Email" className="flex flex-col gap-3 rounded-[24px] bg-side p-4 text-sm">
       <div className="flex flex-col gap-1">
-        <span className="font-semibold">Email</span>
+        <span className="font-display text-xl font-bold">Email</span>
         <span className="text-ink-3">
           Account notices, and a copy of every job email, whoever it's for.
         </span>
@@ -89,7 +86,7 @@ export function EmailSettings() {
           placeholder="you@example.com"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          className="h-9 max-md:h-11 min-w-0 flex-1 rounded-[10px] border border-line-2 bg-white px-3 text-sm outline-none focus:border-teal"
+          className="h-9 max-md:h-11 min-w-0 flex-1 rounded-[10px] border-2 border-line bg-white px-3 text-sm outline-none focus:border-teal"
         />
         <button
           type="button"
