@@ -12,6 +12,8 @@ pnpm exec tsx src/hotels/main.ts priceguard &
 pnpm exec tsx src/flights/main.ts &
 pnpm exec tsx src/lookups/main.ts &
 pnpm exec tsx src/browser/main.ts &
+pnpm exec tsx src/lookups/uniswap-main.ts &
+pnpm exec tsx src/scout/main.ts &
 cd /app/apps/api && pnpm exec tsx src/index.ts &
 wait -n
 echo "a backend process stopped; restarting the container" >&2

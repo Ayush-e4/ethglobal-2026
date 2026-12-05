@@ -1,14 +1,38 @@
 import { marketClient } from "@app/records";
-import { parseUsdc } from "@app/shared";
+import { type Answer, type Form, parseUsdc, type Service } from "@app/shared";
 import { Hono } from "hono";
 import { privateKeyToAccount } from "viem/accounts";
 import { agentIdentity } from "../identity";
 import { lookupRoutes } from "../jobs/lookup-routes";
 import { keepListed } from "../listing";
 import { BANKCHECK_FORM, ifscAnswer, type loadBankCheckConfig } from "./bankcheck";
+import { type loadUniswapPriceConfig, priceAnswer, UNISWAP_FORM, viemQuoter } from "./uniswap";
 
-/** Wires Bank Check up: listed on the market as a lookup agent, its ERC-8004 identity, GET /answer. */
-export async function startBankCheck(config: ReturnType<typeof loadBankCheckConfig>) {
+/** What every lookup agent is: who it is, and how it answers. */
+interface LookupConfig {
+  id: string;
+  name: string;
+  skill: string;
+  title: string;
+  description: string;
+  service: Service;
+  key: `0x${string}`;
+  accountId: string;
+  publicUrl: string;
+  feeUsd: string;
+  facilitatorUrl: string;
+  marketUrl: string;
+  dataDir: string;
+}
+
+/**
+ * Wires a lookup agent up: listed on the market as a lookup agent (signed, in the background),
+ * its ERC-8004 identity, and GET /answer: found first, paid per lookup, never charged for nothing.
+ */
+async function startLookupAgent(
+  config: LookupConfig,
+  how: { form: Form; what: string; answer: (v: Record<string, unknown>) => Promise<Answer | null> },
+) {
   const agent = privateKeyToAccount(config.key);
   void keepListed(marketClient({ url: config.marketUrl, account: agent }), {
     name: config.name,
@@ -18,7 +42,7 @@ export async function startBankCheck(config: ReturnType<typeof loadBankCheckConf
     endpoint: config.publicUrl,
     hederaAccount: config.accountId,
     feeUnits: parseUsdc(config.feeUsd.replace("$", "")).toString(),
-    form: BANKCHECK_FORM,
+    form: how.form,
     service: config.service,
     kind: "lookup",
   });
@@ -28,12 +52,36 @@ export async function startBankCheck(config: ReturnType<typeof loadBankCheckConf
     feeUsd: config.feeUsd,
     accountId: config.accountId,
     facilitatorUrl: config.facilitatorUrl,
-    form: BANKCHECK_FORM,
-    what: "Look up an IFSC code.",
-    answer: (v) => ifscAnswer(String(v.ifsc)),
+    ...how,
   });
   const identity = agentIdentity({ ...config, agent });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   identity.routes(app);
   return { app, agent };
 }
+
+/** Bank Check: an IFSC code → the bank and branch. */
+export const startBankCheck = (config: ReturnType<typeof loadBankCheckConfig>) =>
+  startLookupAgent(config, {
+    form: BANKCHECK_FORM,
+    what: "Look up an IFSC code.",
+    answer: (v) => ifscAnswer(String(v.ifsc)),
+  });
+
+/** Uniswap Price: a token's price in another, quoted onchain from Uniswap v3. */
+export const startUniswapPrice = (config: ReturnType<typeof loadUniswapPriceConfig>) => {
+  const reader = viemQuoter(config.rpcUrls);
+  return startLookupAgent(config, {
+    form: UNISWAP_FORM,
+    what: "Price a token on Uniswap.",
+    answer: (v) =>
+      priceAnswer(
+        {
+          base: String(v.base),
+          quote: v.quote as string | undefined,
+          amount: v.amount as number | undefined,
+        },
+        reader,
+      ),
+  });
+};

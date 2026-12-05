@@ -6,6 +6,7 @@ import { alertRoutes } from "./alerts/routes";
 import type { TelegramAlerts } from "./alerts/telegram";
 import { deviceLinks } from "./auth/device-links";
 import { type AuthConfig, authRoutes } from "./auth/routes";
+import { type BooksConfig, booksRoutes } from "./books/routes";
 import type { LoopStore } from "./brain/loops/store";
 import type { MemoryStore } from "./brain/memory/store";
 import { brainRoutes } from "./brain/routes";
@@ -78,6 +79,7 @@ export type AppOptions = {
     ratings?: HireRatings;
     pub?: RecordPublisher;
   };
+  books?: BooksConfig; // agents' public books (Scout), read from their HCS topic
   onAppConnected?: (userId: string, app: string) => Promise<unknown>; // the security email
   deals?: DealService; // deal drops: one claim per Face ID account (not offered in the app now)
   email?: { available: boolean; tryEmail: TryEmail; test: (to: string) => Email }; // account email
@@ -100,6 +102,7 @@ export function createApp(o: AppOptions) {
   if (hiring) app.route("/", hireRoutes(db, hiring, o.demoToken));
   if (hiring) app.route("/", tripRoutes(db, hiring, o.market?.pub));
   if (o.market) app.route("/", marketRoutes(db, o.market));
+  if (o.books) app.route("/", booksRoutes(o.books));
   const { records, ratings, pub } = o.market ?? {};
   if (records && pub) app.route("/", recordRoutes(records, pub));
   if (ratings && pub) app.route("/", ratingRoutes(db, ratings, pub));

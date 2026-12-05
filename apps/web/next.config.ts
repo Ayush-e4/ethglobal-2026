@@ -6,7 +6,15 @@ const API_URL = process.env.API_URL ?? "http://localhost:8787";
 // Our agents, each at a public https address on this origin (/a/<agent>/…): the market review,
 // any other app, and anyone reading their ERC-8004 cards reach them here.
 const AGENTS_HOST = process.env.AGENTS_HOST ?? "http://localhost";
-const AGENTS = { staywise: 8801, priceguard: 8802, skyhop: 8803, bankcheck: 8804, browse: 8807 };
+const AGENTS = {
+  staywise: 8801,
+  priceguard: 8802,
+  skyhop: 8803,
+  bankcheck: 8804,
+  scout: 8805,
+  uniswapprice: 8806,
+  browse: 8807,
+};
 
 const nextConfig: NextConfig = {
   // Workspace packages ship TypeScript source.

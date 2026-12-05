@@ -15,7 +15,9 @@
     "sign-listing": "tsx --env-file-if-exists=../../.env scripts/sign-listing.ts",
     "bankcheck": "tsx --env-file-if-exists=../../.env src/lookups/main.ts",
     "browse": "tsx --env-file-if-exists=../../.env src/browser/main.ts",
-    "browse-smoke": "tsx --env-file-if-exists=../../.env scripts/browse-smoke.ts"
+    "browse-smoke": "tsx --env-file-if-exists=../../.env scripts/browse-smoke.ts",
+    "uniswap-price": "tsx --env-file-if-exists=../../.env src/lookups/uniswap-main.ts",
+    "scout": "tsx --env-file-if-exists=../../.env src/scout/main.ts"
   },
   "dependencies": {
     "@app/erc8004": "workspace:*",
