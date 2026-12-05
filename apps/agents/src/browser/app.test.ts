@@ -1,90 +1,10 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { offerSigned } from "@app/records";
 import { approveStepMessage } from "@app/shared";
-import { type Hex, keccak256, toHex } from "viem";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { describe, expect, it, vi } from "vitest";
-import { newReadToken } from "../jobs/read-token";
-import type { PaidJob } from "../jobs/types";
-import { JobWorker } from "../jobs/worker";
-import { JsonStore } from "../store";
-import { browseApp } from "./app";
-import { Approvals } from "./approvals";
-import { loadBrowseConfig } from "./config";
-import { StepLogs } from "./steps";
-import { browseSupplier } from "./supplier";
-import type { BrowseQuote, BrowseResult } from "./types";
+import { keccak256, toHex } from "viem";
+import { describe, expect, it } from "vitest";
+import { agent, auth, buyer, ESCROW, GOOD, ok, privateJob, READ, setup, stranger } from "./app-kit";
+import type { BrowseResult } from "./types";
 
-const agent = privateKeyToAccount(generatePrivateKey());
-const buyer = privateKeyToAccount(generatePrivateKey());
-const stranger = privateKeyToAccount(generatePrivateKey());
-const ESCROW = `0x${"ab".repeat(32)}` as Hex;
-const config = loadBrowseConfig({
-  BROWSE_PRIVATE_KEY: generatePrivateKey(),
-  BROWSE_ACCOUNT_ID: "0.0.1234",
-  MANDATE_REGISTRY_ID: "0.0.5678",
-});
-const GOOD = {
-  task: "t1",
-  goal: "Find the cheapest book in Mystery and tell me its price",
-  startUrl: "https://books.toscrape.com/",
-};
-
-function setup(run?: () => Promise<BrowseResult>) {
-  const dir = mkdtempSync(`${tmpdir()}/browse-app-`);
-  const quotes = new JsonStore<BrowseQuote>(`${dir}/q.json`);
-  const jobs = new JsonStore<PaidJob>(`${dir}/j.json`);
-  const results = new JsonStore<BrowseResult>(`${dir}/r.json`);
-  const logs = new StepLogs(`${dir}/steps`);
-  const approvals = new Approvals();
-  const registry = {
-    getEscrow: vi.fn(async () => ({ state: "held", mandateId: 1n })),
-    getMandate: vi.fn(async () => ({ owner: buyer.address, agent: buyer.address })),
-    markDelivered: vi.fn(async () => ({ transactionHash: "0xdelivered" })),
-    refund: vi.fn(async () => ({ transactionHash: "0xrefund" })),
-  };
-  const market = { delivery: vi.fn(async () => ({})) };
-  const runFn = vi.fn(run ?? (async () => ok));
-  const worker = new JobWorker<BrowseQuote>({
-    registry: registry as never,
-    agent,
-    market,
-    jobs,
-    quotes,
-    supplier: browseSupplier({ results, run: runFn }),
-  });
-  const app = browseApp({
-    config,
-    registry: registry as never,
-    agent,
-    quotes,
-    jobs,
-    results,
-    worker,
-    logs,
-    approvals,
-  });
-  return { app, quotes, jobs, results, logs, approvals, registry, market, worker, runFn };
-}
-const ok: BrowseResult = {
-  success: true,
-  answer: "Quiet Fog, £12.50",
-  findings: [],
-  steps: 3,
-  tokens: 900,
-  resultHash: "ab".repeat(32),
-};
-const READ = newReadToken();
-const auth = { authorization: `Bearer ${READ.token}` };
-/** A job whose buyer holds the read token (what /book hands back). */
-const privateJob = (t: { jobs: JsonStore<PaidJob> }, over: Partial<PaidJob> = {}) =>
-  t.jobs.set(ESCROW, {
-    escrowId: ESCROW,
-    status: "held",
-    readTokenHash: READ.hash,
-    ...over,
-  } as never);
 const q = (o: Record<string, string>) => `/quote?${new URLSearchParams({ ...GOOD, ...o })}`;
 
 describe("Browse: the quote", () => {
@@ -212,56 +132,6 @@ describe("Browse: watching a job and answering its question", () => {
     expect((await t.app.request(w?.shot as string, { headers: auth })).status).toBe(200);
     t.approvals.answer(ESCROW, w?.id as string, false);
     expect(await asked).toBe("declined");
-  });
-});
-
-describe("Browse: what it saw is the buyer's alone", () => {
-  const setupPrivate = () => {
-    const t = setup();
-    privateJob(t, { status: "delivered", deliveredTx: "0xtx", confirmation: "Quiet Fog, £12.50" });
-    t.logs.create(ESCROW).add({ type: "step", label: "Click" }, Buffer.from("jpeg"));
-    t.results.set(ESCROW, ok);
-    return t;
-  };
-  const paths = ["/steps", "/steps/1/shot", "/result"];
-
-  it("refuses the steps, screenshots and result without the token, or with a wrong one", async () => {
-    const t = setupPrivate();
-    for (const p of paths) {
-      const none = await t.app.request(`/jobs/${ESCROW}${p}`);
-      expect(none.status).toBe(401);
-      const text = await none.text();
-      expect(text).not.toContain("Quiet Fog");
-      expect(JSON.parse(text)).toMatchObject({ status: "delivered", deliveredTx: "0xtx" });
-      const wrong = await t.app.request(`/jobs/${ESCROW}${p}`, {
-        headers: { authorization: `Bearer ${"0".repeat(64)}` },
-      });
-      expect(wrong.status).toBe(401);
-      expect(
-        (await t.app.request(`/jobs/${ESCROW}${p}`, { headers: { authorization: "Bearer x" } }))
-          .status,
-      ).toBe(401);
-      expect((await t.app.request(`/jobs/${ESCROW}${p}`, { headers: auth })).status).toBe(200);
-    }
-  });
-
-  it("gives a job without a token (an old one) no private reads, not even to a guess", async () => {
-    const t = setup();
-    t.jobs.set(ESCROW, { escrowId: ESCROW, status: "delivered" } as never);
-    t.results.set(ESCROW, ok);
-    for (const p of paths)
-      expect((await t.app.request(`/jobs/${ESCROW}${p}`, { headers: auth })).status).toBe(401);
-  });
-
-  it("shows a stranger only the status on the job page, and the owner all of it", async () => {
-    const t = setupPrivate();
-    const pub = (await (await t.app.request(`/jobs/${ESCROW}`)).json()) as Record<string, unknown>;
-    expect(pub).toEqual({ escrowId: ESCROW, status: "delivered", deliveredTx: "0xtx" });
-    const own = (await (
-      await t.app.request(`/jobs/${ESCROW}`, { headers: auth })
-    ).json()) as Record<string, unknown>;
-    expect(own.confirmation).toBe("Quiet Fog, £12.50");
-    expect(own.readTokenHash).toBeUndefined();
   });
 });
 
