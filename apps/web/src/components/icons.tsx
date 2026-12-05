@@ -96,6 +96,23 @@ export const SendIcon = (p: IconProps) => (
     <path d="M12 19V5M5 12l7-7 7 7" />
   </Icon>
 );
+/** A filled square: stop the reply. */
+export const StopIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none" />
+  </Icon>
+);
+export const CopyIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="9" y="9" width="11" height="11" rx="2.5" />
+    <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+  </Icon>
+);
+export const ArrowDownIcon = (p: IconProps) => (
+  <Icon strokeWidth={2.2} {...p}>
+    <path d="M12 5v14M5 12l7 7 7-7" />
+  </Icon>
+);
 export const CheckIcon = (p: IconProps) => (
   <Icon strokeWidth={2.5} {...p}>
     <path d="M20 6 9 17l-5-5" />

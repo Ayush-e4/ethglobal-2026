@@ -4,31 +4,42 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { type Attachment, FILE_ACCEPT, sizeLine, toAttachment } from "@/lib/files";
 import { type Photo, toPhoto } from "@/lib/photos";
-import { CloseIcon, FileIcon, ImageIcon, SendIcon } from "../icons";
+import { CloseIcon, FileIcon, ImageIcon, SendIcon, StopIcon } from "../icons";
 
 const MAX_HEIGHT = 200; // about 8 lines, then it scrolls
+const fine = () => !window.matchMedia("(pointer: coarse)").matches; // no on-screen keyboard to pop up
 
 /**
  * The message box. It grows with what you type. On a keyboard, Enter sends and Shift+Enter adds
  * a line; on a phone, Enter adds a line and the button sends (as in messaging apps). Up to three
  * photos go with a message, shrunk on the device first, and so can one PDF or text file.
+ *
+ * It never locks while a reply is written: what you send then waits its turn. With `onStop`, an
+ * empty box's button stops the reply instead (Esc does too), and focus stays in the box after.
  */
 export function Composer({
   onSend,
   disabled,
   placeholder = "Ask anything",
   toolbar,
+  onStop,
+  stopping,
+  onTyping,
 }: {
   onSend: (text: string, photos: Photo[], files: Attachment[]) => void;
   disabled?: boolean;
   placeholder?: string;
   toolbar?: ReactNode;
+  onStop?: () => void; // a reply is running and can be stopped
+  stopping?: boolean;
+  onTyping?: (typing: boolean) => void; // there's something in the box (suggestions step aside)
 }) {
   const [text, setText] = useState("");
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -66,18 +77,40 @@ export function Composer({
     el.style.height = `${Math.min(el.scrollHeight, MAX_HEIGHT)}px`;
   }, [text]);
 
+  const empty = !text.trim() && photos.length === 0 && !attachment;
+  const typing = useRef(onTyping);
+  typing.current = onTyping;
+  useEffect(() => typing.current?.(!empty), [empty]);
+  const stopMode = !!onStop && empty;
+  const submit = useRef<HTMLButtonElement>(null);
+  // The reply ended while Stop had focus: the button goes quiet, so focus moves to the box.
+  useEffect(() => {
+    if (!stopMode && document.activeElement === submit.current && fine()) area.current?.focus();
+  }, [stopMode]);
+
   const send = (e?: FormEvent) => {
     e?.preventDefault();
-    const t = text.trim();
-    if ((!t && photos.length === 0 && !attachment) || disabled) return;
-    onSend(t, photos, attachment ? [attachment] : []);
+    if (stopMode) {
+      onStop?.();
+      if (fine()) area.current?.focus(); // the button turns back into Send: back to the box
+      return;
+    }
+    if (empty || disabled) return;
+    onSend(text.trim(), photos, attachment ? [attachment] : []);
     setText("");
     setPhotos([]);
     setAttachment(null);
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     const touch = window.matchMedia("(pointer: coarse)").matches;
-    if (e.key === "Enter" && !e.shiftKey && !touch && !e.nativeEvent.isComposing) send(e);
+    if (e.key === "Escape" && onStop) {
+      e.preventDefault();
+      onStop();
+    }
+    if (e.key === "Enter" && !e.shiftKey && !touch && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      if (!empty) send(e);
+    }
   };
   return (
     <form
@@ -179,12 +212,21 @@ export function Composer({
         {toolbar}
         <span className="flex-1" />
         <button
+          ref={submit}
           type="submit"
-          aria-label="Send"
-          disabled={disabled || (!text.trim() && photos.length === 0 && !attachment)}
-          className="flex size-10 max-md:size-11 flex-none items-center justify-center rounded-full bg-teal text-white transition-opacity hover:bg-teal-dark disabled:opacity-35"
+          aria-label={stopMode ? (stopping ? "Stopping the reply" : "Stop the reply") : "Send"}
+          title={stopMode ? "Stop (Esc)" : undefined}
+          disabled={stopMode ? stopping : disabled || empty}
+          className={`flex size-10 max-md:size-11 flex-none items-center justify-center rounded-full text-white transition-[opacity,background-color] duration-200 disabled:opacity-35 ${stopMode ? "bg-ink hover:bg-ink-2" : "bg-teal hover:bg-teal-dark"}`}
         >
-          <SendIcon />
+          {stopMode ? (
+            <StopIcon
+              size={18}
+              className={stopping ? "animate-pulse motion-reduce:animate-none" : undefined}
+            />
+          ) : (
+            <SendIcon />
+          )}
         </button>
       </div>
     </form>
