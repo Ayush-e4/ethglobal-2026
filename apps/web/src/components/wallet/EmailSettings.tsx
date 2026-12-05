@@ -9,8 +9,8 @@ const small =
   "h-9 max-md:h-11 rounded-[10px] border border-line-2 bg-white px-3 text-[13px] font-semibold";
 
 /**
- * Your email: account notices (like an app being connected) and a copy of every booking email,
- * whoever the booking is for. "Send a test" shows exactly what the email service said.
+ * Your email: account notices (like an app being connected) and a copy of every job email,
+ * whoever the job is for. "Send a test" shows exactly what the email service said.
  */
 export function EmailSettings() {
   const [state, setState] = useState<{ email: string | null; available: boolean } | null>(null);
@@ -79,7 +79,7 @@ export function EmailSettings() {
       <div className="flex flex-col gap-1">
         <span className="font-semibold">Email</span>
         <span className="text-ink-3">
-          Account notices, and a copy of every booking email, whoever it's for.
+          Account notices, and a copy of every job email, whoever it's for.
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">

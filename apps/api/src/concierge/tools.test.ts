@@ -100,7 +100,7 @@ describe("concierge tools", () => {
       budgetUnits: "100000",
       capUnits: "50000",
       hours: 24,
-      reply: "Limit approved. Book Sea Breeze (quote 0xcdcdcdcd)",
+      reply: "Limit approved. Hire StayWise: Sea Breeze (quote 0xcdcdcdcd)",
     };
     const needs = {
       ...deps,
@@ -111,14 +111,14 @@ describe("concierge tools", () => {
     const out = await runTool(needs, ctx, "hire", { quote: `0x${"cd".repeat(32)}` });
     expect(out.isError).toBeFalsy();
     expect(out.card).toEqual(card);
-    expect(out.result).toMatch(/^Not booked yet/);
+    expect(out.result).toMatch(/^Not hired yet/);
   });
 
   it("who is it for, not yet known: the traveller card, with no details in it", async () => {
     const card = {
       type: "traveller" as const,
       agentName: "StayWise",
-      reply: "Traveller chosen. Book Sea Breeze",
+      reply: "Person chosen. Hire StayWise: Sea Breeze",
     };
     const needs = {
       ...deps,
@@ -130,7 +130,7 @@ describe("concierge tools", () => {
     expect(out.isError).toBeFalsy();
     expect(out.card).toEqual(card);
     expect(out.result).toMatch(
-      /^Not booked yet: first, who is it for\?.*don't ask for names, emails or phone numbers/,
+      /^Not hired yet: first, who is it for\?.*don't ask for names, emails or phone numbers/,
     );
   });
 

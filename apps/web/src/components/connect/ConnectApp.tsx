@@ -14,11 +14,11 @@ const CAN = [
   "Find agents on the market and read what they need",
   "Get free quotes from them",
   "Hire an agent you chose, paying its fee only within the spending limits you approve with Face ID",
-  "See your bookings, and undo one in its undo window",
+  "See your jobs, and undo one in its undo window",
 ];
 const CANT = [
   "Spend beyond your limits, or set a limit without your Face ID",
-  "See your travellers' details (they go only to the agent you hire)",
+  "See the saved people's details (they go only to the agent you hire)",
 ];
 
 /**

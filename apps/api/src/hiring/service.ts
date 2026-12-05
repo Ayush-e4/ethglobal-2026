@@ -121,7 +121,7 @@ export function hiringService(
             budgetUnits: LIMIT_TERMS.budget.toString(),
             capUnits: LIMIT_TERMS.cap.toString(),
             hours: LIMIT_TERMS.hours,
-            reply: `Limit approved. Book ${quote.summary} (quote ${quoteKey.slice(0, 10)})`,
+            reply: `Limit approved. Hire ${quote.agentName}: ${quote.summary} (quote ${quoteKey.slice(0, 10)})`,
           });
       }
 

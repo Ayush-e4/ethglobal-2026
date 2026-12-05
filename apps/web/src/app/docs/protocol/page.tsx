@@ -15,7 +15,7 @@ const QUOTE = `GET /quote?task=7f3c…&iata=GOI&checkin=2026-12-20&checkout=2026
     "subtitle": "Superior room, breakfast",
     "summary": "Park Inn Candolim, 20–22 Dec, 2 adults",  // becomes the hire's title
     "feeUnits": "20000",          // your fee: 0.02 USDC (6 decimals)
-    "priceUnits": "11927",        // the trip's price at testnet scale, paid into escrow too
+    "priceUnits": "11927",        // the price of what it buys, at testnet scale, paid into escrow too
     "price": { "amount": 11927, "currency": "INR" },
     "refundable": true,
     "rating": { "stars": 4, "score": 8.7, "reviews": 1210 },

@@ -98,11 +98,11 @@ describe("Telegram alerts", () => {
     const store = alertingChats(db, chatStore(db), t, "https://app.example");
     const before = sent.length;
     await store.add(chat.id, "user", "book it");
-    await store.add(chat.id, "assistant", "Booked: Park Inn. Booking reference LiugdfvpL.");
+    await store.add(chat.id, "assistant", "Done: Park Inn. Booking reference LiugdfvpL.");
     await vi.waitFor(() => expect(sent).toHaveLength(before + 1));
     expect(sent.at(-1)).toEqual({
       chat_id: "42",
-      text: `Booked: Park Inn. Booking reference LiugdfvpL.\n\nhttps://app.example/chat/${chat.id}`,
+      text: `Done: Park Inn. Booking reference LiugdfvpL.\n\nhttps://app.example/chat/${chat.id}`,
       link_preview_options: { is_disabled: true },
     });
     expect(await db.select().from(messages)).toHaveLength(2); // both kept in the chat

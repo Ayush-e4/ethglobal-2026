@@ -8,8 +8,8 @@ import type { TelegramAlerts } from "./telegram";
 
 /**
  * The chat store, plus a phone alert to the chat's owner whenever the app writes in a chat on
- * its own (a booking, a refund, a cheaper rebook), with a link back to that chat. No heading: a
- * chat is named after its first message, which may be about another trip; the text says it all.
+ * its own (a result, a refund, a better price), with a link back to that chat. No heading: a
+ * chat is named after its first message, which may be about something else; the text says it all.
  */
 export function alertingChats(
   db: Db,
@@ -62,7 +62,7 @@ export function alertRoutes(db: Db, t: TelegramAlerts) {
     if (!user) return c.json({ error: "signed_out" }, 401);
     const sent = await t.send(user.id, {
       title: "Shikigami",
-      text: "Alerts work: you'll hear here when an agent books, refunds, or finds you a better price.",
+      text: "Alerts work: you'll hear here when an agent finishes a job, refunds, or finds you a better price.",
     });
     return c.json({ sent });
   });

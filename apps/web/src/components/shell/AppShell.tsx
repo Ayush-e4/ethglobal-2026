@@ -4,10 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense, useEffect, useState, ViewTransition } from "react";
 import { useBackToClose, useGoBack, useNavStack } from "@/lib/native/back";
+import { installSafeViewTransitions } from "@/lib/native/view-transition";
 import { BackIcon, LogoMark, MenuIcon, PlusIcon } from "../icons";
 import { OfflineBar } from "./OfflineBar";
 import { Sidebar } from "./Sidebar";
 import { showsTabs, TabBar } from "./TabBar";
+
+// Before anything navigates: a hidden tab must never abort a transition into an error.
+installSafeViewTransitions();
 
 // Untyped navigations (a link inside a page, browser back) get "nav": a soft rise, or a slide
 // from the left when it's back (globals.css reads the mark useNavStack sets on popstate).

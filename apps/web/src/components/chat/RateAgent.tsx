@@ -96,7 +96,7 @@ export function RateAgent({ path, agentName }: { path: string; agentName: string
         ) : mine ? (
           "Saved. It goes on the agent's public record on Hedera in a moment."
         ) : (
-          "You paid for this job, so your rating counts: one per booking, on its public record."
+          "You paid for this job, so your rating counts: one per job, on its public record."
         )}
       </span>
       {note && <span className="text-xs text-bad">{note}</span>}

@@ -47,7 +47,6 @@ describe("Browse's settings", () => {
       feeUnits: parseUsdc(BROWSE.feeUsd.replace("$", "")).toString(),
       form: BROWSE_FORM,
       service: BROWSE.service,
-      guest: [],
       issuedAt: 1,
     };
     expect(ListingRecordSchema.safeParse(listing).success).toBe(true);

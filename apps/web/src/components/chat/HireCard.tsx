@@ -23,7 +23,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 
 /**
  * A hired agent, live. The fee is held on Hedera, not paid; until the undo window ends you can
- * undo and nothing is booked. Then the agent books, the chat gets the booking reference, and
+ * undo and nothing is done. Then the agent does the job, the chat gets the result reference, and
  * Hedera pays the agent by itself once the review window ends. Undo works from any card, not only
  * the latest one: the window is short and the concierge may still be writing.
  */
@@ -77,8 +77,8 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
   };
 
   const status: Status = hire?.status ?? "held";
-  // Booked while you watched (held → booked): the burst, from this card, and a buzz on Android.
-  // A hire that was already booked when the chat opened stays quiet.
+  // Done while you watched (held → done): the burst, from this card, and a buzz on Android.
+  // A hire that was already done when the chat opened stays quiet.
   const root = useRef<HTMLElement>(null);
   const was = useRef<Status | null>(null);
   useEffect(() => {
@@ -104,8 +104,8 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
       );
       setDemo(
         r.rebook
-          ? "The agent rebooked it cheaper. The chat says so in a moment."
-          : "The agent checked: not cheaper enough to rebook this time.",
+          ? "The agent found it cheaper and redid it. The chat says so in a moment."
+          : "The agent checked: not cheaper enough to redo this time.",
       );
     } catch (err) {
       setDemo(err instanceof ApiError ? err.message : "That didn't work.");
@@ -130,8 +130,8 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
       ? ["can undo", "bg-saffron-soft text-saffron-ink"]
       : {
           paying: ["paying…", "bg-saffron-soft text-saffron-ink"],
-          held: ["booking…", "bg-saffron-soft text-saffron-ink"],
-          delivered: ["booked", "bg-ok-soft text-ok"],
+          held: ["working on it…", "bg-saffron-soft text-saffron-ink"],
+          delivered: ["done", "bg-ok-soft text-ok"],
           released: ["done · paid", "bg-ok-soft text-ok"],
           cancelled: ["undone · nothing paid", "bg-side text-ink-3"],
           refunded: ["refunded", "bg-side text-ink-3"],

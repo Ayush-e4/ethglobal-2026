@@ -21,13 +21,13 @@ export default function PrivacyPage() {
           (Anthropic); photos you send are kept as small thumbnails.
         </li>
         <li>
-          <b>Saved travellers</b> (name, email, phone, and for flights a birth date and gender).
-          They&apos;re sent only to the agent you hire for that booking, and only the details it
-          needs; a job that doesn&apos;t book in someone&apos;s name gets none. Never to the AI
-          model, never on Arkiv.
+          <b>Saved people</b> (name, email, phone, and, for agents that need it, a birth date and
+          gender). They&apos;re sent only to the agent you hire for that job, and only the details
+          it needs; a job that isn&apos;t for a particular person gets none. Never to the AI model,
+          never on Arkiv.
         </li>
         <li>
-          <b>Your bookings and payments</b> in our database, to show them to you.
+          <b>Your jobs and payments</b> in our database, to show them to you.
         </li>
         <li>
           <b>World ID, from before:</b> accounts that linked one at ETHGlobal Mumbai keep only its
@@ -57,8 +57,8 @@ export default function PrivacyPage() {
       <h2>Your choices</h2>
       <ul>
         <li>
-          Delete saved travellers, disconnect apps like Claude, stop Telegram alerts, and remove
-          devices in Settings.
+          Delete saved people, disconnect apps like Claude, stop Telegram alerts, and remove devices
+          in Settings.
         </li>
         <li>Demo accounts are throwaway: they hold no personal data and get no email.</li>
         <li>To delete your account, open an issue on the project&apos;s GitHub repository.</li>

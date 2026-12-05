@@ -10,7 +10,7 @@ type Say = (chatId: string, text: string, extra?: Record<string, unknown>) => Pr
 type TravellerCard = Extract<Card, { type: "traveller" }>;
 
 /**
- * "Who is this booking for?" in Telegram: a button per saved traveller, and "Someone else",
+ * "Who is this for?" in Telegram: a button per saved traveller, and "Someone else",
  * whose details come in the next message. That message is caught here, so a guest's name, email
  * and phone never reach the concierge or the chat history; they're saved as a traveller.
  */
@@ -36,7 +36,7 @@ export function telegramTravellers(
         rows.push([{ text: "➕ Someone else", callback_data: "tv:new" }]);
       await say(
         tgChatId,
-        `<b>Who is this booking for?</b>\nTheir name, email and phone go only to ${esc(card.agentName)}, for this booking, and on to the hotel or airline.`,
+        `<b>Who is this for?</b>\nTheir name, email and phone go only to ${esc(card.agentName)}, for this job, and only the parts it needs.`,
         { parse_mode: "HTML", reply_markup: { inline_keyboard: rows } },
       );
     },
@@ -51,7 +51,7 @@ export function telegramTravellers(
       const answer = (text: string) =>
         t.tg("answerCallbackQuery", { callback_query_id: cq.id, text }).catch(() => null);
       if (!link?.appChatId || !card || !travellers) {
-        await answer("That booking has moved on: ask again.");
+        await answer("That job has moved on: ask again.");
         return null;
       }
       if (cq.data === "tv:new") {
@@ -59,7 +59,7 @@ export function telegramTravellers(
         await answer("Who's travelling?");
         await say(
           tgChatId,
-          `Reply with the guest's name, email and phone, like: ${EXAMPLE}\nFor a flight, add the date of birth and gender too: ${EXAMPLE}, 1990-05-14, F`,
+          `Reply with the person's name, email and phone, like: ${EXAMPLE}\nIf the agent needs it, add the date of birth and gender too: ${EXAMPLE}, 1990-05-14, F`,
           {
             reply_markup: { force_reply: true, input_field_placeholder: "Name, email, phone" },
           },
@@ -67,7 +67,7 @@ export function telegramTravellers(
         return null;
       }
       const ok = await travellers.choose(link.userId, link.appChatId, (cq.data ?? "").slice(3));
-      await answer(ok ? "On it…" : "That traveller isn't saved any more.");
+      await answer(ok ? "On it…" : "That person isn't saved any more.");
       return ok ? card.reply : null;
     },
 
@@ -97,7 +97,7 @@ export function telegramTravellers(
       await travellers.choose(userId, appChatId, saved.id);
       await say(
         tgChatId,
-        `Saved ${saved.firstName} ${saved.lastName} as a traveller. Booking for them…`,
+        `Saved ${saved.firstName} ${saved.lastName} as a saved person. Working on it for them…`,
       );
       return { handled: true, carryOn: pending };
     },

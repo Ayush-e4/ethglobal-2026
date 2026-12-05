@@ -67,6 +67,7 @@ export function useNavStack(isTab: (path: string) => boolean) {
         !page ||
         location.pathname === shown.current || // a sheet closing on the same screen
         typeof document.startViewTransition !== "function" ||
+        document.visibilityState !== "visible" ||
         window.matchMedia("(prefers-reduced-motion: reduce)").matches
       )
         return;
@@ -78,9 +79,10 @@ export function useNavStack(isTab: (path: string) => boolean) {
             setTimeout(done, 700); // never hold the screen longer than this
           }),
       );
-      void t.finished.finally(() => {
+      const clear = () => {
         page.style.viewTransitionName = "";
-      });
+      };
+      t.finished.then(clear, clear); // an aborted transition ends here too, never uncaught
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);

@@ -9,9 +9,9 @@ import { CancelBooking } from "./CancelBooking";
 
 const PILL: Record<Trip["status"], [string, string]> = {
   paying: ["paying…", "bg-saffron-soft text-saffron-ink"],
-  held: ["booking…", "bg-saffron-soft text-saffron-ink"],
-  delivered: ["booked", "bg-ok-soft text-ok"],
-  released: ["booked · agent paid", "bg-ok-soft text-ok"],
+  held: ["working on it…", "bg-saffron-soft text-saffron-ink"],
+  delivered: ["done", "bg-ok-soft text-ok"],
+  released: ["done · agent paid", "bg-ok-soft text-ok"],
   cancelled: ["undone · nothing paid", "bg-side text-ink-3"],
   refunded: ["refunded", "bg-side text-ink-3"],
   failed: ["didn't go through", "bg-bad-soft text-bad"],
@@ -20,7 +20,7 @@ const PILL: Record<Trip["status"], [string, string]> = {
 const date = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
-/** One booking on the Trips page: what it is, where it stands, and what you can still do. */
+/** One job on the Jobs page: what it is, where it stands, and what you can still do. */
 export function TripCard({ trip }: { trip: Trip }) {
   const [t, setT] = useState(trip);
   const path = `/chats/${t.chatId}/hires/${t.id}`;
@@ -50,7 +50,7 @@ export function TripCard({ trip }: { trip: Trip }) {
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]">
         {t.guestName && (
           <>
-            <dt className="text-muted">Guest</dt>
+            <dt className="text-muted">For</dt>
             <dd>{t.guestName}</dd>
           </>
         )}

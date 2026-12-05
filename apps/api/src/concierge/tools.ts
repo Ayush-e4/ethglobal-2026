@@ -50,7 +50,7 @@ export const TOOLS: ToolDef[] = [
   {
     name: "get_quotes",
     description:
-      "Firm, live offers (free) from every agent with this skill, ranked cheapest first. `input` is the form from agent_input, filled in. Each offer's price is locked for about 10 minutes and has the agent's booking fee.",
+      "Firm, live offers (free) from every agent with this skill, ranked cheapest first. `input` is the form from agent_input, filled in. Each offer's price is locked for about 10 minutes and has the agent's fee.",
     input_schema: {
       type: "object",
       properties: {
@@ -234,7 +234,7 @@ export async function runTool(
           itemTotal: o.price ? Math.round(o.price.amount) : undefined,
           priceUnits: o.priceUnits,
           itemCurrency: o.price?.currency,
-          reply: `Book ${o.title} (quote ${o.key.slice(0, 10)})`,
+          reply: `Hire ${o.agent.name}: ${o.title} (quote ${o.key.slice(0, 10)})`,
           tag: o.tag,
           images: o.images,
           rating: o.rating,
@@ -260,7 +260,7 @@ export async function runTool(
       const undo = h.undoUntil ?? new Date();
       const secs = Math.max(0, Math.round((undo.getTime() - Date.now()) / 1000));
       return {
-        result: `The agent is hired, but the job is NOT done yet: ${h.priceUnits ? `the trip price (₹${Number(h.priceUnits).toLocaleString("en-IN")}, at testnet scale) and ` : ""}its ${usdc(h.feeUnits.toString())} USDC fee are held in escrow; the agent pays the hotel or airline with a one-time card once it books, and for about ${secs} more seconds the user can undo with the card's Undo button (the card counts down; don't give a clock time). After that the agent does the job and the chat gets the result (e.g. a booking reference). Say this plainly; don't call it booked.`,
+        result: `The agent is hired, but the job is NOT done yet: ${h.priceUnits ? `the price of what it buys (₹${Number(h.priceUnits).toLocaleString("en-IN")}, at testnet scale) and ` : ""}its ${usdc(h.feeUnits.toString())} USDC fee are held in escrow; the agent pays any supplier (a hotel or airline, say) with a one-time card once it starts, and for about ${secs} more seconds the user can undo with the card's Undo button (the card counts down; don't give a clock time). After that the agent does the job and the chat gets the result (e.g. a brief, an answer or a reference). Say this plainly; don't call it done yet.`,
         card: {
           type: "hire",
           hireId: h.id,
@@ -273,16 +273,16 @@ export async function runTool(
     } catch (err) {
       if (err instanceof NeedsTraveller)
         return {
-          result: `Not booked yet: first, who is it for? The card shows the user's saved travellers, or a form for someone new; the details stay private (they go only to ${err.card.agentName}, for the booking), so don't ask for names, emails or phone numbers in chat. Ask them to choose on the card; once they do, the app sends the booking again. Don't call hire again until then.`,
+          result: `Not hired yet: first, who is it for? The card shows the user's saved people, or a form for someone new; the details stay private (they go only to ${err.card.agentName}, for this job), so don't ask for names, emails or phone numbers in chat. Ask them to choose on the card; once they do, the app sends the hire again. Don't call hire again until then.`,
           card: err.card,
         };
       if (err instanceof NeedsLimit)
         return {
-          result: `Not booked yet: ${err.card.agentName} is paid from the user's own wallet, so they first approve a spending limit for it with Face ID (the card shows it: up to ${usdc(err.card.budgetUnits)} USDC in this chat for ${err.card.hours} hours). Ask them to approve it with Face ID; once they do, the booking carries on by itself, with no need to reply. Don't call hire again until then.`,
+          result: `Not hired yet: ${err.card.agentName} is paid from the user's own wallet, so they first approve a spending limit for it with Face ID (the card shows it: up to ${usdc(err.card.budgetUnits)} USDC in this chat for ${err.card.hours} hours). Ask them to approve it with Face ID; once they do, the job carries on by itself, with no need to reply. Don't call hire again until then.`,
           card: err.card,
         };
       return {
-        result: err instanceof Error ? err.message : "The booking failed. Nothing was charged.",
+        result: err instanceof Error ? err.message : "The job failed. Nothing was charged.",
         isError: true,
       };
     }

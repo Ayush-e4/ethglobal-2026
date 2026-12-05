@@ -10,17 +10,17 @@ import {
   ExitIcon,
   LogoMark,
   MarketIcon,
-  PlaneIcon,
   PlusIcon,
   SearchIcon,
   SettingsIcon,
+  TasksIcon,
   WalletIcon,
 } from "../icons";
 import { InstallApp } from "./Pwa";
 
 const MAIN = [
   { href: "/chat", label: "Chat", Icon: ChatIcon },
-  { href: "/trips", label: "Trips", Icon: PlaneIcon },
+  { href: "/jobs", label: "Jobs", Icon: TasksIcon },
   { href: "/agents", label: "Market", Icon: MarketIcon },
   { href: "/wallet", label: "Wallet", Icon: WalletIcon },
 ];

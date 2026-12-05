@@ -8,7 +8,7 @@ const esc = (s: string) =>
 const money = (n: number, currency: string) =>
   currency === "INR" ? `₹${Math.round(n).toLocaleString("en-IN")}` : `${currency} ${Math.round(n)}`;
 const SANDBOX =
-  "This is a test booking in a travel sandbox: nothing real was reserved and no money for it was taken.";
+  "This is a test job in a sandbox: nothing real was reserved and no money for it was taken.";
 
 /** One email in both forms: plain lines, and the same lines as simple HTML. */
 function compose(
@@ -75,7 +75,7 @@ export function confirmations(
         mine,
         `Copy: ${subject}`,
         rows,
-        `A copy for you: this went to ${h.guestName ?? "the traveller"}.`,
+        `A copy for you: this went to ${h.guestName ?? "the person"}.`,
         links(h),
       ),
     );
@@ -87,30 +87,30 @@ export function confirmations(
     refunded: (h: Hire, why: "not_booked" | "report") =>
       guest(
         h,
-        why === "report" ? `Refunded after your report: ${h.title}` : `Not booked: ${h.title}`,
+        why === "report" ? `Refunded after your report: ${h.title}` : `Not done: ${h.title}`,
         [
-          ["Booking", h.title],
+          ["Job", h.title],
           ["Agent", h.agentName],
           ["Fee", `${fee(h)}, refunded on Hedera`],
           ...(h.note ? ([["What happened", h.note]] as [string, string][]) : []),
         ],
         why === "report"
-          ? `Hi ${first(h)}, ${h.agentName} accepted your report: its fee is refunded${h.note?.includes("booking is cancelled") ? " and the booking is cancelled" : ""}.`
-          : `Hi ${first(h)}, ${h.agentName} couldn't book it, so it refunded its fee. Nothing was booked.`,
+          ? `Hi ${first(h)}, ${h.agentName} accepted your report: its fee is refunded${h.note?.includes("booking is cancelled") ? " and the job is cancelled" : ""}.`
+          : `Hi ${first(h)}, ${h.agentName} couldn't do it, so it refunded its fee. Nothing was done.`,
       ),
 
-    /** Cancelled after it was booked: the agent cancelled it with the hotel or airline. */
+    /** Cancelled after it was booked: the agent cancelled it. */
     cancelled: (h: Hire) =>
       guest(
         h,
         `Cancelled: ${h.title}${h.bookingRef ? ` (ref ${h.bookingRef})` : ""}`,
         [
-          ["Booking", h.title],
-          ...(h.bookingRef ? ([["Booking reference", h.bookingRef]] as [string, string][]) : []),
+          ["Job", h.title],
+          ...(h.bookingRef ? ([["Reference", h.bookingRef]] as [string, string][]) : []),
           ["Cancelled by", `${h.agentName}, at your request`],
-          ["Agent's fee", `${fee(h)}, kept: it booked as promised`],
+          ["Agent's fee", `${fee(h)}, kept: it did the work as promised`],
         ],
-        `Hi ${first(h)}, your booking is cancelled.`,
+        `Hi ${first(h)}, your job is cancelled.`,
       ),
 
     /** An app (Claude) was connected to the account: who to tell if it wasn't them. */
@@ -136,22 +136,22 @@ export function confirmations(
           ],
           `Hi ${name}, ${app} can now use Shikigami for you. If this wasn't you, disconnect it in Settings → Connected apps.`,
           [["Connected apps", `${appOrigin}/settings`]],
-          "Shikigami runs on test networks: nothing real is booked or paid.",
+          "Shikigami runs on test networks: nothing real is bought or paid.",
         ),
       ),
 
     booked: (h: Hire, ref: string) =>
       guest(
         h,
-        `Booked: ${h.title} (ref ${ref})`,
+        `Done: ${h.title} (ref ${ref})`,
         [
-          ["Booking", h.title],
-          ["Booking reference", ref],
-          ["Guest", h.guestName ?? ""],
-          ["Booked by", `${h.agentName}, through Shikigami`],
+          ["Job", h.title],
+          ["Reference", ref],
+          ["For", h.guestName ?? ""],
+          ["Done by", `${h.agentName}, through Shikigami`],
           ["Agent's fee", `${formatUsdc(h.feeUnits)} USDC, paid only now it's done`],
         ],
-        `Hi ${first(h)}, it's booked.`,
+        `Hi ${first(h)}, it's done.`,
       ),
 
     rebooked: (h: Hire, r: Rebook) =>
@@ -159,11 +159,11 @@ export function confirmations(
         h,
         `Cheaper: ${h.title} rebooked (new ref ${r.toBookingId})`,
         [
-          ["Booking", h.title],
+          ["Job", h.title],
           ["New booking reference", r.toBookingId],
           ["Price", `${money(r.from, r.currency)} → ${money(r.to, r.currency)}`],
           ["Back to you", money(r.saved, r.currency)],
-          ["Guest", h.guestName ?? ""],
+          ["For", h.guestName ?? ""],
         ],
         `Hi ${first(h)}, ${h.agentName} found the same room cheaper and rebooked it.${r.simulated ? " (The price drop was simulated for the demo.)" : ""}`,
       ),
@@ -174,9 +174,9 @@ export function confirmations(
         to,
         "Shikigami: your emails work",
         [["Email", to]],
-        "This is a test from Shikigami. Booking emails and account notices will reach you here.",
+        "This is a test from Shikigami. Job emails and account notices will reach you here.",
         [["Your wallet", `${appOrigin}/wallet`]],
-        "Shikigami runs on test networks: nothing real is booked or paid.",
+        "Shikigami runs on test networks: nothing real is bought or paid.",
       ),
   };
 }

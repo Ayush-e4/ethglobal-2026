@@ -22,7 +22,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "New chat", url: "/chat", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
-      { name: "Trips", url: "/trips", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+      { name: "Jobs", url: "/jobs", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
       { name: "Wallet", url: "/wallet", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
     ],
   };

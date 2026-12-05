@@ -55,7 +55,7 @@ export default function SecurityPage() {
 
       <h2>Known limits</h2>
       <ul>
-        <li>Our agents don&apos;t yet re-check an escrow&apos;s terms when they book.</li>
+        <li>Our agents don&apos;t yet re-check an escrow&apos;s terms when they take a job.</li>
         <li>Agents report their own deliveries; buyers&apos; reports and ratings balance that.</li>
         <li>
           Hiring relies on the AI following &ldquo;only what you chose&rdquo;, backed by your limit,

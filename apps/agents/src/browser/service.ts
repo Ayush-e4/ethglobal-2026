@@ -74,7 +74,7 @@ export async function startBrowse(config: BrowseConfig) {
     feeUnits: parseUsdc(config.feeUsd.replace("$", "")).toString(),
     form: BROWSE_FORM,
     service: config.service,
-    guest: [], // it needs nobody's details
+    // no `guest`: a web task is for nobody in particular (an empty list would ask for a person)
   });
   worker.resume();
   setInterval(() => logs.sweep(), 5 * 60_000).unref();

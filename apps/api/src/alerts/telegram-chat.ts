@@ -18,7 +18,7 @@ export interface TelegramChatDeps {
   t: TelegramAlerts;
   concierge: Concierge;
   appOrigin: string;
-  travellers?: TravellerService; // who bookings are for
+  travellers?: TravellerService; // who jobs are for
   log?: (line: string) => void;
 }
 
@@ -26,7 +26,7 @@ export interface TelegramChatDeps {
  * The concierge in Telegram. A linked Telegram chat talks to one Shikigami chat (the same turns,
  * tools and payments as the web, saved in that chat; /new starts another). The reply streams in
  * as a draft ("Thinking…", then the text as it's written) and is then sent for good; offers come
- * as photos with Book buttons; "who is it for" is asked here. Spending limits need Face ID, so
+ * as photos with Hire buttons; "who is it for" is asked here. Spending limits need Face ID, so
  * those point to the web.
  */
 export function telegramChat(d: TelegramChatDeps) {
@@ -133,7 +133,7 @@ export function telegramChat(d: TelegramChatDeps) {
     return rows.flatMap((r) => r.cards);
   }
 
-  /** The reply a Book or choice button stands for. */
+  /** The reply a Hire or choice button stands for. */
   async function buttonReply(tgChatId: string, data: string): Promise<string | null> {
     for (const c of await recentCards(tgChatId)) {
       if (c.type === "quotes") {
@@ -191,7 +191,7 @@ export function telegramChat(d: TelegramChatDeps) {
       await say(tgChatId, "New conversation: tell me what you need.");
     },
 
-    /** A button under a reply: the carousel's ◀ ▶ 📷, or Book, or a choice. */
+    /** A button under a reply: the carousel's ◀ ▶ 📷, or Hire, or a choice. */
     async onCallback(cq: CallbackQuery) {
       const tgChatId = String(cq.message?.chat.id ?? "");
       if (cq.data?.startsWith("tv:")) {

@@ -21,9 +21,9 @@ const WHERE: Record<Status, (name: string) => [string, string]> = {
 };
 
 /**
- * The payment, as a receipt: what was paid (trip price + the agent's fee, at testnet scale),
+ * The payment, as a receipt: what was paid (price + the agent's fee, at testnet scale),
  * where the money is now, and the proof: the transaction on HashScan. (Its records on the
- * market's public topic are on the booking's receipt page.)
+ * market's public topic are on the job's receipt page.)
  */
 export function PaymentReceipt(p: {
   feeUnits: string;
@@ -45,7 +45,7 @@ export function PaymentReceipt(p: {
         <span className="font-mono text-[15px] font-bold text-ink">{exact(total)} USDC</span>
       </div>
       <span className="text-ink-3">
-        {p.priceUnits ? `${rupeesOf(p.priceUnits)} trip + ` : ""}
+        {p.priceUnits ? `${rupeesOf(p.priceUnits)} price + ` : ""}
         {usdc(p.feeUnits)} USDC {p.name}&apos;s fee
         {p.priceUnits ? " · testnet scale, ₹1 = 0.000001 USDC" : ""}
       </span>

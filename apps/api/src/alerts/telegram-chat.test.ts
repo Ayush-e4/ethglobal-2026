@@ -113,7 +113,7 @@ describe("the concierge in Telegram", () => {
     )?.inline_keyboard;
     expect(rows?.[0]?.map((b) => b.text)).toEqual(["◀", "Hotel 1 of 2", "▶"]);
     expect(rows?.[1]).toEqual([
-      { text: "Book with StayWise · 0.02 USDC", callback_data: quoteButton(KEY_A) },
+      { text: "Hire StayWise · 0.02 USDC", callback_data: quoteButton(KEY_A) },
     ]);
     // The concierge's pick comes after the hotels.
     const order = calls
@@ -174,16 +174,14 @@ describe("who a booking is for, in Telegram", () => {
   const WHO: Card = {
     type: "traveller",
     agentName: "StayWise",
-    reply: "Traveller chosen. Book Park Inn",
+    reply: "Person chosen. Hire StayWise: Park Inn",
   };
   const tap = (data: string) => ({ id: "cb", data, message: { chat: { id: 42 }, message_id: 1 } });
 
   it("someone new: their details are saved, never sent to the concierge, and the booking goes on", async () => {
     const { chat, sent, asked, travellers, user } = await setup({ cards: [WHO] });
     await chat.turn("42", "Book Park Inn");
-    const ask = sent("sendMessage").find((c) =>
-      String(c.body.text).includes("Who is this booking for?"),
-    );
+    const ask = sent("sendMessage").find((c) => String(c.body.text).includes("Who is this for?"));
     expect(
       ((ask as Call).body.reply_markup as { inline_keyboard: { text: string }[][] })
         .inline_keyboard,
@@ -195,7 +193,7 @@ describe("who a booking is for, in Telegram", () => {
       /I need first and last name, a phone number/,
     );
     await chat.turn("42", "Asha Test, asha@example.com, +91 98000 00001");
-    expect(asked).toEqual(["Book Park Inn", "Traveller chosen. Book Park Inn"]); // never the details
+    expect(asked).toEqual(["Book Park Inn", "Person chosen. Hire StayWise: Park Inn"]); // never the details
     expect((await travellers.list(user.id)).map((t) => t.email)).toEqual(["asha@example.com"]);
   });
 
@@ -207,9 +205,7 @@ describe("who a booking is for, in Telegram", () => {
       true,
     );
     await chat.turn("42", "Book Park Inn");
-    const ask = sent("sendMessage").find((c) =>
-      String(c.body.text).includes("Who is this booking for?"),
-    );
+    const ask = sent("sendMessage").find((c) => String(c.body.text).includes("Who is this for?"));
     const rows = (
       (ask as Call).body.reply_markup as {
         inline_keyboard: { text: string; callback_data: string }[][];
@@ -217,6 +213,6 @@ describe("who a booking is for, in Telegram", () => {
     ).inline_keyboard;
     expect(rows[0]?.[0]).toEqual({ text: "Asha T. (me)", callback_data: `tv:${asha.id}` });
     await chat.onCallback(tap(`tv:${asha.id}`));
-    expect(asked.at(-1)).toBe("Traveller chosen. Book Park Inn");
+    expect(asked.at(-1)).toBe("Person chosen. Hire StayWise: Park Inn");
   });
 });

@@ -18,7 +18,7 @@ const played = new Set<string>();
 
 /**
  * The elements marked `data-enter` inside `scope` rise in one after another when it first shows
- * (offers, suggestions, trips): the eye follows them in order, as in a native list. With `once`,
+ * (offers, suggestions, jobs): the eye follows them in order, as in a native list. With `once`,
  * only the first time this session; with `enabled` false, never.
  */
 export function useEnter(

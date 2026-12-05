@@ -12,7 +12,7 @@ type Live = { payee: string; expiresAt: string };
 
 /**
  * Before the concierge pays an agent from your own wallet: a spending limit for that agent in
- * this chat, approved with Face ID. Hedera enforces it. Once approved, the booking carries on.
+ * this chat, approved with Face ID. Hedera enforces it. Once approved, the job carries on.
  */
 export function LimitCard({ card, ctx }: { card: LimitCardData; ctx: CardCtx }) {
   const [state, setState] = useState<"idle" | "working" | "done">("idle");

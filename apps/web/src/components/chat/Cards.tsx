@@ -135,7 +135,7 @@ function Options({ card, ctx }: { card: Of<"options">; ctx: CardCtx }) {
   );
 }
 
-/** Live, firm quotes; choosing one tells the concierge which to book. */
+/** Live, firm quotes; choosing one tells the concierge which to hire. */
 
 /** Where a reply's facts from the web came from: tap to check. */
 function Sources({ card }: { card: Of<"sources"> }) {

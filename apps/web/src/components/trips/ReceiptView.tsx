@@ -8,14 +8,14 @@ import { ShareButton } from "../ShareButton";
 
 const ESCROW: Record<string, string> = {
   held: "Held: the agent isn't paid until it books",
-  delivered: "Booked: paid to the agent when the review window ends",
-  disputed: "Frozen: the guest reported a problem",
+  delivered: "Done: paid to the agent when the review window ends",
+  disputed: "Frozen: the buyer reported a problem",
   released: "Paid to the agent",
-  refunded: "Refunded to the guest",
+  refunded: "Refunded to the buyer",
   none: "Not on Hedera",
 };
 
-/** A booking's public proof, read live: what was booked, and where to check it yourself. */
+/** A job's public proof, read live: what was done, and where to check it yourself. */
 export function ReceiptView({ id }: { id: string }) {
   const [r, setR] = useState<Receipt | null>(null);
   const [error, setError] = useState<{ text: string; gone: boolean } | null>(null);
@@ -39,25 +39,26 @@ export function ReceiptView({ id }: { id: string }) {
     return (
       <LoadError
         title="There's no such receipt"
-        error="Check the link: it may be cut short, or the booking was removed."
+        error="Check the link: it may be cut short, or the job was removed."
       />
     );
   if (!r && error)
     return <LoadError title="Couldn't load the receipt" error={error.text} onRetry={load} />;
   if (!r) return <p className="p-10 text-center text-muted">Loading the receipt…</p>;
   const rows: [string, string][] = [
-    ["Booked by", `${r.agentName}, an agent on Shikigami`],
+    ["Done by", `${r.agentName}, an agent on Shikigami`],
     [
       "Hired",
       new Date(r.bookedAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }),
     ],
-    ...(r.guest ? ([["Guest", r.guest]] as [string, string][]) : []),
+    ...(r.guest ? ([["For", r.guest]] as [string, string][]) : []),
     ...(r.bookingRef ? ([["Reference", r.bookingRef]] as [string, string][]) : []),
     ["Agent's fee", `${usdc(r.feeUnits)} USDC`],
     ...(r.priceUnits
-      ? ([
-          ["Trip price", `${rupeesOf(r.priceUnits)}, paid into the same escrow (testnet scale)`],
-        ] as [string, string][])
+      ? ([["Price", `${rupeesOf(r.priceUnits)}, paid into the same escrow (testnet scale)`]] as [
+          string,
+          string,
+        ][])
       : []),
     ...(r.card
       ? ([
@@ -69,7 +70,7 @@ export function ReceiptView({ id }: { id: string }) {
       : []),
     ["The fee now", r.escrow ? (ESCROW[r.escrow.state] ?? r.escrow.state) : "Not on Hedera"],
     ...(r.bookingCancelled
-      ? ([["Cancelled", "By the guest, afterwards"]] as [string, string][])
+      ? ([["Cancelled", "By the buyer, afterwards"]] as [string, string][])
       : []),
   ];
 
@@ -108,7 +109,7 @@ export function ReceiptView({ id }: { id: string }) {
         ))}
       </div>
       <p className="text-xs leading-relaxed text-muted">
-        A test booking on Hedera testnet and a travel sandbox: nothing real was reserved. The guest
+        A test job on Hedera testnet: nothing real was bought or reserved. The person it was for
         shows as initials and the reference only in part.
       </p>
     </section>

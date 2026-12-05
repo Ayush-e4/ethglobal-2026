@@ -12,9 +12,9 @@ import type { CardCtx } from "./Cards";
 type TravellerCardData = Extract<Card, { type: "traveller" }>;
 
 /**
- * Before booking: who is it for? Your saved travellers, or someone new (saved for next time, up
- * to 5). The details never go in the chat or to the AI; the booking sends them only to the agent
- * you hire. Once chosen, the booking carries on.
+ * Before a job that needs a person's details: who is it for? Your saved people, or someone new (saved for next time, up
+ * to 5). The details never go in the chat or to the AI; the job sends them only to the agent
+ * you hire. Once chosen, the job carries on.
  */
 export function TravellerCard({ card, ctx }: { card: TravellerCardData; ctx: CardCtx }) {
   const [list, setList] = useState<Traveller[] | null>(null);
@@ -57,19 +57,19 @@ export function TravellerCard({ card, ctx }: { card: TravellerCardData; ctx: Car
 
   return (
     <section
-      aria-label="Who is this booking for?"
+      aria-label="Who is this for?"
       className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-4 sm:p-[18px]"
     >
       <div className="flex flex-col gap-1">
-        <span className="text-[15px] font-bold">Who is this booking for?</span>
+        <span className="text-[15px] font-bold">Who is this for?</span>
         <span className="text-sm text-ink-3">
-          Their details go only to {card.agentName}, for this booking, and on to the hotel or
-          airline. They stay out of the chat.
+          Their details go only to {card.agentName}, for this job, and only the parts it needs. They
+          stay out of the chat.
         </span>
       </div>
       {chosen ? (
         <p role="status" className="flex items-center gap-2 text-sm font-semibold text-ok">
-          <CheckIcon size={16} /> Booking for {chosen.firstName} {chosen.lastName}
+          <CheckIcon size={16} /> For {chosen.firstName} {chosen.lastName}
         </p>
       ) : !list && loadError ? (
         <RetryLine error={loadError} onRetry={load} />
@@ -100,9 +100,7 @@ export function TravellerCard({ card, ctx }: { card: TravellerCardData; ctx: Car
             </div>
           )}
           {list && list.length >= max && (
-            <span className="text-xs text-muted">
-              Up to {max} travellers: remove one in Settings.
-            </span>
+            <span className="text-xs text-muted">Up to {max} people: remove one in Settings.</span>
           )}
           {adding && (
             <TravellerForm

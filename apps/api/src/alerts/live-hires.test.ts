@@ -136,7 +136,7 @@ describe("a hire, live in Telegram", () => {
     later(61_000); // the undo window is over
     await live.show(hire.id);
     expect(calls.at(-1)?.method).toBe("editMessageCaption");
-    expect(calls.at(-1)?.body.caption).toMatch(/PriceGuard is booking it now/);
+    expect(calls.at(-1)?.body.caption).toMatch(/PriceGuard is working on it now/);
     expect(
       rows(calls.at(-1))
         .flat()
@@ -146,7 +146,7 @@ describe("a hire, live in Telegram", () => {
     await live.show(hire.id);
     expect(calls.at(-1)?.body).toMatchObject({ message_id: 101 });
     expect(calls.at(-1)?.body.caption).toMatch(
-      /Booked, reference <code>LiugdfvpL<\/code>[\s\S]*📉 Saved ₹800/,
+      /Done, reference <code>LiugdfvpL<\/code>[\s\S]*📉 Saved ₹800/,
     );
     expect(rows(calls.at(-1))[0]?.map((b) => b.text)).toEqual(["1★", "2★", "3★", "4★", "5★"]);
   });
@@ -164,7 +164,7 @@ describe("a hire, live in Telegram", () => {
     expect(cancelled).toEqual([hire.id]);
     expect(
       calls.find(
-        (c) => c.method === "answerCallbackQuery" && c.body.text === "Undone: nothing was booked.",
+        (c) => c.method === "answerCallbackQuery" && c.body.text === "Undone: nothing was done.",
       ),
     ).toBeTruthy();
     expect(calls.at(-1)?.body.caption).toMatch(/↩ Undone/);
@@ -219,8 +219,8 @@ describe("a hire, live in Telegram", () => {
     await tap(`rp:${hire.id}`); // the reasons, in place of the buttons
     const reasons = calls.filter((c) => c.method === "editMessageReplyMarkup").at(-1);
     expect(rows(reasons).map((r) => r[0]?.text)).toEqual([
-      "They can't find my booking",
-      "Wrong dates, room or guest",
+      "They can't find my job",
+      "Wrong details or result",
       "Something else",
       "Back",
     ]);

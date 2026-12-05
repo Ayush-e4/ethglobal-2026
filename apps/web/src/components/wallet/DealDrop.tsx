@@ -14,8 +14,8 @@ interface Drop {
 }
 
 const MINE: Record<NonNullable<Drop["mine"]>["status"], string> = {
-  claimed: "Claimed: your next booking's fee comes back once its agent is paid.",
-  applied: "Being paid back for your latest booking…",
+  claimed: "Claimed: your next job's fee comes back once its agent is paid.",
+  applied: "Being paid back for your latest job…",
   paid: "Paid back to your wallet.",
   failed: "The payback didn't go through; we'll look at it.",
 };

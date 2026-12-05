@@ -25,12 +25,12 @@ export async function cancelBooking(
     .from(hires)
     .where(and(eq(hires.id, hireId), eq(hires.chatId, chatId), eq(hires.userId, user.id)))
     .limit(1);
-  if (!hire?.escrowId || !hire.jobUrl) throw new HireError("No such booking.");
+  if (!hire?.escrowId || !hire.jobUrl) throw new HireError("No such job.");
   if (!canCancelBooking(hire))
     throw new HireError(
       hire.bookingCancelledAt
-        ? "That booking is cancelled already."
-        : "Only a booking that has been made can be cancelled.",
+        ? "That job is cancelled already."
+        : "Only a job that has been done can be cancelled.",
     );
   const signature = await d.concierge.signMessage({ message: cancelBookingMessage(hire.escrowId) });
   const res = await fetch(`${hire.jobUrl}/cancel-booking`, {
@@ -44,7 +44,7 @@ export async function cancelBooking(
     // Still at it (Hedera is slow): it finishes by itself, and the follower records it.
     if (err instanceof Error && err.name === "TimeoutError")
       throw new HireError(
-        `${hire.agentName} is still cancelling it (Hedera is slow right now). This booking updates by itself once it's done.`,
+        `${hire.agentName} is still cancelling it (Hedera is slow right now). This job updates by itself once it's done.`,
       );
     return null;
   });
