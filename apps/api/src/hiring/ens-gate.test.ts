@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { generatePrivateKey } from "viem/accounts";
 import { describe, expect, it, vi } from "vitest";
 import type { MarketAgent } from "../concierge/market";
 import { chats, hires, quotes, users } from "../db/schema";
