@@ -65,3 +65,24 @@ describe("parseBlock", () => {
     });
   });
 });
+
+describe("the brain's events", () => {
+  it("reads memory and run events", () => {
+    expect(
+      parseBlock('data: {"type":"memory","op":"add","id":"m1","content":"Likes tea"}'),
+    ).toEqual({ type: "memory", op: "add", id: "m1", content: "Likes tea" });
+    expect(
+      parseBlock('data: {"type":"run","id":"r1","title":"Research","status":"running"}'),
+    ).toEqual({
+      type: "run",
+      id: "r1",
+      title: "Research",
+      status: "running",
+    });
+  });
+
+  it("skips malformed ones", () => {
+    expect(parseBlock('data: {"type":"memory","op":"zap","id":"m1","content":"x"}')).toBeNull();
+    expect(parseBlock('data: {"type":"run","id":"r1","status":"weird"}')).toBeNull();
+  });
+});

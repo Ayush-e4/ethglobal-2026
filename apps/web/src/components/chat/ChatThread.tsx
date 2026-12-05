@@ -4,6 +4,7 @@ import type { Card } from "@app/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, type ChatMessage, type ChatSummary } from "@/lib/api";
 import { friendly } from "@/lib/errors";
+import type { Attachment } from "@/lib/files";
 import type { Photo } from "@/lib/photos";
 import { useSession } from "@/lib/session";
 import { sendMessage } from "@/lib/stream";
@@ -20,6 +21,8 @@ const fromSaved = (m: ChatMessage): Turn => ({
   role: m.role,
   text: m.text,
   cards: m.cards,
+  proactive: m.proactive,
+  runs: m.runs,
 });
 
 export function ChatThread({ chatId }: { chatId: string }) {
@@ -55,7 +58,7 @@ export function ChatThread({ chatId }: { chatId: string }) {
   );
 
   const send = useCallback(
-    async (text: string, photos: Photo[] = []) => {
+    async (text: string, photos: Photo[] = [], files: Attachment[] = []) => {
       setBusy(true);
       const draftId = `draft-${Date.now()}`;
       const shown: Card[] = photos.length
@@ -64,7 +67,7 @@ export function ChatThread({ chatId }: { chatId: string }) {
       const userId = `user-${Date.now()}`;
       setTurns((t) => [
         ...t,
-        { id: userId, role: "user", text, cards: shown },
+        { id: userId, role: "user", text, cards: shown, files: files.map((f) => f.file.name) },
         { id: draftId, role: "assistant", text: "", cards: [], streaming: true },
       ]);
       const patch = (fn: (d: Turn) => Turn) =>
@@ -72,16 +75,29 @@ export function ChatThread({ chatId }: { chatId: string }) {
       // "Try again": the failed message and its reply go, and the same words (and photos) go again.
       const again = () => {
         setTurns((t) => t.filter((x) => x.id !== userId && x.id !== draftId));
-        void resend.current(text, photos);
+        void resend.current(text, photos, files);
       };
       abort.current = new AbortController();
       let finished = false;
       try {
-        for await (const e of sendMessage(chatId, text, abort.current.signal, photos)) {
+        for await (const e of sendMessage(
+          chatId,
+          text,
+          abort.current.signal,
+          photos,
+          files.map((f) => f.file),
+        )) {
           if (e.type === "text")
             patch((d) => ({ ...d, text: d.text + e.delta, status: undefined }));
           else if (e.type === "status") patch((d) => ({ ...d, status: e.label }));
           else if (e.type === "card") patch((d) => ({ ...d, cards: [...d.cards, e.card] }));
+          else if (e.type === "memory")
+            patch((d) => ({ ...d, memories: [...(d.memories ?? []), e] }));
+          else if (e.type === "run")
+            patch((d) => ({
+              ...d,
+              runs: [...(d.runs ?? []).filter((r) => r.id !== e.id), e],
+            }));
           else if (e.type === "done") {
             finished = true;
             saved.current += 2;
@@ -143,7 +159,7 @@ export function ChatThread({ chatId }: { chatId: string }) {
         if (pending) {
           sessionStorage.removeItem(PENDING_KEY(chatId));
           const p = readPending(pending);
-          void send(p.text, p.photos);
+          void send(p.text, p.photos, p.files);
         }
       })
       .catch((err) => {
@@ -212,7 +228,7 @@ export function ChatThread({ chatId }: { chatId: string }) {
             {chats.find((c) => c.id === chatId)?.title ?? chat?.title ?? "…"}
           </h1>
           <span className="flex-none rounded-full bg-side px-2.5 py-0.5 text-xs font-medium text-ink-3">
-            Concierge
+            Assistant
           </span>
         </div>
       </header>

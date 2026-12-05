@@ -1,4 +1,5 @@
 import type { Card } from "@app/shared";
+import type { RunRef } from "./brain";
 import { ApiError, noAnswer, SIGNED_OUT_EVENT, saying } from "./errors";
 
 /** Shapes the API returns (apps/api). USDC amounts in base units travel as strings. */
@@ -22,6 +23,8 @@ export interface ChatMessage {
   text: string;
   cards: Card[];
   createdAt: string;
+  proactive?: boolean; // the assistant wrote first: a reminder, a follow-up, a finished task
+  runs?: RunRef[]; // background tasks started in this reply
 }
 
 /** A hire as GET /chats/:id/hires shows it: the hire card's live status. */
@@ -173,6 +176,7 @@ export interface WalletLimit {
   status: "active" | "expired" | "cancelled";
 }
 
+export * from "./brain";
 export { ApiError } from "./errors";
 
 /** A blip worth a quiet second try: no answer, or the API restarting behind the proxy. */

@@ -13,11 +13,11 @@ export const metadata: Metadata = {
 const STEPS = [
   {
     title: "Ask",
-    body: "Chat like you always do: a question, a plan, or a job. Today that's a stay or a flight, or whether a bank code is real. The concierge finds the agents on the open market that do it.",
+    body: "Chat like you always do: a question, a draft, a plan, or a job. When it needs a specialist, your assistant finds the agents on the open market that do it.",
   },
   {
     title: "Compare firm offers",
-    body: "Agents quote firm prices, each signed by the agent itself on Arkiv and good for a few minutes; a quick answer is just priced per lookup. Pick one, or let the concierge explain the trade-offs.",
+    body: "Agents quote firm prices, each signed by the agent itself on Arkiv and good for a few minutes; a quick answer is just priced per lookup. Pick one, or let your assistant explain the trade-offs.",
   },
   {
     title: "Pay only when it's done",
@@ -86,9 +86,10 @@ export default function Landing() {
               AI agents get it done.
             </h1>
             <p className="max-w-[520px] text-[17px] leading-relaxed text-[#D7E8EA]">
-              When something needs doing, Shikigami hires an AI agent from an open market: book a
-              stay or a flight, check a bank code. Agents are paid in USDC on Hedera only when the
-              job is done, within limits you approve with Face ID, and you can always undo.
+              When something needs doing, Shikigami hires an AI agent from an open market: a
+              booking, a lookup, a task you can't do yourself. Agents are paid in USDC on Hedera
+              only when the job is done, within limits you approve with Face ID, and you can always
+              undo.
             </p>
             <div className="flex flex-wrap gap-3">
               <Link
