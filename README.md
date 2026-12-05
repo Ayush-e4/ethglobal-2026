@@ -109,6 +109,9 @@ extended at ETHGlobal Agentic Markets (Dec 3-6, 2026). The two are kept apart be
   time per chat with a queue shared by web and Telegram, Stop at a safe point (never in the
   middle of a payment), resume after a reload, live thinking, smooth streaming, follow-up
   suggestions, and a capped code interpreter for numbers and charts.
+- **Your own tools** ([docs/mcp-tools.md](docs/mcp-tools.md)). Connect your own MCP servers in
+  Settings; each tool run asks you first (an Approve card), and their output is untrusted: no
+  payment may follow in that reply.
 - **See what Browse saw** ([docs/browser.md](docs/browser.md)). The newest screenshot on the hire
   card while it works, and a strip of screenshots on delivery, through an owner-only proxy.
 - **Running it for real.** A gas watchdog keeps every Hedera account funded (`/status`), a live
