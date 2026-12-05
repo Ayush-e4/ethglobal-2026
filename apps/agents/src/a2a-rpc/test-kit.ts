@@ -120,7 +120,7 @@ export function bookingAgent(
     worker: worker as never,
     what: "Write the brief.",
   });
-  a2aRoutes(app, { tasks, form: FORM, skill: "research", publicUrl: PUBLIC });
+  a2aRoutes(app, { tasks, form: FORM, skill: "research", publicUrl: PUBLIC, sealing });
   return { app, jobs, worker, tasks };
 }
 

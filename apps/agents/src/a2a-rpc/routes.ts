@@ -1,13 +1,16 @@
 import type { Form } from "@app/shared";
 import type { Context, Hono } from "hono";
+import type { AgentSealing } from "../sealing";
 import type { JsonStore } from "../store";
 import { type Ctx, start, submit } from "./flow";
 import { inputFrom } from "./input";
 import { refresh } from "./progress";
 import { asMessage, isTerminal, newTask, setStatus, text } from "./protocol";
+import { openSealedMessage } from "./sealed";
 import { ERR, RpcError, type TaskRecord, X402, X402_EXTENSION } from "./types";
 
 export interface A2AConfig {
+  sealing?: AgentSealing;
   tasks: JsonStore<TaskRecord>;
   form: Form;
   skill: string;
@@ -81,6 +84,7 @@ export function a2aRoutes(app: Hono, d: A2AConfig) {
     skill: d.skill,
     publicUrl: d.publicUrl.replace(/\/+$/, ""),
     network: d.network ?? "testnet",
+    sealing: d.sealing,
   };
   const busy = new Set<string>(); // a payment being settled: not twice at once
 
@@ -136,13 +140,18 @@ export function a2aRoutes(app: Hono, d: A2AConfig) {
   /** Reads the job's input from a message; ask for more, or get the payment terms. */
   async function begin(rec: TaskRecord, message: ReturnType<typeof asMessage>) {
     const task = { ...rec.task, history: [...(rec.task.history ?? []), message] };
-    const input = inputFrom(d.form, message, rec.input);
+    // A sealed message is opened here; the history keeps it sealed.
+    const opened = openSealedMessage(d.sealing, message);
+    if (opened && "error" in opened)
+      return { ...rec, task: setStatus(task, "input-required", [text(`${opened.error}.`)]) };
+    const input = inputFrom(d.form, opened?.message ?? message, rec.input);
     if (!input.ok) return { ...rec, task: setStatus(task, "input-required", input.parts) };
     return start(ctx, {
       ...rec,
       task,
       input: input.values,
       ...(input.guest ? { guest: input.guest } : {}),
+      ...(opened?.replyTo ? { replyTo: opened.replyTo } : {}),
     });
   }
 

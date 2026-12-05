@@ -51,6 +51,7 @@ export interface TaskRecord {
   kind: "booking" | "lookup";
   input: Record<string, FormValue>;
   guest?: Record<string, unknown>;
+  replyTo?: string; // the buyer's sealing key, when it sent its input sealed
   quoteKey?: string;
   escrowId?: string;
   /** Waiting for the buyer's x402 payment (the terms in `task.metadata`). */

@@ -90,6 +90,7 @@ export function agentIdentity(d: {
         skill: d.skill ?? d.id,
         publicUrl: d.publicUrl,
         network: d.network,
+        sealing: d.sealing,
       });
     },
     async ensure() {
