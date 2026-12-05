@@ -1,114 +1,7 @@
-import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
-import { createSession } from "../auth/session";
-import type { ToolDeps } from "../concierge/tools";
-import type { Db } from "../db/client";
-import { chats, hires, messages, users } from "../db/schema";
-import type { HiringService } from "../hiring/service";
-import { testDb } from "../test/db";
-import { grantRoutes } from "./grants";
-import { oauthRoutes } from "./oauth";
-import { mcpRoutes } from "./routes";
-
-const ORIGIN = "https://app.example";
-const CALLBACK = "https://claude.ai/api/mcp/auth_callback";
-const VERIFIER = "a-long-random-pkce-verifier-that-only-the-app-knows-123456";
-const CHALLENGE = createHash("sha256").update(VERIFIER).digest("base64url");
-
-async function setup() {
-  const db: Db = await testDb();
-  const [user] = await db.insert(users).values({}).returning();
-  if (!user) throw new Error("no user");
-  const cookie = `app_session=${await createSession(db, user.id)}`;
-  const hired: string[] = [];
-  const tools: ToolDeps = {
-    market: { search: async () => ({ agents: [], matched: false, total: 0 }) } as never,
-    saveQuotes: async () => {},
-    hire: vi.fn(async (u, chatId, quoteKey) => {
-      hired.push(quoteKey);
-      const [h] = await db
-        .insert(hires)
-        .values({
-          chatId,
-          userId: u.id,
-          quoteKey,
-          agentName: "SkyHop",
-          title: "Air India · BOM → GOI · 20 Dec",
-          feeUnits: 30_000n,
-          status: "held",
-          undoUntil: new Date(Date.now() + 60_000),
-        })
-        .returning();
-      return h as never;
-    }),
-  };
-  const hiring = { cancel: vi.fn(async () => ({ title: "Air India · BOM → GOI · 20 Dec" })) };
-  const oauth = oauthRoutes(db, ORIGIN).route("/", grantRoutes(db));
-  const mcp = mcpRoutes(db, ORIGIN, { tools, hiring: hiring as unknown as HiringService });
-  return { db, user, cookie, oauth, mcp, hired, hiring };
-}
-
-/** Claude's side of connecting: register, send the user to say yes, swap the code for tokens. */
-async function connect(s: Awaited<ReturnType<typeof setup>>) {
-  const reg = await s.oauth.request("/oauth/register", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ client_name: "Claude", redirect_uris: [CALLBACK] }),
-  });
-  const { client_id } = (await reg.json()) as { client_id: string };
-  const auth = await s.oauth.request(
-    `/oauth/authorize?response_type=code&client_id=${client_id}&redirect_uri=${encodeURIComponent(CALLBACK)}&code_challenge=${CHALLENGE}&code_challenge_method=S256&state=xyz&scope=agentnet`,
-  );
-  const consent = new URL(auth.headers.get("location") ?? "");
-  const req = consent.searchParams.get("req") ?? "";
-  const shown = (await (
-    await s.oauth.request(`/oauth/requests/${req}`, { headers: { Cookie: s.cookie } })
-  ).json()) as Record<string, unknown>;
-  const answer = (await (
-    await s.oauth.request(`/oauth/requests/${req}/answer`, {
-      method: "POST",
-      headers: { Cookie: s.cookie, "content-type": "application/json" },
-      body: JSON.stringify({ allow: true }),
-    })
-  ).json()) as { redirect: string };
-  const back = new URL(answer.redirect);
-  const token = (code: string, verifier = VERIFIER) =>
-    s.oauth.request("/oauth/token", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "authorization_code",
-        code,
-        code_verifier: verifier,
-        client_id,
-        redirect_uri: CALLBACK,
-      }).toString(),
-    });
-  return { client_id, consent, shown, back, token };
-}
-
-const rpc = (mcp: Awaited<ReturnType<typeof setup>>["mcp"], token: string | null, body: unknown) =>
-  mcp.request("/mcp", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      accept: "application/json, text/event-stream",
-      ...(token ? { authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify(body),
-  });
-const call = async (mcp: Parameters<typeof rpc>[0], token: string, name: string, args = {}) => {
-  const r = (await (
-    await rpc(mcp, token, {
-      jsonrpc: "2.0",
-      id: 2,
-      method: "tools/call",
-      params: { name, arguments: args },
-    })
-  ).json()) as { result: { content: { text: string }[]; isError?: boolean } };
-  return r.result;
-};
+import { describe, expect, it } from "vitest";
+import { chats, messages } from "../db/schema";
+import { CALLBACK, CHALLENGE, call, connect, ORIGIN, rpc, setup } from "./test-kit";
 
 describe("connecting Claude (OAuth)", () => {
   it("register → the user says yes → code + PKCE → tokens; codes work once", async () => {
@@ -166,7 +59,7 @@ describe("Shikigami over MCP", () => {
     );
   });
 
-  it("lists the tools, hires into the app's own chat, shows bookings, undoes; disconnecting stops it", async () => {
+  it("lists the tools, hires into the app's own chat, shows jobs, undoes; disconnecting stops it", async () => {
     const s = await setup();
     const c = await connect(s);
     const { access_token: token } = (await (
@@ -192,13 +85,16 @@ describe("Shikigami over MCP", () => {
       result: { tools: { name: string }[] };
     };
     expect(list.result.tools.map((t) => t.name).sort()).toEqual([
+      "agent_books",
       "agent_input",
       "agent_profile",
       "ask_agent",
-      "bookings",
       "find_agents",
       "get_quotes",
       "hire",
+      "job_status",
+      "jobs",
+      "market_activity",
       "undo",
     ]);
 
@@ -218,12 +114,12 @@ describe("Shikigami over MCP", () => {
       .where(eq(messages.chatId, chat?.id ?? ""));
     expect(m?.cards[0]).toMatchObject({ type: "hire" });
 
-    const list2 = JSON.parse((await call(s.mcp, token, "bookings")).content[0]?.text ?? "[]");
-    expect(list2[0]).toMatchObject({ agent: "SkyHop", status: "held", feeUsdc: "0.03" });
-    expect(list2[0].receipt).toBe(`${ORIGIN}/receipts/${list2[0].booking}`);
-    expect(
-      (await call(s.mcp, token, "undo", { booking: list2[0].booking })).content[0]?.text,
-    ).toMatch(/^Undone/);
+    const list2 = JSON.parse((await call(s.mcp, token, "jobs")).content[0]?.text ?? "[]");
+    expect(list2[0]).toMatchObject({ agent: "Browse", status: "held", feeUsdc: "0.03" });
+    expect(list2[0].receipt).toBe(`${ORIGIN}/receipts/${list2[0].job}`);
+    expect((await call(s.mcp, token, "undo", { job: list2[0].job })).content[0]?.text).toMatch(
+      /^Undone/,
+    );
 
     const grants = (await (
       await s.oauth.request("/oauth/grants", { headers: { Cookie: s.cookie } })
