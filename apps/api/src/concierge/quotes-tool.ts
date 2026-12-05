@@ -72,7 +72,10 @@ export async function getQuotes(
   const { winner } = auction;
   if (!winner) {
     const over = auction.all.filter((r) => r.bid.left === "above your price limit");
-    const cheapest = over.reduce((m, r) => (r.bid.totalUnits < m ? r.bid.totalUnits : m), over[0]?.bid.totalUnits ?? 0n);
+    const cheapest = over.reduce(
+      (m, r) => (r.bid.totalUnits < m ? r.bid.totalUnits : m),
+      over[0]?.bid.totalUnits ?? 0n,
+    );
     return {
       result:
         maxUnits !== undefined && over.length > 0

@@ -90,7 +90,11 @@ describe("get_quotes as an auction", () => {
     expect(body.auction.leftOut).toContain("Ghost: had nothing for that.");
     expect(body.auction.leftOut).toContain("Fake: its ENS name is not proven to be this agent");
     expect(body.bids.map((b: { agent: string }) => b.agent)).toEqual(["Quill", "Scout"]);
-    expect(body.bids[0]).toMatchObject({ rank: 1, total: "0.015 test USDC", agentEnsVerified: true });
+    expect(body.bids[0]).toMatchObject({
+      rank: 1,
+      total: "0.015 test USDC",
+      agentEnsVerified: true,
+    });
     expect(body.bids[1].reason).toMatch(/^Lost: 33% pricier/);
     expect(out.card).toMatchObject({
       type: "quotes",
@@ -117,9 +121,9 @@ describe("get_quotes as an auction", () => {
       bids: 3,
       winner: { name: "Quill", totalUnits: 15000n },
     });
-    expect(JSON.stringify(recorded[0], (_k, v) => (typeof v === "bigint" ? String(v) : v))).not.toContain(
-      "secret",
-    );
+    expect(
+      JSON.stringify(recorded[0], (_k, v) => (typeof v === "bigint" ? String(v) : v)),
+    ).not.toContain("secret");
     expect(recorded[0]?.commitment).toMatch(/^0x[0-9a-f]{64}$/);
   });
 
@@ -134,7 +138,9 @@ describe("get_quotes as an auction", () => {
 
   it("when nothing is within the limit, says what the cheapest was and records nothing", async () => {
     const { out, recorded, saved } = await run({ maxPriceUsd: 0.001 });
-    expect(out.result).toMatch(/^No bids within 0.001 test USDC\. The cheapest bid was 0.015 test USDC/);
+    expect(out.result).toMatch(
+      /^No bids within 0.001 test USDC\. The cheapest bid was 0.015 test USDC/,
+    );
     expect(recorded).toHaveLength(0);
     expect(saved).toHaveLength(0);
   });

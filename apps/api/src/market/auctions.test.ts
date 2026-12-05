@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { recentRecords } from "../live/public";
 import { TESTNET } from "../live/links";
+import { recentRecords } from "../live/public";
 import { testDb } from "../test/db";
 import { fakeTopic } from "../test/topic";
 import { type AuctionOutcome, auctionRecords } from "./auctions";
@@ -10,7 +10,11 @@ const outcome = (over: Partial<AuctionOutcome> = {}): AuctionOutcome => ({
   skill: "research",
   asked: 4,
   bids: 3,
-  winner: { address: "0xAbC0000000000000000000000000000000000001", name: "Quill", totalUnits: 15000n },
+  winner: {
+    address: "0xAbC0000000000000000000000000000000000001",
+    name: "Quill",
+    totalUnits: 15000n,
+  },
   commitment: `0x${"ab".repeat(32)}`,
   ...over,
 });
@@ -41,7 +45,19 @@ describe("public auction records", () => {
     const { pub } = fakeTopic();
     const rec = auctionRecords(db, pub);
     await rec.record(outcome());
-    await rec.record(outcome({ kind: "lookup", skill: "uniswap-price", asked: 2, bids: 2, winner: { address: "0xabc0000000000000000000000000000000000002", name: "Uniswap Price", totalUnits: 1000n } }));
+    await rec.record(
+      outcome({
+        kind: "lookup",
+        skill: "uniswap-price",
+        asked: 2,
+        bids: 2,
+        winner: {
+          address: "0xabc0000000000000000000000000000000000002",
+          name: "Uniswap Price",
+          totalUnits: 1000n,
+        },
+      }),
+    );
     await pub.settled();
     const rows = (await recentRecords(db, TESTNET)).filter((r) => r.kind === "auction");
     const labels = rows.map((r) => r.label).sort();
@@ -62,6 +78,15 @@ describe("public auction records", () => {
     const rows = (await recentRecords(db, TESTNET)).filter((r) => r.kind === "auction");
     expect(rows).toHaveLength(1);
     expect(rows[0]?.proofs).toEqual([]);
-    expect(Object.keys(rows[0] ?? {}).sort()).toEqual(["agent", "amountUnits", "at", "detail", "id", "kind", "label", "proofs"]);
+    expect(Object.keys(rows[0] ?? {}).sort()).toEqual([
+      "agent",
+      "amountUnits",
+      "at",
+      "detail",
+      "id",
+      "kind",
+      "label",
+      "proofs",
+    ]);
   });
 });

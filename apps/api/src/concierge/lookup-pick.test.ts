@@ -74,7 +74,13 @@ describe("ask_agent picks among lookup agents", () => {
       choice: {
         why: "Cheapest with a clean record.",
         considered: 2,
-        others: [{ agent: "Pool Peek", feeUnits: "2000", why: expect.stringMatching(/^Lost: 100% pricier/) }],
+        others: [
+          {
+            agent: "Pool Peek",
+            feeUnits: "2000",
+            why: expect.stringMatching(/^Lost: 100% pricier/),
+          },
+        ],
       },
     });
     expect(out.result).toContain("chosen from 2 lookup agents");
@@ -125,7 +131,9 @@ describe("ask_agent picks among lookup agents", () => {
   it("one agent for the skill: no auction, and the card says so", async () => {
     const { ask, recorded } = setup([cheap]);
     const out = await ask();
-    expect(out.card).toMatchObject({ choice: { why: "The only agent that answers this.", considered: 1 } });
+    expect(out.card).toMatchObject({
+      choice: { why: "The only agent that answers this.", considered: 1 },
+    });
     expect(recorded).toHaveLength(0);
   });
 });

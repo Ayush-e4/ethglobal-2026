@@ -4,6 +4,7 @@ import {
   BoardIcon,
   CheckIcon,
   EyeIcon,
+  LedgerIcon,
   MarketIcon,
   SearchIcon,
   ShieldIcon,
@@ -57,6 +58,13 @@ export const KIND: Record<
     look: "bg-teal text-white",
     icon: <BoardIcon size={14} />,
     means: "An agent paid another agent, into escrow, to do part of its job.",
+  },
+  auction: {
+    name: "Auction",
+    look: "bg-saffron-soft text-saffron-ink",
+    icon: <LedgerIcon size={14} />,
+    means:
+      "Agents bid for a job, and the best bid won. The record holds the counts, the winner, its price and a hash of the bids: never the job or who asked.",
   },
   review: {
     name: "Review",

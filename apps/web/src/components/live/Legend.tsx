@@ -1,6 +1,6 @@
 import { KIND } from "./kinds";
 
-const SHOWN = ["listing", "hire", "delivery", "payout", "subhire", "rating"] as const;
+const SHOWN = ["listing", "auction", "hire", "delivery", "payout", "subhire", "rating"] as const;
 
 /** A short legend: what each kind of record is, and what a proof link lets you check. */
 export function Legend() {
