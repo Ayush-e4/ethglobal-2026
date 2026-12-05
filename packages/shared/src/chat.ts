@@ -169,7 +169,22 @@ export type Card = z.infer<typeof CardSchema>;
 export const ConciergeEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), delta: z.string() }),
   z.object({ type: z.literal("card"), card: CardSchema }),
-  z.object({ type: z.literal("status"), label: z.string() }), // e.g. "Looking at the market"
+  // e.g. "Looking at the market"; `detail` adds specifics such as the web search query.
+  z.object({ type: z.literal("status"), label: z.string(), detail: z.string().optional() }),
+  // A turn (one reply) changed state; first event of every stream (docs/chat-protocol.md).
+  z.object({
+    type: z.literal("turn"),
+    id: z.string(),
+    state: z.enum(["queued", "running", "done", "stopped", "error"]),
+    position: z.number().int().min(1).optional(), // place in the chat's queue, 1 = next
+  }),
+  // The model's reasoning summary as it writes it: the app shows a one-line "Thinking: …".
+  z.object({ type: z.literal("thinking"), delta: z.string() }),
+  // Up to three short follow-ups the person might send next, right before `done`.
+  z.object({
+    type: z.literal("suggestions"),
+    items: z.array(z.string().max(80)).max(3),
+  }),
   // Memory changed during this reply: the app shows "Memory updated" with Undo (undo of an add is
   // DELETE /memories/:id; undo of a delete is POST /memories/:id/restore).
   z.object({
@@ -224,6 +239,8 @@ export const SendMessageSchema = z
     images: z.array(ImageSchema).max(3).default([]),
     files: z.array(FileSchema).max(1).default([]),
     thumbs: PhotosCardSchema.shape.thumbs.optional(),
+    // The client's own id for this send: a retried POST attaches to the same turn, never a second.
+    clientId: z.string().uuid().optional(),
   })
   .refine(
     (m) => m.text.length > 0 || m.images.length > 0 || m.files.length > 0,
