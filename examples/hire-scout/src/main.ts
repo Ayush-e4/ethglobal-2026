@@ -1,13 +1,15 @@
 // Hire Scout from outside Shikigami: discover it, get a quote, pay into escrow over x402, wait.
 //   HEDERA_PRIVATE_KEY=0x… pnpm --filter @example/hire-scout start -- --topic "ETH against BTC today"
 //   pnpm --filter @example/hire-scout dry-run      (discover + free quote only; sends nothing)
-// See README.md. Options: --topic <text>, --agent <url>, --ens <name>, --max <usdc>, --dry-run
+// See README.md. Options: --topic <text>, --agent <url>, --ens <name>, --max <usdc>, --dry-run,
+// --a2a (hire over A2A JSON-RPC + the a2a-x402 extension instead of the REST routes)
 import { MandateClient } from "@app/mandates";
 import { formatUsdc, parseUsdc } from "@app/shared";
 import { HederaIds } from "@app/x402";
 import { privateKeyToAccount } from "viem/accounts";
 import { DEFAULTS } from "./defaults";
 import { discover, endpointFromEns } from "./discover";
+import { a2aUrl, hireOverA2A } from "./hire-a2a";
 import { ensureMandate, payAndBook, waitForJob } from "./pay";
 import { getQuote } from "./quote";
 
@@ -34,6 +36,39 @@ log(
   `   skills: ${agent.card.skills.map((s) => s.id).join(", ")}   paid to Hedera account ${agent.payee}: ${hashscan}/account/${agent.payee}`,
 );
 if (agent.card.uaid) log(`   universal agent id: ${agent.card.uaid}`);
+
+// A2A mode: the same hire, entirely over POST /a2a (A2A JSON-RPC, paid with the a2a-x402 extension).
+if (args.includes("--a2a")) {
+  const url = a2aUrl(agent.card.url, base);
+  log(`   A2A endpoint: ${url}`);
+  const input = { topic };
+  if (dryRun) {
+    await hireOverA2A({ url, input, maxUnits, dryRun, log });
+    process.exit(0);
+  }
+  const key = process.env.HEDERA_PRIVATE_KEY;
+  if (!key || !/^0x[0-9a-fA-F]{64}$/.test(key))
+    throw new Error("set HEDERA_PRIVATE_KEY to your testnet ECDSA key (or use --dry-run)");
+  const account = privateKeyToAccount(key as `0x${string}`);
+  const ids = new HederaIds(DEFAULTS.mirrorUrl);
+  const ownerId = await ids.idOf(account.address);
+  await hireOverA2A({
+    url,
+    input,
+    maxUnits,
+    dryRun,
+    log,
+    pay: {
+      registry: new MandateClient(DEFAULTS.registryAddress),
+      ids,
+      account,
+      ownerId,
+      payee: await ids.evmAddress(agent.payee),
+      mandateFile: ".hire-scout-limit.json",
+    },
+  });
+  process.exit(0);
+}
 
 // 2. Quote (free).
 const offer = await getQuote(

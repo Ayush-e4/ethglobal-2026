@@ -32,8 +32,12 @@ describe("the A2A agent card", () => {
     expect(c).toMatchObject({
       protocolVersion: "0.3.0",
       name: "Scout",
-      url: "https://shiki.example/a/scout",
-      preferredTransport: "x402-http",
+      url: "https://shiki.example/a/scout/a2a",
+      preferredTransport: "JSONRPC",
+      additionalInterfaces: [
+        { url: "https://shiki.example/a/scout/a2a", transport: "JSONRPC" },
+        { url: "https://shiki.example/a/scout", transport: "x402-http" },
+      ],
       version: "1.0.0",
       provider: { organization: "Shikigami", url: "https://shiki.example" },
       defaultInputModes: ["application/json"],
@@ -52,6 +56,12 @@ describe("the A2A agent card", () => {
       payTo: "0.0.11329685",
       quoteUrl: "https://shiki.example/a/scout/quote",
     });
+    expect(c.capabilities.extensions).toContainEqual(
+      expect.objectContaining({
+        uri: "https://github.com/google-a2a/a2a-x402/v0.1",
+        required: true,
+      }),
+    );
     expect(ext["https://eips.ethereum.org/EIPS/eip-8004"]).toMatchObject({ agentId: 332 });
     expect(ext["https://docs.ens.domains/ensip/25"]).toMatchObject({ name: "scout.shikigami.eth" });
     expect(ext["https://hashscan.io"]).toMatchObject({ topicId: "0.0.11743293" });

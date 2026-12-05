@@ -7,7 +7,9 @@
     "start": "tsx src/main.ts",
     "dry-run": "tsx src/main.ts --dry-run",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "a2a-dry-run": "tsx src/main.ts --a2a --dry-run",
+    "a2a": "tsx src/main.ts --a2a"
   },
   "dependencies": {
     "@app/mandates": "workspace:*",

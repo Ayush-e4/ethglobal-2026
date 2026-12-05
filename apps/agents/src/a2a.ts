@@ -1,4 +1,5 @@
 import { type Form, formatUsdc, parseUsdc } from "@app/shared";
+import { X402_EXTENSION } from "./a2a-rpc/types";
 import { agentUaid } from "./uaid";
 
 export const A2A_VERSION = "0.3.0";
@@ -39,13 +40,14 @@ function examples(title: string, form?: Form) {
  * outside agents to discover this one. It is served in the same JSON as the ERC-8004 registration
  * file (their field names don't overlap), at /.well-known/agent-card.json.
  *
- * Honest about transport: the agent does its work over x402 REST (GET /quote, POST /book, GET
- * /jobs/:id, or GET /answer), not A2A's JSON-RPC, so `preferredTransport` is "x402-http" and the
- * interface is described in the x402 extension below.
+ * Transport: A2A JSON-RPC at POST {url}/a2a (a2a-rpc/), paid inside A2A with the a2a-x402
+ * extension (required). The x402 REST interface (GET /quote, POST /book, GET /jobs/:id, or GET
+ * /answer) stays, listed in `additionalInterfaces` and described by the x402.org extension.
  */
 export function a2aCard(f: CardFacts) {
   const url = slash(f.publicUrl);
   const origin = new URL(url).origin;
+  const rpc = `${url}/a2a`;
   const network = `hedera:${f.network ?? "testnet"}`;
   const fee = f.feeUsd ? parseUsdc(f.feeUsd.replace("$", "")) : undefined;
   const title = f.title ?? f.name;
@@ -78,6 +80,13 @@ export function a2aCard(f: CardFacts) {
           ? { answerUrl: `${url}/answer` }
           : { quoteUrl: `${url}/quote`, bookUrl: `${url}/book`, jobUrl: `${url}/jobs/{escrowId}` }),
       },
+    },
+    {
+      uri: X402_EXTENSION,
+      description:
+        "Payment inside A2A (a2a-x402 v0.1): message/send answers input-required with x402.payment.status payment-required and the terms; send them back signed with payment-submitted. Settled over x402 on Hedera into escrow.",
+      required: true,
+      params: { network, scheme: "exact", asset: "0.0.429274", transport: "JSONRPC" },
     },
     ...(f.agentId
       ? [
@@ -144,9 +153,12 @@ export function a2aCard(f: CardFacts) {
     protocolVersion: A2A_VERSION,
     name: f.name,
     description: f.description,
-    url,
-    preferredTransport: "x402-http",
-    additionalInterfaces: [{ url, transport: "x402-http" }],
+    url: rpc,
+    preferredTransport: "JSONRPC",
+    additionalInterfaces: [
+      { url: rpc, transport: "JSONRPC" },
+      { url, transport: "x402-http" },
+    ],
     provider: { organization: "Shikigami", url: origin },
     version: "1.0.0",
     documentationUrl: `${origin}/agents/${f.address}`,
