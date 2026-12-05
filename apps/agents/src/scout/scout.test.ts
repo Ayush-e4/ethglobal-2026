@@ -5,7 +5,7 @@ import type { JsonStore } from "../store";
 import { openAiLuna } from "./inference";
 import { Ledger, type StoredLine } from "./ledger";
 import { ScoutPayer } from "./payer";
-import { parsePlan, Researcher } from "./research";
+import { canBrief, parsePlan, Researcher } from "./research";
 import { scoutQuote, scoutSupplier, toScoutOffer } from "./supplier";
 
 const agent = privateKeyToAccount(generatePrivateKey());
@@ -226,5 +226,12 @@ describe("settings", () => {
     expect(c.booksTopicId).toBeUndefined();
     expect(c.network).toBe("testnet");
     expect(c.hires.map((h) => h.skill)).toEqual(["uniswap-price", "bank-check"]);
+  });
+
+  it("only offers a brief it has data for: tokens it can price, or an IFSC code", () => {
+    expect(canBrief("Uniswap Labs and the UNI token")).toBe(true);
+    expect(canBrief("branch HDFC0000240")).toBe(true);
+    expect(canBrief("open https://www.iana.org/help/example-domains")).toBe(false);
+    expect(canBrief("USDC and DAI")).toBe(false); // stablecoins against USDC: nothing to price
   });
 });

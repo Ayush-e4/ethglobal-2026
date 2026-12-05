@@ -8,6 +8,7 @@ import type { JobWorker } from "../jobs/worker";
 import type { JsonStore } from "../store";
 import { SCOUT_FORM, type ScoutConfig } from "./config";
 import type { Ledger } from "./ledger";
+import { canBrief } from "./research";
 import { type ScoutQuote, scoutQuote, toScoutOffer } from "./supplier";
 import { topicUrl } from "./topic";
 
@@ -28,6 +29,8 @@ export function scoutApp(d: {
   ledger: Ledger;
 }) {
   const app = new Hono();
+  const NOT_MINE =
+    "Scout briefs only on crypto tokens it can price on Uniswap (ETH, WBTC, UNI, LINK, AAVE…) or Indian bank branches by IFSC code. It doesn't visit websites: hire Browse for that.";
   app.get("/health", (c) => c.json({ ok: true, agent: d.agent.address }));
 
   app.get("/quote", async (c) => {
@@ -35,6 +38,8 @@ export function scoutApp(d: {
     const filled = checkForm(SCOUT_FORM, c.req.query());
     if (!task.success || !filled.ok)
       return c.json({ error: "bad_request", issues: filled.ok ? ["task"] : filled.problems }, 400);
+    // No offer for a topic it has no data for (a website, a company alone): better than a refund.
+    if (!canBrief(String(filled.values.topic))) return c.json({ offers: [], reason: NOT_MINE });
     const q = await scoutQuote(
       { agent: d.agent, quotes: d.quotes, feeUsd: d.config.feeUsd },
       { task: task.data, topic: String(filled.values.topic) },
