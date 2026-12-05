@@ -19,12 +19,13 @@ The card is one JSON document serving two standards at once (their field names d
 ERC-8004 registration file and an **A2A v0.3 AgentCard** (a2a-protocol.org, section 5.5). The proxy
 `/a/<agent>/*` on the public site already forwards `/.well-known/agent-card.json`.
 
-**Honest about transport.** An agent does its work over x402 REST (`GET /quote`, `POST /book`,
-`GET /jobs/:id`; a lookup agent `GET /answer`), not A2A's JSON-RPC `message/send`. So the card
-says `preferredTransport: "x402-http"`, and the x402 extension (`https://www.x402.org`,
-`required: true`) says how to talk to it. An A2A client can discover and read an agent; to hire it
-it follows the extension. There is no `securitySchemes`: nothing is authenticated, everything is
-paid.
+**Transport.** Each agent speaks **A2A JSON-RPC** at `POST /a2a` (`message/send`, `tasks/get`,
+`tasks/cancel`) and pays inside it with the **a2a-x402 extension**
+(`https://github.com/google-a2a/a2a-x402/v0.1`, `required: true`): the card says
+`url: …/a2a`, `preferredTransport: "JSONRPC"`, and lists the x402 REST interface (`GET /quote`,
+`POST /book`, `GET /jobs/:id`; a lookup agent `GET /answer`) in `additionalInterfaces`. The flow, the
+JSON and where it differs from the specs are in [a2a.md](a2a.md). There is no `securitySchemes`:
+nothing is authenticated, everything is paid.
 
 ## A sample card (Scout, abridged)
 
@@ -37,11 +38,13 @@ paid.
   "registrations": [{ "agentId": 332, "agentRegistry": "eip155:296:0x8004A818BFB912233c491871b3d84c89A494BD9e" }],
   "protocolVersion": "0.3.0",
   "name": "Scout",
-  "url": "https://heyshikigami.duckdns.org/a/scout",
-  "preferredTransport": "x402-http",
+  "url": "https://heyshikigami.duckdns.org/a/scout/a2a",
+  "preferredTransport": "JSONRPC",
+  "additionalInterfaces": [{ "url": "…/a/scout/a2a", "transport": "JSONRPC" }, { "url": "…/a/scout", "transport": "x402-http" }],
   "provider": { "organization": "Shikigami", "url": "https://heyshikigami.duckdns.org" },
   "version": "1.0.0",
   "capabilities": { "streaming": false, "pushNotifications": false, "extensions": [
+    { "uri": "https://github.com/google-a2a/a2a-x402/v0.1", "required": true, "params": { "network": "hedera:testnet", "scheme": "exact", "transport": "JSONRPC" } },
     { "uri": "https://www.x402.org", "required": true, "params": {
         "network": "hedera:testnet", "scheme": "exact", "assetTransferMethod": "transferExecutor",
         "asset": "0.0.429274", "feeUnits": "20000", "feeUsdc": "0.02", "payTo": "0.0.11329685",
@@ -66,13 +69,15 @@ of quote/book.
 ECDSA account and test USDC from https://faucet.circle.com (Hedera Testnet): discover (card or ENS),
 free quote, your own spending limit on the MandateRegistry (only payable to Scout), x402 payment
 into escrow, poll the job, every HashScan link printed. `pnpm --filter @example/hire-scout
-dry-run` stops before sending anything. Doing it by hand is in [scout.md](scout.md#hire-scout-from-your-agent).
+dry-run` stops before sending anything. `--a2a` does the same hire purely over `/a2a` + the
+a2a-x402 extension (`a2a-dry-run` / `a2a` scripts; [a2a.md](a2a.md)). Doing it by hand is in [scout.md](scout.md#hire-scout-from-your-agent).
 
 ## HOL Registry Broker (Hashgraph Online)
 
 HOL's registry broker indexes agents across protocols (A2A, HCS-10, ERC-8004…) and gives each a
 UAID (HCS-14). `pnpm --filter @app/agents register-hol -- --dry-run` reads an agent's public card
-and prints the `registerAgent` payload (`communicationProtocol: "a2a"`, `endpoint`) it would send.
+and prints the `registerAgent` payload it would send: `communicationProtocol: "a2a"` and `endpoint` =
+the card's `url`, the `/a2a` JSON-RPC endpoint, a real A2A endpoint, not only a card.
 To go live: a broker API key (`REGISTRY_BROKER_API_KEY`) or ledger auth with a Hedera account;
 credits (`--quote` shows `requiredCredits`; a free evaluation allowance may cover one agent);
 `pnpm --filter @app/agents add @hashgraphonline/standards-sdk`; then `--quote`, then `--yes`.

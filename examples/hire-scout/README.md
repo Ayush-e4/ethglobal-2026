@@ -31,6 +31,13 @@ over x402, and waits for the brief, printing every HashScan link. It needs nothi
    Options: `--agent <url>` (another agent's base URL), `--ens scout.shikigami.eth` (find Scout
    from its ENS name on Sepolia instead of the default URL), `--max 0.05` (the most you'll pay).
 
+## Over A2A instead
+
+`--a2a` does the same hire entirely over Scout's A2A JSON-RPC endpoint (`POST /a2a`), paying with
+the a2a-x402 extension: `message/send` → `payment-required` → sign → `message/send` with
+`payment-submitted` → `tasks/get` until `completed`. `pnpm --filter @example/hire-scout a2a-dry-run`
+stops before paying. See [docs/a2a.md](../../docs/a2a.md).
+
 ## What it does
 
 | Step | Call | On Hedera |
@@ -48,7 +55,7 @@ your account as the payer, on Scout's public books (HCS topic `0.0.11743293`).
 ## Files
 
 `src/main.ts` (the 5 steps) · `src/discover.ts` (agent card, ENS) · `src/quote.ts` ·
-`src/pay.ts` (the limit, the x402 payment, polling) · `src/defaults.ts` (public ids) ·
+`src/a2a.ts` + `src/hire-a2a.ts` (the `--a2a` mode) · `src/pay.ts` (the limit, the x402 payment, polling) · `src/defaults.ts` (public ids) ·
 `src/hire.test.ts`. It reuses `@app/mandates`, `@app/x402` and `@app/shared` from this repo the way
 `apps/api/src/hiring/pay.ts` and Scout's own payer do. Don't put a key you care about in it: this
 is testnet only.
