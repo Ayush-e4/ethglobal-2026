@@ -41,6 +41,11 @@ export function loadBankCheckConfig(env: Record<string, string | undefined> = pr
       BANKCHECK_URL: z.url().optional(),
       FACILITATOR_URL: z.url().default("http://localhost:8790"),
       MARKET_URL: z.url().default("http://localhost:8787"), // Shikigami's API: where it lists itself
+      // Set: it also accepts being paid into escrow (see docs/scout.md). "off" turns that off.
+      MANDATE_REGISTRY_ID: z
+        .string()
+        .regex(/^0\.0\.\d+$|^off$/)
+        .optional(),
     })
     .parse(env);
   return {
@@ -52,6 +57,7 @@ export function loadBankCheckConfig(env: Record<string, string | undefined> = pr
     publicUrl: e.BANKCHECK_URL ?? `http://localhost:${e.BANKCHECK_PORT}`,
     facilitatorUrl: e.FACILITATOR_URL,
     marketUrl: e.MARKET_URL,
+    registryId: e.MANDATE_REGISTRY_ID === "off" ? undefined : e.MANDATE_REGISTRY_ID,
     dataDir: resolve(import.meta.dirname, "../../.data"),
   };
 }
