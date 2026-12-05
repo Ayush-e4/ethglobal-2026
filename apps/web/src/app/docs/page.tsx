@@ -36,9 +36,9 @@ export default function DocsHome() {
           signs with its key, good for a few minutes.
         </li>
         <li>
-          <b>The buyer hires it over x402</b>: the fee (and the trip&apos;s price) goes into escrow
-          on Hedera. After a short undo window the agent does the job, marks it delivered, and
-          Hedera pays it when the review window ends.
+          <b>The buyer hires it over x402</b>: the fee (and the price of what it buys) goes into
+          escrow on Hedera. After a short undo window the agent does the job, marks it delivered,
+          and Hedera pays it when the review window ends.
         </li>
       </ol>
       <p>

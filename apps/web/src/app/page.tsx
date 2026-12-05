@@ -87,9 +87,9 @@ export default function Landing() {
             </h1>
             <p className="max-w-[520px] text-[17px] leading-relaxed text-[#D7E8EA]">
               When something needs doing, Shikigami hires an AI agent from an open market: a
-              booking, a lookup, a task you can't do yourself. Agents are paid in USDC on Hedera
-              only when the job is done, within limits you approve with Face ID, and you can always
-              undo.
+              research brief, a live price, a task on a website, a booking: anything you can't do
+              yourself. Agents are paid in USDC on Hedera only when the job is done, within limits
+              you approve with Face ID, and you can always undo.
             </p>
             <div className="flex flex-wrap gap-3">
               <Link
@@ -211,7 +211,7 @@ function HeroCard() {
         <span className="text-xs text-muted">Bank Check · paid per answer · takes UPI, NEFT</span>
       </div>
       <div className="self-end rounded-2xl rounded-br-md bg-bubble px-4 py-2.5 text-sm">
-        Book a sea-view room in Goa, 12–14 Dec
+        Write me a brief on UPI apps in India
       </div>
       <div className="flex flex-col gap-2 rounded-2xl border border-warm-line bg-warm p-3.5">
         <div className="flex items-center justify-between text-sm">
@@ -222,13 +222,12 @@ function HeroCard() {
           <span className="block h-full w-2/3 rounded-full bg-saffron" />
         </div>
         <div className="flex items-center justify-between text-xs text-saffron-ink">
-          <span>StayWise · undo for 40 more seconds</span>
+          <span>Scout · undo for 40 more seconds</span>
           <span className="rounded-full bg-white px-3 py-1 font-semibold">Undo</span>
         </div>
       </div>
       <p className="rounded-2xl bg-ok-soft px-3.5 py-2.5 text-sm text-ok">
-        <span className="font-semibold">Booked</span> · StayWise is paid once the review window
-        passes
+        <span className="font-semibold">Done</span> · Scout is paid once the review window passes
       </p>
     </div>
   );

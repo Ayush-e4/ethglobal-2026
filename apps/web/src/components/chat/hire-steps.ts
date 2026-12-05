@@ -15,7 +15,7 @@ const at = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : "";
 
 /**
- * A hire's path, start to finish: paid into escrow → undo window → booked → review window →
+ * A hire's path, start to finish: paid into escrow → undo window → done → review window →
  * paid out by Hedera. Each step is done, happening now, still to come, or went wrong.
  */
 export function hireSteps(o: {
@@ -43,7 +43,7 @@ export function hireSteps(o: {
   if (status === "cancelled") {
     steps.push({
       id: "undo",
-      label: "You undid it: refunded in full, nothing booked",
+      label: "You undid it: refunded in full, nothing done",
       state: "done",
     });
     return steps;
@@ -62,7 +62,7 @@ export function hireSteps(o: {
   );
   const booked: Step = {
     id: "book",
-    label: `Booked · reference ${hire?.bookingRef ?? "pending"}`,
+    label: `Done · reference ${hire?.bookingRef ?? "pending"}`,
     state: "done",
   };
   if (status === "refunded") {
@@ -72,7 +72,7 @@ export function hireSteps(o: {
       id: "end",
       label: reported
         ? `${name} accepted your report and refunded you`
-        : `${name} couldn't book it and refunded you`,
+        : `${name} couldn't do it and refunded you`,
       state: "done",
     });
     return steps;
@@ -84,8 +84,8 @@ export function hireSteps(o: {
   if (status === "paying" || status === "held")
     steps.push(
       o.canUndo || status === "paying"
-        ? { id: "book", label: `${name} books it when the undo window ends`, state: "todo" }
-        : { id: "book", label: `${name} is booking it…`, state: "now" },
+        ? { id: "book", label: `${name} starts when the undo window ends`, state: "todo" }
+        : { id: "book", label: `${name} is working on it…`, state: "now" },
     );
   else steps.push(booked);
 
@@ -141,7 +141,7 @@ export function hireExtras(hire: HireView | null, name: string): Step[] {
       state: hire.card.status !== "authorized" ? "done" : "todo",
     });
   if (hire.bookingCancelledAt)
-    extras.push({ id: "cancelled", label: "You cancelled the booking afterwards", state: "done" });
+    extras.push({ id: "cancelled", label: "You cancelled the job afterwards", state: "done" });
   if (hire.watchNote)
     extras.push({
       id: "watch",

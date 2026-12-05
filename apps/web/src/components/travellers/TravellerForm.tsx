@@ -7,9 +7,9 @@ const input =
   "h-10 min-w-0 rounded-[10px] border border-line-2 bg-white px-3 text-sm outline-none focus:border-teal";
 
 /**
- * A traveller's details: name, email (for the confirmation) and phone, which hotels need, and
- * for flights the date of birth and gender as on the ID. Saves a new traveller, or changes
- * `editing`. They stay on the account; a booking sends them only to the agent hired for it.
+ * A person's details: name, email (for the confirmation) and phone, and for agents that need it
+ * the date of birth and gender as on an ID. Saves a new person, or changes
+ * `editing`. They stay on the account; a job sends them only to the agent hired for it.
  */
 export function TravellerForm({
   editing,
@@ -104,7 +104,9 @@ export function TravellerForm({
         />
       </div>
       <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1 text-xs text-ink-3">For flights, as on the ID (optional)</legend>
+        <legend className="mb-1 text-xs text-ink-3">
+          Only if an agent needs it, as on an ID (optional)
+        </legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <input
             className={input}
@@ -136,7 +138,7 @@ export function TravellerForm({
           disabled={busy}
           className="flex min-h-10 items-center rounded-xl bg-teal px-4 font-semibold text-white disabled:opacity-60"
         >
-          {busy ? "Saving…" : editing ? "Save changes" : "Save traveller"}
+          {busy ? "Saving…" : editing ? "Save changes" : "Save person"}
         </button>
         {onCancel && (
           <button

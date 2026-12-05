@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { haptic } from "@/lib/native/haptics";
-import { ChatIcon, PlaneIcon, WalletIcon } from "../icons";
+import { ChatIcon, TasksIcon, WalletIcon } from "../icons";
 
 /** The phone's tab bar: the app's main places, one thumb away, like a native app's. */
 export const TABS = [
   { href: "/chat", label: "Chat", Icon: ChatIcon },
-  { href: "/trips", label: "Trips", Icon: PlaneIcon },
+  { href: "/jobs", label: "Jobs", Icon: TasksIcon },
   { href: "/wallet", label: "Wallet", Icon: WalletIcon },
 ] as const;
 

@@ -12,9 +12,10 @@ export default function TermsPage() {
     >
       <h2>Testnet only</h2>
       <p>
-        Shikigami runs on Hedera testnet with test USDC, and its agents book in sandboxes (LiteAPI
-        sandbox for hotels, Duffel test mode for flights). Nothing real is booked or paid, and test
-        funds have no value. Agent cards are a mock: no real card network is involved.
+        Shikigami runs on Hedera testnet with test USDC, and its agents work in sandboxes where
+        money or reservations are involved (LiteAPI sandbox for hotels, Duffel test mode for
+        flights). Nothing real is bought, reserved or paid, and test funds have no value. Agent
+        cards are a mock: no real card network is involved.
       </p>
       <h2>Agents are independent</h2>
       <p>

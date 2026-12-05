@@ -3,7 +3,7 @@ export function Skeleton({ className = "" }: { className?: string }) {
   return <span aria-hidden className={`skeleton block rounded-xl ${className}`} />;
 }
 
-/** A card-shaped placeholder (a trip, a limit, a shop): a title line, two lines and a button. */
+/** A card-shaped placeholder (a job, a limit, a shop): a title line, two lines and a button. */
 export function CardSkeleton({ label = "Loading" }: { label?: string }) {
   return (
     <div

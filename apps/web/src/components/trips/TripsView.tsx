@@ -9,7 +9,7 @@ import { LoadError, ToChat } from "../LoadError";
 import { CardSkeleton } from "../Skeleton";
 import { TripCard } from "./TripCard";
 
-/** A trip is one chat: its flight and stay together, the newest trip first. */
+/** Jobs grouped by the chat they were asked for in, the newest chat first. */
 function byTrip(trips: Trip[]) {
   const groups = new Map<string, { chatId: string; title: string; trips: Trip[] }>();
   for (const t of trips) {
@@ -20,13 +20,13 @@ function byTrip(trips: Trip[]) {
   return [...groups.values()];
 }
 const LIVE: Trip["status"][] = ["delivered", "released", "disputed"];
-/** "2 bookings · 1 booked" */
+/** "2 jobs · 1 done" */
 function summary(trips: Trip[]) {
   const booked = trips.filter((t) => LIVE.includes(t.status) && !t.bookingCancelledAt).length;
-  return `${trips.length} booking${trips.length === 1 ? "" : "s"}${booked ? ` · ${booked} booked` : ""}`;
+  return `${trips.length} job${trips.length === 1 ? "" : "s"}${booked ? ` · ${booked} done` : ""}`;
 }
 
-/** Every booking you've made, grouped by trip (the chat it was planned in), newest first. */
+/** Every job you've hired an agent for, grouped by the chat it came from, newest first. */
 export function TripsView() {
   const [trips, setTrips] = useState<Trip[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export function TripsView() {
     setError(null);
     return api<Trip[]>("/trips")
       .then(setTrips)
-      .catch((err) => setError(friendly(err, "Couldn't load your trips.")));
+      .catch((err) => setError(friendly(err, "Couldn't load your jobs.")));
   }, []);
   useEffect(() => {
     void load();
@@ -49,31 +49,31 @@ export function TripsView() {
       className="mx-auto flex w-full max-w-[800px] flex-col gap-6 px-4 pt-6 pb-14 sm:px-6 sm:pt-8"
     >
       <div className="flex flex-col gap-2">
-        <h1 className="text-[28px] font-bold tracking-tight sm:text-[32px]">Trips</h1>
+        <h1 className="text-[28px] font-bold tracking-tight sm:text-[32px]">Your jobs</h1>
         <p className="text-[15px] leading-relaxed text-ink-3">
-          Everything agents booked for you. Each one has a receipt anyone can check: the fee's
-          escrow on Hedera, and its records on the market's public topic (HCS).
+          Everything agents did for you. Each one has a receipt anyone can check: the fee's escrow
+          on Hedera, and its records on the market's public topic (HCS).
         </p>
       </div>
       {!trips ? (
         error ? (
-          <LoadError title="Couldn't load your trips" error={error} onRetry={load}>
+          <LoadError title="Couldn't load your jobs" error={error} onRetry={load}>
             <ToChat />
           </LoadError>
         ) : (
           <div className="flex flex-col gap-3">
-            <CardSkeleton label="Loading your trips" />
-            <CardSkeleton label="Loading your trips" />
+            <CardSkeleton label="Loading your jobs" />
+            <CardSkeleton label="Loading your jobs" />
           </div>
         )
       ) : trips.length === 0 ? (
         <section className="flex flex-col items-start gap-3 rounded-2xl border border-line p-5 text-sm text-ink-3">
-          Nothing booked yet.
+          No jobs yet.
           <Link
             href="/chat"
             className="flex min-h-10 items-center rounded-xl bg-teal px-4 font-semibold text-white"
           >
-            Plan a trip
+            Ask for something
           </Link>
         </section>
       ) : (

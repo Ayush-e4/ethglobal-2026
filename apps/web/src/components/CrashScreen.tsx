@@ -31,7 +31,7 @@ export function CrashScreen({
     <main className="flex min-h-[60dvh] flex-col items-center justify-center px-4">
       <LoadError
         title="This screen hit a problem"
-        error={`${said || OUR_SIDE} Your payments and bookings are safe: they're kept on our server, not on this screen.`}
+        error={`${said || OUR_SIDE} Your payments and jobs are safe: they're kept on our server, not on this screen.`}
         onRetry={retry}
       >
         <Link href={home} replace className={quietButton}>

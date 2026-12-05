@@ -4,15 +4,15 @@ import { useState } from "react";
 import { ApiError, api, type HireView } from "@/lib/api";
 
 const REASONS = [
-  ["not_found", "They can't find my booking"],
-  ["wrong_details", "Wrong dates, room or guest"],
+  ["not_found", "They can't find my job"],
+  ["wrong_details", "Wrong details or result"],
   ["other", "Something else"],
 ] as const;
 
 /**
- * Report a problem with a booking, while its review window is open: the fee freezes on Hedera
+ * Report a problem with a job, while its review window is open: the fee freezes on Hedera
  * (the agent isn't paid while it sorts it out), the report goes on the agent's public record, and
- * our agents settle it by cancelling the booking and refunding the fee.
+ * our agents settle it by cancelling the job and refunding the fee.
  */
 export function ReportProblem({
   path,

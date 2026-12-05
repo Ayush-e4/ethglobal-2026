@@ -33,7 +33,7 @@ export interface HireView {
   title: string;
   agentName: string;
   feeUnits: string;
-  priceUnits: string | null; // the trip price in the same escrow (testnet scale: 1 unit = ₹1)
+  priceUnits: string | null; // the price of the thing bought, in the same escrow (testnet scale: 1 unit = ₹1)
   card: {
     last4: string;
     brand: string;
@@ -82,10 +82,10 @@ export interface ApprovalView {
   hasShot: boolean; // GET /chats/:id/hires/:hireId/approvals/:id/shot
 }
 
-/** GET /trips: a booking, with the chat it was made in. */
+/** GET /trips: a job, with the chat it was made in. */
 export type Trip = HireView & { chatTitle: string };
 
-/** GET /receipts/:id: a booking's public proof. */
+/** GET /receipts/:id: a job's public proof. */
 export interface Receipt {
   title: string;
   agentName: string;

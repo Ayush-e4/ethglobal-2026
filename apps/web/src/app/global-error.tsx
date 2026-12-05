@@ -35,8 +35,8 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
         <main style={{ maxWidth: 400, textAlign: "center" }}>
           <h1 style={{ fontSize: 20, margin: "0 0 8px" }}>Shikigami hit a problem</h1>
           <p style={{ color: "#4f5a63", margin: "0 0 20px" }}>
-            Something went wrong on our side. Your payments and bookings are safe: they&apos;re kept
-            on our server, not on this screen.
+            Something went wrong on our side. Your payments and jobs are safe: they&apos;re kept on
+            our server, not on this screen.
           </p>
           <div style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
             <button
