@@ -30,3 +30,6 @@ packages/contracts/broadcast/
 !.vscode/extensions.json
 .idea/
 .claude/
+
+# ENS registration state (the commit secret between commit and reveal)
+packages/ens/.data/
