@@ -1,9 +1,20 @@
 # Feedback on building with Uniswap
 
-We built **Uniswap Price**, a pay-per-lookup agent in Shikigami's market
-(`apps/agents/src/lookups/uniswap.ts`): "price of token X in token Y, and the route". Another agent,
-Scout, buys it for its research briefs. Honest notes, from reading the docs and writing the code
-(we did not run it against mainnet in this build: tests use a fake quoter).
+We built two agents on Uniswap in Shikigami's market, both live on the deployed app:
+
+- **Uniswap Price**, a pay-per-lookup agent (`apps/agents/src/lookups/uniswap.ts`): "price of
+  token X in token Y, and the route", 0.002 USDC an answer. Scout buys it for its research briefs,
+  and the assistant asks it instead of searching the web ("What's 1 LINK worth in USDC on Uniswap
+  right now?" in the app). It quotes Ethereum mainnet.
+- **Uniswap Swap** (`apps/agents/src/swap`, [docs/swap.md](docs/swap.md)), which does a real swap
+  on Ethereum Sepolia from its own wallet, paid for in USDC held in escrow on Hedera, and delivers
+  the transaction hash. A swap it made:
+  [0x848be15b…dcfb](https://sepolia.etherscan.io/tx/0x848be15b3aefa1d11fd49ba733def9018a3924d19b600fa7ee1a2f785cdadcfb)
+  (SwapRouter02 `multicall`, 0.0002 ETH).
+
+Honest notes from building both.
+
+## Uniswap Price
 
 **What we used.** Uniswap v3 `QuoterV2` on Ethereum mainnet
 (`0x61fFE014bA17989E743c5F6cB21bF9697530B21e`), `quoteExactInputSingle` for each fee tier
@@ -35,9 +46,35 @@ over a public RPC with viem. No API key, no SDK.
   pool-key interface (hooks, tick spacing) is a bigger step than v3's `fee`, and we did not have
   the time.
 
+## Uniswap Swap
+
+**What we used.** On Sepolia: `QuoterV2` for the best of the 0.05%, 0.3% and 1% WETH pools,
+then `SwapRouter02.multicall(deadline, [exactInputSingle])` with ETH as `value`, a 3% floor as
+`amountOutMinimum`, and the buyer as `recipient`. viem, no key, no SDK.
+
+**Easy**
+- The official deployments page lists every Sepolia address, and each one had code where it said.
+- `multicall(deadline, …)` gives a deadline without the Universal Router's command encoding, and
+  paying with ETH as `value` needs no WETH wrap or approval.
+- `simulateContract` before sending catches a swap that would revert (moved price, bad pool), so
+  we never pay gas for a failure and can refund the buyer at once.
+
+**Hard or surprising**
+- **Testnet prices are not prices.** Sepolia's WETH/USDC pool quoted about 46,700 USDC per ETH.
+  Fine for proving the flow, but a demo has to say so, and nothing in the docs warns you.
+- **Which testnet?** Unichain Sepolia has the v3 contracts, but the pool we tried quoted dust and
+  we found no Circle USDC there. We had to probe pools by hand to choose Sepolia.
+- **The Trading API lists Sepolia but needs a key**, and returns Universal Router calldata. For an
+  agent that should run with no account, the raw contracts were the only keyless route.
+- **When is a swap over?** A sent swap may still land after a receipt wait times out. To never
+  refund a swap that then lands, we wait until the router deadline (plus a margin) before counting
+  it as lost. Some guidance on "deadline as the end of uncertainty" for agents would help.
+- Per-chain addresses differ (QuoterV2, SwapRouter02, WETH9), so each chain is a config block.
+
 **Wish list**: an official "quote best route" read endpoint that needs no key (the Trading API
-needs one), a published token list in the contracts docs, and a viem/TypeScript example for the
-non-view quoter calls.
+needs one), a published token list in the contracts docs, a viem/TypeScript example for the
+non-view quoter calls, and a testnet with pools priced close to mainnet (or a note on which one
+to use).
 
 ## Round two: Uniswap Swap (a real swap, sold through escrow)
 
