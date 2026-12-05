@@ -1,24 +1,10 @@
 import { hashscanTx, rupeesOf, usdc } from "@/lib/api";
+import { moneyLine, TONE_CLASS } from "@/lib/money";
 import type { Status } from "./hire-steps";
 
 /** Exact test USDC, trailing zeros dropped: 42333 → "0.042333". */
 const exact = (units: bigint) =>
   (Number(units) / 1e6).toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
-
-/** Where the money is now, by the hire's status. */
-const WHERE: Record<Status, (name: string) => [string, string]> = {
-  paying: () => ["Paying into escrow on Hedera…", "text-saffron-ink"],
-  held: (n) => [`Held in escrow on Hedera, not paid to ${n} yet`, "text-teal"],
-  delivered: (n) => [
-    `Held in escrow on Hedera until the review ends, then paid to ${n}`,
-    "text-teal",
-  ],
-  released: (n) => [`Paid out to ${n} by Hedera`, "text-ok"],
-  cancelled: () => ["Undone: refunded to your wallet in full", "text-ink-3"],
-  refunded: () => ["Refunded to your wallet", "text-ink-3"],
-  failed: () => ["Didn't go through", "text-bad"],
-  disputed: () => ["Frozen in escrow on Hedera while your report is sorted out", "text-bad"],
-};
 
 /**
  * The payment, as a receipt: what was paid (price + the agent's fee, at testnet scale),
@@ -31,9 +17,10 @@ export function PaymentReceipt(p: {
   payTx: string | null;
   status: Status;
   name: string;
+  undo?: boolean; // the undo window is open
 }) {
   const total = BigInt(p.feeUnits) + BigInt(p.priceUnits ?? "0");
-  const [where, tone] = WHERE[p.status](p.name);
+  const [where, tone] = moneyLine(p.status, p.name, { undo: p.undo });
   const link = "font-semibold text-teal underline underline-offset-2";
   return (
     <section
@@ -49,11 +36,11 @@ export function PaymentReceipt(p: {
         {usdc(p.feeUnits)} USDC {p.name}&apos;s fee
         {p.priceUnits ? " · testnet scale, ₹1 = 0.000001 USDC" : ""}
       </span>
-      <span className={`font-semibold ${tone}`}>{where}</span>
+      <span className={`font-semibold ${TONE_CLASS[tone]}`}>{where}</span>
       {p.payTx && (
         <span className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5">
           <a className={link} href={hashscanTx(p.payTx)} target="_blank" rel="noreferrer">
-            View on HashScan ↗
+            See it on Hedera ↗
           </a>
         </span>
       )}
