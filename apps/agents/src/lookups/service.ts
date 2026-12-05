@@ -76,7 +76,7 @@ async function startLookupAgent(
     escrow,
     ...how,
   });
-  const identity = agentIdentity({ ...config, agent, ens: ensNameOf(config.name) });
+  const identity = agentIdentity({ ...config, agent, ens: ensNameOf(config.name), form: how.form });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   identity.routes(app);
   return { app, agent };

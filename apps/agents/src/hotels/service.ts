@@ -58,7 +58,12 @@ export async function startHotelAgent(config: HotelAgentConfig) {
   });
   worker.resume();
   watcher?.start();
-  const identity = agentIdentity({ ...config, agent, ens: ensNameOf(config.name) });
+  const identity = agentIdentity({
+    ...config,
+    agent,
+    ens: ensNameOf(config.name),
+    form: HOTEL_FORM,
+  });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   const app = hotelAgentApp({ config, registry, lite, agent, quotes, jobs, worker, watcher });
   identity.routes(app);

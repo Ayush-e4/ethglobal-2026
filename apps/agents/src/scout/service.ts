@@ -142,7 +142,7 @@ export async function startScout(config: ScoutConfig) {
   setInterval(() => void subs.sweep(), 60_000).unref(); // late deliveries, refunds, reclaims
   void subs.sweep();
   void ledger.publishPending();
-  const identity = agentIdentity({ ...config, agent });
+  const identity = agentIdentity({ ...config, agent, form: SCOUT_FORM });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   const app = scoutApp({ config, registry, agent, quotes, jobs, worker, ledger });
   identity.routes(app);

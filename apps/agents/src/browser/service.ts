@@ -81,7 +81,7 @@ export async function startBrowse(config: BrowseConfig) {
   });
   worker.resume();
   setInterval(() => logs.sweep(), 5 * 60_000).unref();
-  const identity = agentIdentity({ ...config, agent });
+  const identity = agentIdentity({ ...config, agent, form: BROWSE_FORM });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   const app = browseApp({
     config,

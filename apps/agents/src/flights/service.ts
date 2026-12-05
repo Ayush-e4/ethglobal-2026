@@ -50,7 +50,12 @@ export async function startFlightAgent(config: FlightAgentConfig) {
     ens: ensNameOf(config.name),
   });
   worker.resume();
-  const identity = agentIdentity({ ...config, agent, ens: ensNameOf(config.name) });
+  const identity = agentIdentity({
+    ...config,
+    agent,
+    ens: ensNameOf(config.name),
+    form: FLIGHT_FORM,
+  });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   const app = flightAgentApp({ config, registry, duffel, agent, quotes, jobs, worker });
   identity.routes(app);
