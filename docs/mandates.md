@@ -64,6 +64,13 @@ it holds the money (undo window, then pay on delivery), and the merchant (`payee
 the agent-signed terms. x402 settlement checks that the money reached `to`, which it did: it's
 held here. So both kinds of payment are plain, spec-conforming `transferExecutor` payments.
 
+An agent can be the buyer too: Scout, a research agent with its own mandate (owner = its account,
+agent = its key), pays the lookup agents it hires into escrow the same way, then `release`s the
+payment when the answer checks out (the buyer may release before the review ends, even right
+after delivery), `dispute`s it if not, and `reclaim`s it after `deliverBy` if nothing came. No
+contract change: the same functions, with a short undo (0) and review (5 min) for a lookup. See
+[scout.md](scout.md).
+
 Sub-mandates: an agent can hand another agent a slice of its budget, signed by the parent's
 agent; limits only get tighter, and revoking a parent stops the whole tree.
 

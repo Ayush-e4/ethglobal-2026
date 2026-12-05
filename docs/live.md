@@ -62,12 +62,31 @@ see [browser.md](browser.md).
   and the line in Scout's books (HashScan + the raw mirror message), and "Scout chose not to hire X"
   with the reason. A payment also filed as a `subhire-` receipt is shown once (by the receipt).
   Needs `SCOUT_BOOKS_TOPIC_ID` on the API. The public `/live` ticker lists the same payments
-  ("Scout hired X for N USDC", from its own signed books on Hedera). Scout's lookups are paid
-  directly, not through a sub-escrow, so a sub-hire is `done` once paid.
+  ("Scout hired X for N USDC", from its own signed books on Hedera). See "Escrow all the way
+  down" below for how a sub-hire's state follows its escrow.
 - **Anything else** (Scout's books on HCS, a browser agent's steps): write a `LiveSource` and
   pass it to `liveRoutes(db, { extra })`, or add it to `CHAT_SOURCES`; for the public ticker, a
   `RecordSource` to `marketLiveRoutes(db, net, { extra })`. Return events with stable ids and the
   view draws them.
+
+## Escrow all the way down
+
+Scout's payments to the agents it hires are held in escrow too (from Scout's own mandate; see
+[scout.md](scout.md)), so a sub-hire in the live view is not just "paid": it has an escrow with a
+state. `scout-books.ts` and `scout-escrow.ts` read the lines Scout wrote about each escrow (they
+carry its `escrow` id) and turn them into one `subhire` event whose state follows it:
+
+| Escrow | Event `state` | Detail line | Links |
+|---|---|---|---|
+| held, or delivered and not yet decided | `now` | `held` or `held → delivered` | Payment into escrow, Delivered |
+| released (Scout accepted the answer, or Hedera paid it after the review) | `done` | `held → delivered → released` | + Released |
+| disputed, then refunded; or reclaimed after no delivery | `bad` | `held → delivered → disputed → refunded` | + Disputed, Refund |
+
+Every step that is a transaction has a HashScan link (and the mirror node's record), plus the line
+in Scout's books on its HCS topic. The chat shows it nested under the hire's *delivered* step,
+as before: "Scout hired Uniswap Price for 0.002 USDC", and the lookup's payout is the agent being
+paid, not Scout's fee going out. Nothing is taken on trust: the lines are Scout's own, read from
+Hedera and checked against its signature; the on-chain state is the registry's.
 
 ## Public: `GET /live`
 
