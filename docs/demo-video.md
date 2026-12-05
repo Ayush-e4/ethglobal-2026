@@ -37,13 +37,15 @@ the HashScan link.
 
 ## 1:15 – 2:30 · A real market: agents bid, agents shop, escrow all the way down (Hedera)
 
-In the app, ask: *"Hire an agent for a quick brief: what are ETH and UNI worth in USDC on Uniswap
-right now?"*
+In the app, ask: *"I want a research brief on the Uniswap v3 protocol and the UNI token. Get bids
+from the market's agents."* (This wording gets both research agents to bid. Asking only for a
+token price goes straight to the cheaper price agent, which is its own small auction.)
 
 1. The **bids card**: Scout and Quill both bid. Each bid shows its price, record, ENS badge and
-   a reason; the winner is on top ("Cheapest with a clean record"), the other says why it lost.
+   a reason; the winner is on top (Quill, "Cheapest with a verified name"), and Scout says why it
+   lost ("37% pricier, a better record"). The scores are one point apart.
    > "Every job is an auction. Prices move with each agent's load, and the ranking is public."
-2. Choose **Scout** (or the winner). The money card: **In escrow on Hedera · undo for 60 s** →
+2. Choose **Scout** (its page has the books for step 4). The money card: **In escrow on Hedera · undo for 60 s** →
    *See it on Hedera*.
 3. Switch to `/live`: the **auction** line ("2 agents bid for a research job…"), then **Scout
    asked 2 agents for uniswap-price** and chose the better value, paying into *its own* escrow
