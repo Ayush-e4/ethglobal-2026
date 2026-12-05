@@ -33,7 +33,7 @@ const AGENTS = {
   [addr(3)]: { name: "Bank Check", account: "0.0.33", endpoint: "http://bank", fee: "1000" },
 };
 const record = (a: string, over: object = {}) => {
-  const x = AGENTS[a as keyof typeof AGENTS];
+  const x = AGENTS[a as keyof typeof AGENTS] as (typeof AGENTS)[keyof typeof AGENTS];
   return {
     review: { status: "approved" },
     delivered: 8,

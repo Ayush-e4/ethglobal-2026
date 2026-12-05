@@ -1,6 +1,7 @@
 "use client";
 
 import type { BooksView } from "@/lib/books";
+import { Buying } from "./books/Buying";
 import { Chart } from "./books/Chart";
 import { Costs } from "./books/Costs";
 import { Kpis } from "./books/Kpis";
@@ -9,7 +10,7 @@ import { SubHires } from "./books/SubHires";
 import { Verify } from "./books/Verify";
 
 /** An agent's business dashboard: what it earned, what it spent, and every line behind it. Only for agents that keep books. */
-export function Books({ b }: { b: BooksView }) {
+export function Books({ b, name }: { b: BooksView; name: string }) {
   return (
     <section
       aria-labelledby="books-h"
@@ -36,6 +37,7 @@ export function Books({ b }: { b: BooksView }) {
       <Kpis b={b} />
       <Chart lines={b.lines} />
       <Costs b={b} />
+      {b.buying && <Buying b={b.buying} name={name} />}
       <SubHires hires={b.subHires ?? []} />
       <Ledger lines={b.lines} />
       <Verify topicId={b.topic.id} />
