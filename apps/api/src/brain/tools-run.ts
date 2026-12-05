@@ -15,6 +15,8 @@ export interface Outcome {
 
 const NO_SPEND_AFTER_READING =
   "Not done: this reply read the web, a file or a connected tool, and paying an agent waits for the user's own go-ahead. Ask them to confirm in their next message.";
+const CHOOSE_FIRST =
+  "Not hired: these bids were only just shown, and the person has not chosen one. Show the bids, say which ranks first and why in one sentence, and end your reply. Hire only after their next message picks a bid.";
 const MARKET = new Set([
   "find_agents",
   "agent_input",
@@ -79,6 +81,9 @@ export async function callTool(
   if (MARKET.has(name)) {
     if ((name === "hire" || name === "ask_agent") && t.readWeb)
       return { result: NO_SPEND_AFTER_READING, isError: true };
+    // Bids asked for in this reply can't be hired in it: the person chooses first, in their words.
+    if (name === "hire" && t.quoted) return { result: CHOOSE_FIRST, isError: true };
+    if (name === "get_quotes") t.quoted = true;
     const out = await runTool(d.market, { user: t.user, chatId: t.chatId }, name, args);
     t.untrusted = true; // what an agent says is third-party text
     return out;

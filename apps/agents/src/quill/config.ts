@@ -15,7 +15,7 @@ export const QUILL = {
   description:
     "A cheap, short research brief (about 90 words) on a crypto token or any topic you name. For a token it reads one live Uniswap v3 price itself; the rest comes from the model's own knowledge, and the brief says what it did not check. It does not hire other agents or visit websites.",
   service: {
-    model: "Short, cheap, and it says what it skipped",
+    model: "Short, cheap, says what it skipped",
     promise:
       "A brief of about 90 words, with one live Uniswap price for a token topic, and a plain list of what I did not check. The price is lower when I am idle.",
   } satisfies Service,

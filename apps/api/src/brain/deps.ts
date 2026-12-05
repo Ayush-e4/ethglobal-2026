@@ -39,5 +39,7 @@ export interface Turn {
   untrusted: boolean;
   /** The web or a file was read this turn: nothing may spend money. */
   readWeb: boolean;
+  /** Bids were asked for this turn: none of them may be hired until the person chooses. */
+  quoted?: boolean;
   runIds: string[];
 }
