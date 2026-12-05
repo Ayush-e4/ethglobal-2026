@@ -130,6 +130,13 @@ describe("GET /market/agents/:address/books", () => {
     expect(b.totals).toMatchObject({ costUnits: "400", marginUnits: "39600" });
     expect(b.totals.costByCategory.agent).toBe("0");
     expect(b.reconciliation.ok).toBe(true);
+    expect(b.subHires).toHaveLength(1);
+    expect(b.subHires[0]).toMatchObject({
+      escrow: E,
+      amountUnits: "2000",
+      steps: ["held", "refunded"],
+      tone: "bad",
+    });
     expect(b.lines.find((l) => l.id === "credit-eeee")).toMatchObject({
       kind: "credit",
       escrow: E,
@@ -157,5 +164,34 @@ describe("GET /market/agents/:address/books", () => {
       }),
     );
     expect((await down.request(`/market/agents/${scout.address}/books`)).status).toBe(502);
+  });
+
+  it("groups a sub-hire's escrow steps: held, delivered, released, with a HashScan link for each", async () => {
+    const E = `0x${"dd".repeat(32)}` as const;
+    const extra = [];
+    for (const l of [
+      { id: "agent-dddd", kind: "cost" as const, tx: "0.0.1@1.2", at: 1_800_000_010 },
+      { id: "dec-dddd-delivered", kind: "decision" as const, tx: "0.0.1@1.3" },
+      { id: "dec-dddd-released", kind: "decision" as const, tx: "0.0.1@1.4" },
+    ]) {
+      const { record, signature } = await signBooksLine(scout, {
+        ...base,
+        category: "agent" as const,
+        amountUnits: "2000",
+        escrow: E,
+        ...l,
+      });
+      extra.push(booksMessage(record, signature));
+    }
+    const res = await app(await topicWith(extra)).request(`/market/agents/${scout.address}/books`);
+    const b = (await res.json()) as ReturnType<typeof booksView>;
+    const hire = b.subHires.find((h) => h.escrow === E);
+    expect(hire).toMatchObject({ steps: ["held", "delivered", "released"], tone: "done" });
+    expect(hire?.proofs.map((p) => p.label)).toEqual([
+      "Payment into escrow",
+      "Delivered",
+      "Released",
+    ]);
+    expect(hire?.proofs[0]?.url).toBe("https://hashscan.io/testnet/transaction/0.0.1@1.2");
   });
 });

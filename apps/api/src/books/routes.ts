@@ -2,6 +2,7 @@ import { type Books, summarize } from "@app/records";
 import { Hono } from "hono";
 import { isAddress } from "viem";
 import type { BooksLine, BooksReader } from "./reader";
+import { subHires } from "./subhires";
 
 export interface BooksConfig {
   reader: BooksReader;
@@ -68,6 +69,7 @@ export function booksView(
     topic: { id: c.reader.topicId, hashscan: `${c.hashscanUrl}/topic/${c.reader.topicId}` },
     totals: { ...totals, outsideRevenueUnits: outside.toString() },
     revenueByPayer,
+    subHires: subHires(read.lines, c.hashscanUrl),
     reconciliation: {
       lines: read.lines.length,
       moneyLines: money.length,
