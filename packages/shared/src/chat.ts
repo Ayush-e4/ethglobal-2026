@@ -153,6 +153,25 @@ export const AnswerCardSchema = z.object({
   sealed: z.enum(["verified", "unverified"]).optional(), // asked sealed to the agent's key
 });
 
+/**
+ * Files the assistant made by running code (a chart, a CSV): a download link each, on this app's
+ * own origin (`/api/code-files/...`). The code's sandbox expires about 20 minutes after it last
+ * ran, and its files with it (the link then says so).
+ */
+export const FilesCardSchema = z.object({
+  type: z.literal("files"),
+  files: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(120),
+        url: z.string().regex(/^\/api\/code-files\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/),
+      }),
+    )
+    .min(1)
+    .max(6),
+  expiresAt: z.string().optional(), // ISO: about when the links stop working
+});
+
 export const CardSchema = z.discriminatedUnion("type", [
   AgentsCardSchema,
   OptionsCardSchema,
@@ -163,6 +182,7 @@ export const CardSchema = z.discriminatedUnion("type", [
   SourcesCardSchema,
   PhotosCardSchema,
   AnswerCardSchema,
+  FilesCardSchema,
 ]);
 export type Card = z.infer<typeof CardSchema>;
 
