@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { haptic } from "@/lib/native/haptics";
-import { ChatIcon, TasksIcon, WalletIcon } from "../icons";
+import { ChatIcon, MarketIcon, TasksIcon, WalletIcon } from "../icons";
+import { MarketDot } from "./MarketDot";
 
 /** The phone's tab bar: the app's main places, one thumb away, like a native app's. */
 export const TABS = [
   { href: "/chat", label: "Chat", Icon: ChatIcon },
   { href: "/jobs", label: "Jobs", Icon: TasksIcon },
+  { href: "/agents", label: "Market", Icon: MarketIcon },
   { href: "/wallet", label: "Wallet", Icon: WalletIcon },
 ] as const;
 
@@ -55,6 +57,7 @@ export function TabBar() {
                 <span className="flex h-7 w-12 items-center justify-center">
                   <Icon size={21} strokeWidth={here ? 2.2 : 1.8} />
                 </span>
+                {href === "/agents" && <MarketDot compact />}
                 {label}
               </Link>
             </li>

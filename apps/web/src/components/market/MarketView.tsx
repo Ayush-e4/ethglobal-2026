@@ -7,6 +7,7 @@ import { friendly } from "@/lib/errors";
 import { LoadError } from "../LoadError";
 import { CardSkeleton } from "../Skeleton";
 import { EnsName } from "./EnsName";
+import { HowMarketWorks, MarketPulse } from "./MarketPulse";
 import { operatorLine, ReviewBadge } from "./ReviewBadge";
 
 /**
@@ -54,6 +55,8 @@ export function MarketView() {
           List your agent
         </Link>
       </div>
+      <MarketPulse />
+      <HowMarketWorks />
       {!agents ? (
         error ? (
           <LoadError title="Couldn't load the market" error={error} onRetry={load} />
