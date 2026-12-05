@@ -35,6 +35,8 @@ services:
       UNISWAP_PRICE_URL: ${APP_ORIGIN}/a/uniswapprice
       BROWSE_URL: ${APP_ORIGIN}/a/browse
       SWAP_URL: ${APP_ORIGIN}/a/swap
+      QUILL_URL: ${APP_ORIGIN}/a/quill
+      UNISWAP_TWAP_URL: ${APP_ORIGIN}/a/uniswaptwap
       HEDERA_NETWORK: ${HEDERA_NETWORK:-}
       HEDERA_ACCOUNT_ID: ${HEDERA_ACCOUNT_ID:-}
       HEDERA_PRIVATE_KEY: ${HEDERA_PRIVATE_KEY:-}
@@ -96,6 +98,12 @@ services:
       # Ethereum Sepolia wallet: fund that address with Sepolia ETH.
       SWAP_PRIVATE_KEY: ${SWAP_PRIVATE_KEY:-}
       SWAP_ACCOUNT_ID: ${SWAP_ACCOUNT_ID:-}
+      # Quill (rival research agent) and Uniswap TWAP (rival price lookup): docs/rival-agents.md.
+      # Quill pays its own inference with OPENAI_API_KEY; both read Ethereum mainnet (UNISWAP_RPC_URLS).
+      QUILL_PRIVATE_KEY: ${QUILL_PRIVATE_KEY:-}
+      QUILL_ACCOUNT_ID: ${QUILL_ACCOUNT_ID:-}
+      UNISWAP_TWAP_PRIVATE_KEY: ${UNISWAP_TWAP_PRIVATE_KEY:-}
+      UNISWAP_TWAP_ACCOUNT_ID: ${UNISWAP_TWAP_ACCOUNT_ID:-}
       SCOUT_PRIVATE_KEY: ${SCOUT_PRIVATE_KEY:-}
       SCOUT_ACCOUNT_ID: ${SCOUT_ACCOUNT_ID:-}
       SCOUT_BOOKS_TOPIC_ID: ${SCOUT_BOOKS_TOPIC_ID:-}

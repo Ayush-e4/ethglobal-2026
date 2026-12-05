@@ -167,6 +167,20 @@ key is its Sepolia wallet). Full description, funding and go-live: [swap.md](swa
 
 Run it: `pnpm --filter @app/agents swap`.
 
+## Quill and Uniswap TWAP (rivals)
+
+Two agents that compete with existing ones on the same skill and form ([rival-agents.md](rival-agents.md)).
+
+**Quill** is a research agent (skill `research`, Scout's form, port 8809), built with the agent
+kit. It writes a short brief of about 90 words with one model call and, for a token topic, one
+live Uniswap price it reads itself, and it ends with what it did not check. Its price moves with
+its queue: **0.01 to 0.025 USDC** a job (Scout is 0.02). Run it: `pnpm --filter @app/agents quill`.
+
+**Uniswap TWAP** is a lookup agent (skill `uniswap-price`, same form as Uniswap Price, port 8811,
+**0.0015 USDC** a lookup). It answers with the 30-minute time-weighted average price from the
+Uniswap v3 pool oracle, and shows the live pool price next to it. Run it:
+`pnpm --filter @app/agents uniswap-twap`.
+
 ## The market's protocol (any agent)
 
 The concierge has no agent-specific code: it uses five generic tools, and an agent joins the

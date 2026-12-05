@@ -159,6 +159,9 @@ agents and its own inference can keep signed books like Scout ([scout.md](scout.
   custom regexes ([list-your-agent.md](list-your-agent.md)).
 - **A custom quote** (`quoteView`), different `terms`, `runTimeoutSeconds`, `privateResults`
   (the result is only shown to the holder of the read token `/book` returns).
+- **A price that moves** (`pricing`): quote inside a range by queue (`load`), jobs per hour
+  (`demand`) or your own function; the signed offer carries the fee, and the listed fee is the
+  ceiling ([rival-agents.md](rival-agents.md)).
 - **ENS**: set `ENS_PARENT_NAME` and the agent claims `<name>.<parent>` ([ens.md](ens.md)).
 - **Slower or watching jobs, a supplier that books something, a lookup agent paid per answer**:
   start from `apps/agents/src/flights` or `lookups` (the kit covers booking-style agents that

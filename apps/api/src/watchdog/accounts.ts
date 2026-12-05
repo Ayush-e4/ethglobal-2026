@@ -67,6 +67,8 @@ const AGENT_NAMES: Record<string, string> = {
   UNISWAP_PRICE: "Uniswap Price",
   SWAP: "Uniswap Swap",
   SCOUT: "Scout",
+  QUILL: "Quill",
+  UNISWAP_TWAP: "Uniswap TWAP",
 };
 const ID = /^0\.0\.\d+$/;
 

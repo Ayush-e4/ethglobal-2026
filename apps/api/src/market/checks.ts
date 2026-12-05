@@ -148,15 +148,17 @@ export async function checkAgent(
 
   const signed = await Promise.all(offers.map((o) => offerSigned(o, a.agent, task)));
   const unsigned = signed.filter((ok) => !ok).length;
-  const wrongFee = offers.filter((o) => o.feeUnits !== a.feeUnits);
+  // The listed fee is the most it charges: an agent that prices each quote (docs/rival-agents.md)
+  // may quote less, never more.
+  const wrongFee = offers.filter((o) => BigInt(o.feeUnits) > BigInt(a.feeUnits));
   add(
     "signed",
     unsigned === 0 && wrongFee.length === 0,
     unsigned
       ? `${unsigned} offers not signed by the agent's key (or already expired)`
       : wrongFee.length
-        ? "An offer's fee differs from its listing"
-        : "Every offer signed by the agent's key, at its listed fee",
+        ? "An offer's fee is above its listing"
+        : "Every offer signed by the agent's key, at or under its listed fee",
   );
 
   // Its payment terms: ask to book without paying (the paywall answers 402 with them).
@@ -184,7 +186,8 @@ export async function checkAgent(
         t.payTo !== d.registryId && "the fee doesn't go into our escrow",
         String(escrow?.payee ?? "").toLowerCase() !== a.agent.toLowerCase() &&
           "the escrow pays someone else",
-        t.amount !== (BigInt(a.feeUnits) + BigInt(first?.priceUnits ?? "0")).toString() &&
+        t.amount !==
+          (BigInt(first?.feeUnits ?? a.feeUnits) + BigInt(first?.priceUnits ?? "0")).toString() &&
           "it asks something other than its fee plus the quoted price",
         !(Number(escrow?.undoSeconds) >= MIN_UNDO_SECONDS) &&
           `the undo window is under ${MIN_UNDO_SECONDS} s`,
