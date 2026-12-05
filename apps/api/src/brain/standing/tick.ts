@@ -186,8 +186,8 @@ export async function tick(
   await db
     .update(standingOrders)
     .set({
-      runs: after.runs,
-      spentUnits: after.spentUnits,
+      runs: sql`${standingOrders.runs} + 1`,
+      spentUnits: sql`${standingOrders.spentUnits} + ${r.feeUnits}`,
       failures: after.failures,
       lastValue: after.lastValue,
       lastText: text.slice(0, 300),

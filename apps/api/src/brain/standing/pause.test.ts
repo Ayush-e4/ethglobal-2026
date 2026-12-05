@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { messages, standingOrders, userSettings } from "../../db/schema";
+import { messages, standingOrders, standingRuns, userSettings, users } from "../../db/schema";
 import { HireError } from "../../hiring/errors";
 import { NeedsLimit } from "../../hiring/limits";
 import { sweepStanding } from "./sweep";
@@ -141,5 +141,31 @@ describe("a lost job", () => {
     expect((await tick(t.kit.deps, id, at.toISOString())).out.kind).toBe("paid");
     expect((await tick(t.kit.deps, id, at.toISOString())).out.kind).toBe("skipped");
     expect(t.asked).toHaveLength(2);
+  });
+});
+
+describe("the demo wallet's cap", () => {
+  it("spans every demo account's standing orders", async () => {
+    const t = await setupStanding();
+    const deps = { ...t.kit.deps, limits: { ...t.kit.deps.limits, demoDayUnits: 3000n } };
+    const [other] = await t.db.insert(users).values({ isDemo: true }).returning();
+    const theirs = await t.proposed();
+    await t.db
+      .update(standingOrders)
+      .set({ userId: other?.id })
+      .where(eq(standingOrders.id, theirs));
+    await t.db.insert(standingRuns).values({
+      orderId: theirs,
+      userId: other?.id ?? "",
+      dueAt: new Date("2026-12-05T09:00:00Z"),
+      status: "paid",
+      feeUnits: 2000n,
+      createdAt: new Date("2026-12-05T09:00:00Z"),
+    });
+    const mine = await t.proposed();
+    const said = await t.answer(mine, true, deps);
+    expect(said.text).toContain("Today's spending cap for standing orders is used up");
+    expect(t.asked).toHaveLength(0);
+    expect((await order(t, mine)).status).toBe("active");
   });
 });
