@@ -7,7 +7,7 @@ export type Item = { type: string; [key: string]: unknown };
 export interface Usage {
   input_tokens?: number;
   output_tokens?: number;
-  input_tokens_details?: { cached_tokens?: number };
+  input_tokens_details?: { cached_tokens?: number; cache_write_tokens?: number };
   output_tokens_details?: { reasoning_tokens?: number };
 }
 

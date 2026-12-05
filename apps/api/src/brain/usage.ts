@@ -9,15 +9,22 @@ import type { Usage } from "./types";
  * Assumed list prices in USD per million tokens (an estimate for the cost report, not the
  * invoice): edit here when OpenAI's page says otherwise. Web search is per call.
  */
-const PER_MTOK = { input: 0.25, cachedInput: 0.025, output: 2 };
-const PER_SEARCH = 10 / 1000;
+// gpt-6-luna list prices, $ per million tokens (developers.openai.com pricing, Dec 2026). Writing
+// to the prompt cache costs 1.25x input (30-minute TTL); reading from it 0.1x.
+const PER_MTOK = { input: 0.1, cacheWrite: 0.125, cachedInput: 0.01, output: 0.5 };
+const PER_SEARCH = 10 / 1000; // hosted web search: $10 per 1,000 calls, on top of tokens
 
 export function costOf(u: Usage, searches: number): number {
   const input = u.input_tokens ?? 0;
   const cached = u.input_tokens_details?.cached_tokens ?? 0;
+  const written = u.input_tokens_details?.cache_write_tokens ?? 0;
+  const plain = Math.max(0, input - cached - written);
   const out = u.output_tokens ?? 0;
   return (
-    ((input - cached) * PER_MTOK.input + cached * PER_MTOK.cachedInput + out * PER_MTOK.output) /
+    (plain * PER_MTOK.input +
+      written * PER_MTOK.cacheWrite +
+      cached * PER_MTOK.cachedInput +
+      out * PER_MTOK.output) /
       1e6 +
     searches * PER_SEARCH
   );
