@@ -1,0 +1,88 @@
+name: Live smoke
+
+# The deployed app, end to end, with test money. Daily on the cheap path (about 0.002 test USDC);
+# the dearer paths (Scout, Browse, swap) only when started by hand. Never on pull requests.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "App to test (default: the live app)"
+        required: false
+        default: ""
+      a2a:
+        description: "Also check Scout's A2A endpoint asks for payment (reads only)"
+        type: boolean
+        default: false
+      scout:
+        description: "Also hire Scout (0.02 test USDC)"
+        type: boolean
+        default: false
+      browse:
+        description: "Also hire Browse (0.10 test USDC)"
+        type: boolean
+        default: false
+      swap:
+        description: "Also run a Sepolia swap (0.05 test USDC + Sepolia ETH)"
+        type: boolean
+        default: false
+      swap_recipient:
+        description: "Sepolia address that receives the swap's USDC (needed for swap)"
+        required: false
+        default: ""
+
+concurrency:
+  group: live-smoke
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile --filter @app/live-smoke...
+
+      - name: Run the smoke test
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          SMOKE_SWAP_RECIPIENT: ${{ inputs.swap_recipient }}
+          FLAGS: >-
+            ${{ inputs.a2a && '--a2a' || '' }}
+            ${{ inputs.scout && '--scout' || '' }}
+            ${{ inputs.browse && '--browse' || '' }}
+            ${{ inputs.swap && '--swap' || '' }}
+        run: |
+          set +e
+          # shellcheck disable=SC2086
+          pnpm smoke:live --out=smoke.json $FLAGS
+          code=$?
+          if [ -f smoke.json ]; then
+            {
+              echo '### Live smoke'
+              echo '```'
+              node -e 'const d=JSON.parse(require("fs").readFileSync("smoke.json","utf8"));for(const r of d.results)console.log((r.skipped?"skip":r.ok?"ok  ":"FAIL")+" "+r.name+(r.ok?"":": "+r.note))'
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$code"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-smoke
+          path: smoke.json
+          if-no-files-found: ignore
