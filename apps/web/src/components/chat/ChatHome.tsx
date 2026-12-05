@@ -7,9 +7,11 @@ import type { Attachment } from "@/lib/files";
 import { useEnter } from "@/lib/native/motion";
 import type { Photo } from "@/lib/photos";
 import { realName, useSession } from "@/lib/session";
+import { INTRO, isFirstRun } from "@/lib/starters";
 import { ChatIcon, CheckIcon, EyeIcon, FileIcon, ImageIcon, TasksIcon } from "../icons";
 import { InstallCard } from "../shell/Pwa";
 import { Composer } from "./Composer";
+import { FirstRun } from "./FirstRun";
 import { GettingStarted } from "./GettingStarted";
 
 /** The first message is handed to the chat page this way, so it sends once the page is open. */
@@ -77,7 +79,7 @@ const SUGGESTIONS = [
 
 export function ChatHome() {
   const router = useRouter();
-  const { me, refreshChats } = useSession();
+  const { me, chats, refreshChats } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -109,12 +111,13 @@ export function ChatHome() {
           What can I help with{name}?
         </h1>
         <p className="mx-auto max-w-[560px] text-[15px] leading-relaxed text-ink-3 sm:text-base">
-          Ask me anything, send a photo or a document, or give me a job to keep working on. I
-          remember what you tell me (you control it in Settings), and when a job needs a specialist
-          I can hire an agent from the open market.
+          {isFirstRun(me, chats.length)
+            ? INTRO
+            : "Ask me anything, send a photo or a document, or give me a job to keep working on. I remember what you tell me (you control it in Settings), and when a job needs a specialist I hire an agent from the open market."}
         </p>
       </div>
       <Composer onSend={start} disabled={busy} placeholder="Ask anything" />
+      <FirstRun onPick={(t) => start(t)} busy={busy} />
       <GettingStarted />
       <InstallCard />
       {error && (
