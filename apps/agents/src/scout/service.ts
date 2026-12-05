@@ -1,3 +1,4 @@
+import { viemEnsReads } from "@app/ens";
 import { MandateClient, registryAddress, tokenIdToEvmAddress } from "@app/mandates";
 import { marketClient } from "@app/records";
 import { parseUsdc } from "@app/shared";
@@ -16,6 +17,7 @@ import { openAiLuna } from "./inference";
 import { Ledger, type StoredLine } from "./ledger";
 import { ScoutPayer } from "./payer";
 import { Researcher } from "./research";
+import { sealedHire } from "./sealed-hire";
 import { type PendingSub, SubEscrows } from "./subescrow";
 import { type ScoutQuote, scoutSupplier } from "./supplier";
 import { hederaBooksTopic } from "./topic";
@@ -69,19 +71,22 @@ export async function startScout(config: ScoutConfig) {
     ledger,
     hires: config.hires,
     pay: config.escrowSubhires
-      ? async (h, input, job) =>
+      ? async (h, input, job, sealed) =>
           payer
-            .payEscrowed(h, input)
+            .payEscrowed(h, input, sealed)
             .catch(async (e: Error & { escrowId?: Hex; payee?: Address }) => {
               if (e.escrowId && e.payee)
                 await subs.adopt(e.escrowId, job, h, e.payee, h.feeUnits).catch(() => null);
               throw e;
             })
-      : (h, input) => payer.pay(h, input),
+      : (h, input, _job, sealed) => payer.pay(h, input, sealed),
+    commit: sealing.commit,
     settle: config.escrowSubhires ? (s) => subs.settle(s) : undefined,
     verify: async (h) => {
       const record = await marketRecord(config.marketUrl, await ids.evmAddress(h.accountId));
-      return record ? verifyAgent(record) : { ok: false, reason: "the market has no record of it" };
+      return record
+        ? sealedHire(viemEnsReads(), record, await verifyAgent(record))
+        : { ok: false, reason: "the market has no record of it" };
     },
   });
 
@@ -105,7 +110,8 @@ export async function startScout(config: ScoutConfig) {
         category: "hire",
         job: job.escrowId,
         amountUnits: quote.feeUnits,
-        description: `Fee for a brief on "${quote.topic.slice(0, 120)}", held in escrow, paid out by Hedera after the review window`,
+        // What was asked stays private: the line carries a commitment, not the topic.
+        description: `Fee for a research brief (request ${sealing.commit("brief", quote.topic)}), held in escrow, paid out by Hedera after the review window`,
         counterparty: { ...(account?.startsWith("0.0.") ? { account } : {}), address: owner },
         ...(job.deliveredTx ? { tx: job.deliveredTx } : {}),
       });

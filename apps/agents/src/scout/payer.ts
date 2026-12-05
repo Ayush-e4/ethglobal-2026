@@ -1,6 +1,6 @@
 import type { MandateClient } from "@app/mandates";
 import type { HederaIds } from "@app/x402";
-import { payForAnswer } from "@app/x402";
+import { payForAnswer, type SealedLookup } from "@app/x402";
 import type { Address, Hex, LocalAccount } from "viem";
 import type { JsonStore } from "../store";
 import type { Hire } from "./config";
@@ -86,7 +86,7 @@ export class ScoutPayer {
   }
 
   /** One paid lookup. The answer is found before payment is asked for, so nothing found is free. */
-  async pay(h: Hire, input: Record<string, unknown>) {
+  async pay(h: Hire, input: Record<string, unknown>, sealed?: SealedLookup) {
     const mandateId = await this.mandate(h.feeUnits);
     const payee = await this.payee(h);
     const r = await payForAnswer({
@@ -98,6 +98,7 @@ export class ScoutPayer {
       endpoint: h.endpoint,
       input,
       expect: { maxAmount: h.feeUnits, payee },
+      sealed,
       fetchImpl: this.d.fetchImpl,
     });
     return { ...r, payee };
@@ -109,7 +110,7 @@ export class ScoutPayer {
    * signed itself, never from the agent's reply. Refuses an agent whose review window is shorter
    * than `minReviewSeconds`, or that doesn't offer escrow at all.
    */
-  async payEscrowed(h: Hire, input: Record<string, unknown>) {
+  async payEscrowed(h: Hire, input: Record<string, unknown>, sealed?: SealedLookup) {
     const mandateId = await this.mandate(h.feeUnits);
     const payee = await this.payee(h);
     let escrowId: Hex | undefined;
@@ -124,6 +125,7 @@ export class ScoutPayer {
         input,
         expect: { maxAmount: h.feeUnits, payee },
         escrow: { minReviewSeconds: MIN_REVIEW_SECONDS, onSigned: (p) => (escrowId = p.escrowId) },
+        sealed,
         fetchImpl: this.d.fetchImpl,
       });
       if (!escrowId) throw new Error("the payment was not held in escrow");
