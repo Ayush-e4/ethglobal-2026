@@ -102,19 +102,6 @@ export const LimitCardSchema = z.object({
 });
 
 /**
- * Before a larger payment (see WORLD_CHECK_FEE_USDC): a fresh World ID approval that a real
- * person wants this hire (one payment to this agent, at this fee, in this chat, for 10 minutes:
- * a fresh quote from it is covered). Once approved, the app sends `reply` as the user.
- */
-export const HumanCardSchema = z.object({
-  type: z.literal("human"),
-  agentName: z.string(),
-  feeUnits: units,
-  quoteKey: z.string(), // the quote that asked: one payment to its agent, at its fee, is approved
-  reply: z.string(),
-});
-
-/**
  * Before booking: who it's for. The app shows the account's saved travellers (or a form for
  * someone new); their details stay out of the chat and the model. Once chosen, the app sends
  * `reply` as the user, to carry on.
@@ -163,7 +150,6 @@ export const CardSchema = z.discriminatedUnion("type", [
   QuotesCardSchema,
   HireCardSchema,
   LimitCardSchema,
-  HumanCardSchema,
   TravellerCardSchema,
   SourcesCardSchema,
   PhotosCardSchema,

@@ -2,7 +2,6 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { NeedsLimit } from "../hiring/limits";
 import { NeedsTraveller } from "../travellers/service";
-import { NeedsHuman } from "../world/checkpoint";
 import { ASK_AGENT, askAgent } from "./lookup-tool";
 import type { ToolContext, ToolDeps, ToolOutcome } from "./tool-types";
 
@@ -23,7 +22,7 @@ export const TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   {
     name: "find_agents",
     description:
-      "Search the open market (Arkiv) for agents that can do a job, by what the user needs in plain words, or list one skill's agents. Returns each agent's skill, fee, how it does the job (its service model and promise, in its own words) how many jobs it has delivered and how many of those a buyer reported a problem with, and its rating by verified people (World ID, on Arkiv; one per person). Use it to learn which skill to quote, and to explain the agents' different ways of working.",
+      "Search the open market (Arkiv) for agents that can do a job, by what the user needs in plain words, or list one skill's agents. Returns each agent's skill, fee, how it does the job (its service model and promise, in its own words) how many jobs it has delivered and how many of those a buyer reported a problem with, and its rating (on Arkiv; one per person). Use it to learn which skill to quote, and to explain the agents' different ways of working.",
     eager_input_streaming: true,
     input_schema: {
       type: "object",
@@ -254,11 +253,6 @@ export async function runTool(
       if (err instanceof NeedsTraveller)
         return {
           result: `Not booked yet: first, who is it for? The card shows the user's saved travellers, or a form for someone new; the details stay private (they go only to ${err.card.agentName}, for the booking), so don't ask for names, emails or phone numbers in chat. Ask them to choose on the card; once they do, the app sends the booking again. Don't call hire again until then.`,
-          card: err.card,
-        };
-      if (err instanceof NeedsHuman)
-        return {
-          result: `Not booked yet: this booking (${usdc(err.card.feeUnits)} USDC into escrow: ${err.card.agentName}'s fee plus the trip price) is a larger payment, so a real person approves it first with World ID (the card shows it: they approve in the World ID app; it proves a person, nothing about who). Ask them to approve it on the card; once they do, the app sends the booking again. If they decline, nothing is paid. Don't call hire again until then. Their approval covers one payment to ${err.card.agentName} of this amount in this chat for 10 minutes, fresh quotes from it included: if this quote expires, get fresh prices from ${err.card.agentName} and hire the same offer, without asking them to approve again.`,
           card: err.card,
         };
       if (err instanceof NeedsLimit)

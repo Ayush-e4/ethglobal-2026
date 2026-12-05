@@ -12,7 +12,7 @@ import { HireError } from "../hiring/errors";
 import { demoLimitFor, LIMIT_TERMS, liveLimit, NeedsLimit } from "../hiring/limits";
 import { PayError } from "../hiring/pay";
 import type { OwnWallet } from "../hiring/service";
-import { liveKeyFor, worldVerified } from "./merchants";
+import { liveKeyFor } from "./merchants";
 import { payMerchant } from "./settle";
 
 export const PAID_IN_PERSON = "Paid in person"; // the payer's chat that holds these limits
@@ -67,11 +67,7 @@ export function inPersonPayer(d: {
     return {
       row,
       view: {
-        merchant: {
-          name: row.m.name,
-          account: row.m.account,
-          verified: await worldVerified(d.db, row.m.userId),
-        },
+        merchant: { name: row.m.name, account: row.m.account },
         inr: Number(row.r.amountUnits),
         amountUnits: row.r.amountUnits.toString(),
         expiresAt: row.r.expiresAt.toISOString(),

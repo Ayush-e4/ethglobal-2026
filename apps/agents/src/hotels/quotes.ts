@@ -4,7 +4,7 @@ import type { HotelOffer, LiteApiClient } from "@app/travel";
 import type { JsonStore } from "../store";
 import type { StoredQuote } from "./types";
 
-const QUOTE_SECONDS = 600; // 10 min: long enough for a Face ID limit or a World ID approval in between
+const QUOTE_SECONDS = 600; // 10 min: long enough for a Face ID limit (and choosing who it's for) in between
 // What a guest looks for, as one clean label each ("Pool", not "Pool hoist on site"), in order.
 const NICE: [RegExp, string][] = [
   [/\bpool\b/i, "Pool"],

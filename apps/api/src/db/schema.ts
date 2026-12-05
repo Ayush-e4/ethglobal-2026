@@ -11,12 +11,13 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { GuestField } from "./travel-schema";
 
 const at = (name: string) => timestamp(name, { withTimezone: true });
 
 /**
- * A person using the app: a passkey account, or a demo account from "Try the demo". Their World
- * ID, once they prove they're a person with it: one World ID per account, one account per World ID.
+ * A person using the app: a passkey account, or a demo account from "Try the demo". `worldIss`
+ * and `worldSub` are the World ID some accounts linked at Mumbai; nothing links one any more.
  */
 export const users = pgTable(
   "users",
@@ -166,8 +167,9 @@ export const quotes = pgTable("quotes", {
   feeUnits: bigint("fee_units", { mode: "bigint" }).notNull(),
   summary: text("summary").notNull(),
   image: text("image"), // the offer's first photo (https), for alerts
-  // The traveller's details this agent needs besides name, email, phone (its listing says).
-  guestFields: jsonb("guest_fields").$type<("bornOn" | "gender")[]>().notNull().default([]),
+  // What this agent gets of the traveller (its listing says). Empty: the job is for nobody in
+  // particular, so hiring it asks no "who is it for" (most jobs).
+  guestFields: jsonb("guest_fields").$type<GuestField[]>().notNull().default([]),
   priceUnits: bigint("price_units", { mode: "bigint" }), // the trip price, paid into escrow with the fee
   expiresAt: at("expires_at").notNull(),
 });
@@ -281,7 +283,7 @@ export type Message = typeof messages.$inferSelect;
 
 // The (mock) card issuer's ledger: agents pay hotels and airlines with one-time cards.
 export * from "./card-schema";
-// Deal drops: one claim per person (World ID).
+// Deal drops: one claim per account.
 export * from "./deal-schema";
 // Paying in person: merchants and their payment requests.
 export * from "./inperson-schema";
@@ -293,5 +295,5 @@ export * from "./market-schema";
 // Apps connected to an account (OAuth): Claude, for one.
 export * from "./oauth-schema";
 export * from "./travel-schema";
-// World ID: checks, the welcome bonus, verified ratings.
+// World ID checks and the welcome bonus (Mumbai: no longer written), and ratings.
 export * from "./world-schema";

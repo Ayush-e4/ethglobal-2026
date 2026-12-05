@@ -97,7 +97,7 @@ function Offer({ q, first, ctx }: { q: Quote; first: boolean; ctx: CardCtx }) {
               </span>
             )}
             {q.agentRating && (
-              <span title="Rated by people verified with World ID, one each, on Arkiv">
+              <span title="Rated by people who used it, one each, on Arkiv">
                 {verifiedRating(q.agentRating)}
               </span>
             )}

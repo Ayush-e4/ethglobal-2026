@@ -26,6 +26,7 @@ const QUOTE = `GET /quote?task=7f3c…&iata=GOI&checkin=2026-12-20&checkout=2026
 const BOOK = `POST /book
 x-quote: 0x…                       // the offer being booked
 { "quote": "0x…", "guest": { "firstName", "lastName", "email", "phone", "bornOn"?, "gender"? } }
+// guest: who it's for; a test placeholder when the listing has no "guest"
 
 402  PAYMENT-REQUIRED: exact · hedera-testnet · transferExecutor
      payTo  = the escrow contract (MandateRegistry)
@@ -76,8 +77,10 @@ export default function Protocol() {
             </td>
             <td>
               Title, fee, the <b>form</b>, the service, <code>kind</code> (<code>booking</code> or{" "}
-              <code>lookup</code>), any traveller details it needs (<code>bornOn</code>,{" "}
-              <code>gender</code>). The newest per agent counts
+              <code>lookup</code>), and <code>guest</code> if it books in someone&apos;s name: the
+              traveller details it needs besides name, email and phone (<code>[]</code> for a hotel,{" "}
+              <code>bornOn</code> and <code>gender</code> for a flight). Left out, nobody is asked
+              who the job is for. The newest per agent counts
             </td>
             <td>30 days</td>
           </tr>

@@ -6,12 +6,12 @@ type Reply = { text: string; cards: Card[] };
 type Say = (chatId: string, text: string, extra?: Record<string, unknown>) => Promise<unknown>;
 
 /** Cards that ask the person to do something (approve, say who it's for). */
-export const ACTION_CARDS = new Set<Card["type"]>(["limit", "human", "traveller"]);
+export const ACTION_CARDS = new Set<Card["type"]>(["limit", "traveller"]);
 
 /**
  * A concierge reply as Telegram messages: its text, and its cards the way the app shows them.
  * With offers, the hotels come first and the concierge's pick after them, to read on from.
- * `act` handles World ID and "who is it for" here; a photo Telegram can't load goes as text.
+ * `act` handles "who is it for" here; a photo Telegram can't load goes as text.
  */
 export async function deliverReply(
   t: TelegramAlerts,
@@ -32,7 +32,7 @@ export async function deliverReply(
   const offersFirst = reply.cards.some((c) => c.type === "quotes");
   if (!offersFirst) await sayText();
   for (const card of reply.cards) {
-    if (card.type === "human" || card.type === "traveller") {
+    if (card.type === "traveller") {
       await act?.(card);
       continue;
     }

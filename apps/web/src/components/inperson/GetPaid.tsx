@@ -11,7 +11,7 @@ import { LoadError } from "../LoadError";
 import { CardSkeleton } from "../Skeleton";
 import { SuccessMark } from "../SuccessMark";
 import { LiveQr } from "./LiveQr";
-import { Shell, Verified } from "./shell";
+import { Shell, ShopAccount } from "./shell";
 import { btn, type Merchant, SetUpShop } from "./shop-parts";
 import { chirp, openAudio, preloadSound, stopChirps } from "./sound";
 
@@ -167,7 +167,7 @@ export function GetPaid() {
   const paid = status?.status === "paid";
   if (req)
     return (
-      <Shell title={merchant.name} sub={<Verified m={merchant} />}>
+      <Shell title={merchant.name} sub={<ShopAccount m={merchant} />}>
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-white p-5 text-center">
           <span className="text-[34px] font-bold tracking-tight">{rupees(req.inr)}</span>
           {paid ? (
@@ -227,7 +227,7 @@ export function GetPaid() {
     );
 
   return (
-    <Shell title={merchant.name} sub={<Verified m={merchant} />}>
+    <Shell title={merchant.name} sub={<ShopAccount m={merchant} />}>
       <label className="flex flex-col gap-1 text-sm font-semibold">
         Amount
         <span className="flex min-h-14 items-center gap-1 rounded-xl border border-line-2 bg-white px-3 text-[28px] font-bold">

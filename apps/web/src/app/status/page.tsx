@@ -26,7 +26,6 @@ const ONCHAIN = [
 const SETTLED = [
   { name: "A hire paid into escrow", id: "0.0.11328382@1793911194.459056253" },
   { name: "A lookup paid per answer", id: "0.0.11328382@1793973180.215037664" },
-  { name: "A shop paid in person", id: "0.0.11328382@1793987349.483841561" },
 ];
 
 export default function StatusPage() {

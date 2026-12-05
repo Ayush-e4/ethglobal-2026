@@ -60,7 +60,7 @@ What an installed web app can do on iPhones and Android today, used where it hel
 
 | Native thing | Where | How |
 |---|---|---|
-| Tab bar, Back below a tab | Chat, Trips, Pay, Get paid, Wallet; a chat thread | `shell/TabBar.tsx`, `shell/AppShell.tsx` |
+| Tab bar, Back below a tab | Chat, Trips, Wallet (Pay and Get paid are hidden for now); a chat thread | `shell/TabBar.tsx`, `shell/AppShell.tsx` |
 | Back closes what's on top first | The drawer, Pay's scanner, Get paid's QR | One history entry per open layer (`lib/native/back.ts`) |
 | Page slides | Tabs rise in; a chat slides in from the right | React `<ViewTransition>` with typed navigations (`tab`, `nav-forward`, `nav-back`) |
 | Haptics | Tabs, payment success and failure | Vibration API on Android; a tap tick on iOS 18+ (`lib/native/haptics.ts`) |

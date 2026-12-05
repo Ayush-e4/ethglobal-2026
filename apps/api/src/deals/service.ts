@@ -6,26 +6,24 @@ import type { Db } from "../db/client";
 import { type DealClaim, dealClaims, type Hire, type User } from "../db/schema";
 import type { WalletChain } from "../wallet/chain";
 import type { WalletService } from "../wallet/service";
-import { DROPS, type Drop, dropAction } from "./drops";
-import { type IdkitConfig, ProofError, rpContext, verifyProof } from "./idkit";
+import { DROPS, type Drop } from "./drops";
 
 export class DealError extends Error {}
 
 /**
- * Deal drops: a limited number of claims, one per person. A claim is proven with World ID (the
- * nullifier for the drop's action is stored, unique), bound to the account, and pays back the
- * fee of the account's next booking once that booking's agent is paid (so a refund or a
- * reported problem never pays it back twice).
+ * Deal drops: a limited number of claims, one per Face ID account (a passkey account with its
+ * own wallet; demo accounts are throwaway, so they can't claim). At Mumbai a claim was one per
+ * person, proven with World ID; World ID is gone, so the account is the limit now. A claim pays
+ * back the fee of the account's next booking once that booking's agent is paid (so a refund or
+ * a reported problem never pays it back twice). Not offered in the app at the moment.
  */
 export function dealService(
   db: Db,
   d: {
-    idkit: IdkitConfig | null;
     wallets: Pick<WalletService, "get">;
     chain: Pick<WalletChain, "gift">;
     chats: Pick<ChatStore, "add">;
     drops?: Drop[];
-    fetchImpl?: typeof fetch;
     log?: (line: string) => void;
   },
 ) {
@@ -47,17 +45,14 @@ export function dealService(
   async function open(user: User, dropId: string) {
     const drop = find(dropId);
     if (!drop || drop.endsAt < new Date()) throw new DealError("This deal has ended.");
-    if (!d.idkit) throw new DealError("Deals aren't set up on this server.");
-    const w = await d.wallets.get(user.id, false);
+    const w = user.isDemo ? null : await d.wallets.get(user.id, false);
     if (w?.status !== "ready") throw new DealError("Deals are for accounts with a Face ID wallet.");
     if (await mine(user.id, drop.id)) throw new DealError("You've claimed this one already.");
     if ((await claims(drop.id)) >= drop.total) throw new DealError("All claimed: they're gone.");
-    return { drop, idkit: d.idkit };
+    return drop;
   }
 
   return {
-    available: () => !!d.idkit,
-
     async list(user: User) {
       return Promise.all(
         drops.map(async (x) => {
@@ -75,38 +70,15 @@ export function dealService(
       );
     },
 
-    /** What the browser needs to ask for the proof: our signed request, bound to this account. */
-    async start(user: User, dropId: string) {
-      const { drop, idkit } = await open(user, dropId);
-      const action = dropAction(drop);
-      return {
-        app_id: idkit.appId,
-        action,
-        environment: idkit.environment,
-        signal: user.id,
-        rp_context: rpContext(idkit, action),
-      };
-    },
-
-    async claim(user: User, dropId: string, proof: unknown): Promise<DealClaim> {
-      const { drop, idkit } = await open(user, dropId);
-      let nullifier: string;
-      try {
-        nullifier = await verifyProof(
-          idkit,
-          proof,
-          { action: dropAction(drop), signal: user.id },
-          d.fetchImpl,
-        );
-      } catch (err) {
-        throw new DealError(err instanceof ProofError ? err.message : "Couldn't check the proof.");
-      }
+    async claim(user: User, dropId: string): Promise<DealClaim> {
+      const drop = await open(user, dropId);
+      // `nullifier` held World ID's (one per person) at Mumbai; now it's the account's id.
       const [row] = await db
         .insert(dealClaims)
-        .values({ dropId: drop.id, userId: user.id, nullifier })
+        .values({ dropId: drop.id, userId: user.id, nullifier: user.id })
         .onConflictDoNothing()
         .returning();
-      if (!row) throw new DealError("This World ID has claimed it already: one per person.");
+      if (!row) throw new DealError("You've claimed this one already.");
       return row;
     },
 
@@ -138,7 +110,7 @@ export function dealService(
         await d.chats.add(
           hire.chatId,
           "assistant",
-          `Deal drop: Shikigami paid back ${hire.agentName}'s ${formatUsdc(units)} USDC fee to your wallet (one per person, checked with World ID).`,
+          `Deal drop: Shikigami paid back ${hire.agentName}'s ${formatUsdc(units)} USDC fee to your wallet (one per account).`,
         );
       } catch (err) {
         log(`deals: payback for hire ${hire.id.slice(0, 8)} failed: ${String(err).slice(0, 160)}`);

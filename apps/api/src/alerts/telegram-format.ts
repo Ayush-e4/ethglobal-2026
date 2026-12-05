@@ -153,8 +153,8 @@ export const quoteButton = (key: string) => `b:${key.slice(2, 42)}`;
 
 /**
  * A card as Telegram messages, the way the app shows it: offers as one carousel message (see
- * `slide`), choices as buttons. A hire is its own live message (live-hires.ts); a World ID
- * approval is handled by the chat (it starts a check). `appLink` is the chat on the web.
+ * `slide`), choices as buttons. A hire is its own live message (live-hires.ts); "who is it for"
+ * is asked by the chat. `appLink` is the chat on the web.
  */
 export function cardMessages(card: Card, appLink: string | null): Send[] {
   const msg = (text: string, rows?: unknown[][]): Send => ({
@@ -225,6 +225,6 @@ export function cardMessages(card: Card, appLink: string | null): Send[] {
         ),
       ];
     default:
-      return []; // "hire": its live message; "human": started by the chat
+      return []; // "hire": its live message; "traveller": asked by the chat
   }
 }

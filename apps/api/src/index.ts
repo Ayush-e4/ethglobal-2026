@@ -16,7 +16,6 @@ import { saveQuotes } from "./concierge/quote-store";
 import type { ToolDeps } from "./concierge/tools";
 import { loadConfig } from "./config";
 import { connectDb } from "./db/client";
-import { loadIdkitConfig } from "./deals/idkit";
 import { dealService } from "./deals/service";
 import { confirmations } from "./email/confirmations";
 import { resendEmail, resendTry } from "./email/resend";
@@ -32,12 +31,6 @@ import { hederaWalletChain } from "./wallet/chain";
 import { loadWalletConfig } from "./wallet/config";
 import { walletApprovals } from "./wallet/ops";
 import { walletService } from "./wallet/service";
-import { startSpendApproval } from "./world/approval-routes";
-import { loadBonusOptions, worldBonus } from "./world/bonus";
-import { humanCheckpoint, loadCheckpointOptions } from "./world/checkpoint";
-import { worldChecks } from "./world/checks";
-import { loadWorldConfig, worldClient } from "./world/oidc";
-import { onWorldVerified } from "./world/on-verified";
 import { worldRatings } from "./world/ratings";
 
 const config = loadConfig();
@@ -46,10 +39,6 @@ const walletCfg = loadWalletConfig();
 const walletChain = hederaWalletChain(walletCfg);
 const wallets = walletService(db, walletChain, walletCfg);
 const approvals = walletApprovals(db, walletChain, config.auth.site);
-// World ID: a person who proves they're one gets a welcome bonus, once per World ID, and
-// approves larger hires (from WORLD_CHECK_FEE_USDC) in the World ID app.
-const worldCfg = loadWorldConfig();
-const bonus = worldBonus(db, walletChain, wallets, loadBonusOptions());
 // Verified people's ratings, posted to Arkiv by our own writer (the only ratings readers trust).
 const arkivKey = process.env.ARKIV_WRITER_PRIVATE_KEY as `0x${string}` | undefined;
 const platform = arkivKey ? new SafeArkivWriter(arkivKey) : null;
@@ -67,10 +56,6 @@ const ratings = process.env.RATINGS_SECRET
       alsoTo: erc8004.feedback,
     })
   : null;
-const checks = worldCfg
-  ? worldChecks(db, worldClient(worldCfg), onWorldVerified({ bonus, ratings }))
-  : null;
-const { minFeeUnits } = loadCheckpointOptions();
 // Passkey accounts pay from their own Face ID wallet; demo accounts from the demo wallet.
 // Saved travellers: who each booking is for (private; sent only to the agent hired).
 const travellers = travellerService(db);
@@ -80,7 +65,6 @@ const disputes = arkivDisputes(db, platform);
 const { market, reviews } = marketplace(db, platform, config.appOrigin);
 const hiring = hiringService(db, loadHiringConfig(), (id) => wallets.get(id, false), {
   guest: travellers.gate(),
-  human: checks ? humanCheckpoint(checks, minFeeUnits) : undefined,
   async onDispute(hire, reason, outcome) {
     await disputes.onDispute(hire, reason, outcome);
     void reviews.onDispute(hire.quoteKey).catch(() => {});
@@ -114,9 +98,9 @@ const confirm = confirmations(
   config.appOrigin,
   accountEmail,
 );
-// Deal drops: one claim per person (World ID through IDKit), paying back a booking's fee.
+// Deal drops: one claim per Face ID account, paying back a booking's fee (not offered in the
+// app now; claims made earlier are still paid back).
 const deals = dealService(db, {
-  idkit: loadIdkitConfig(),
   wallets,
   chain: walletChain,
   chats: chatStore(db),
@@ -154,11 +138,6 @@ const tgChat = telegramChat({
   t: alerts,
   concierge,
   appOrigin: config.appOrigin,
-  approve: checks
-    ? (userId, chatId, quoteKey) =>
-        startSpendApproval(db, checks, minFeeUnits, userId, chatId, quoteKey)
-    : undefined,
-  check: checks ? (id, userId) => checks.get(id, userId) : undefined,
   travellers,
 });
 startTelegramBot(alerts, (line) => console.error(line), {
@@ -179,7 +158,7 @@ const app = createApp({
   walletChain,
   approvals,
   demoToken: process.env.DEMO_TOKEN || undefined,
-  world: { checks, bonus, minFeeUnits, ratings },
+  ratings,
   travellers,
   alerts,
   tools,
@@ -213,7 +192,6 @@ const app = createApp({
   },
 });
 reviews.start(); // our own agents first, then every approved agent hourly
-await checks?.resume(); // World ID checks a restart interrupted
 // Follows every open hire to the end, from the database: restarts lose nothing.
 await hireFollower(
   db,

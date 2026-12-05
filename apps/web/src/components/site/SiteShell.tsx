@@ -13,8 +13,6 @@ const FOOTER = [
     links: [
       { href: "/chat", label: "Chat" },
       { href: "/agents", label: "Market" },
-      { href: "/pay", label: "Pay in person" },
-      { href: "/get-paid", label: "Get paid" },
     ],
   },
   {
@@ -93,8 +91,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
               you approve with Face ID.
             </p>
             <p className="text-xs text-muted">
-              Testnet and sandboxes only: nothing real is booked or paid. Built on Hedera, Arkiv and
-              World.
+              Testnet and sandboxes only: nothing real is booked or paid. Built on Hedera and Arkiv.
             </p>
           </div>
           {FOOTER.map((col) => (
