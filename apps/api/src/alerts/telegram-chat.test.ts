@@ -118,7 +118,7 @@ describe("the concierge in Telegram", () => {
     expect(more).toEqual([]); // one message for all the hotels
     expect(first?.body).toMatchObject({ photo: "https://p/1.jpg" });
     expect(first?.body.caption).toMatch(
-      /^<b>Park Inn<\/b>\n₹11,927[\s\S]*StayWise ★ 5\.0 \(1 verified\)/,
+      /^<b>Park Inn<\/b>\n₹11,927[\s\S]*StayWise ★ 5\.0 \(1 paid hire\)/,
     );
     const rows = (
       first?.body.reply_markup as

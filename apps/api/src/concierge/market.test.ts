@@ -77,7 +77,7 @@ describe("finding agents by need", () => {
     expect(ranked.map((a) => a.name)).toEqual(["proven, cheaper", "proven", "new"]);
   });
 
-  it("verified people's ratings come first, and one 5-star rating can't beat many good ones", () => {
+  it("buyers' ratings come first, and one 5-star rating can't beat many good ones", () => {
     const ranked = rankAgents([
       agent("unrated, busy", { delivered: 30 }),
       agent("one rave", { rating: { average: 5, count: 1 } }),
