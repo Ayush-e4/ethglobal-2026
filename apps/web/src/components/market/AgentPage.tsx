@@ -6,6 +6,8 @@ import { type AgentPageView, ApiError, api, paidRating, usdc } from "@/lib/api";
 import { friendly } from "@/lib/errors";
 import { LoadError, quietButton } from "../LoadError";
 import { Books } from "./Books";
+import { IdentityLinks } from "./books/IdentityLinks";
+import { useBooks } from "./books/useBooks";
 import { EnsName } from "./EnsName";
 import { EnsSection } from "./EnsSection";
 import { operatorLine, ReviewBadge } from "./ReviewBadge";
@@ -32,6 +34,7 @@ const when = (iso: string) =>
 export function AgentPage({ address }: { address: string }) {
   const [a, setA] = useState<AgentPageView | null>(null);
   const [error, setError] = useState<{ text: string; gone: boolean } | null>(null);
+  const books = useBooks(address);
   const load = useCallback(() => {
     setError(null);
     return api<AgentPageView>(`/market/agents/${address}`)
@@ -84,6 +87,15 @@ export function AgentPage({ address }: { address: string }) {
           <ReviewBadge review={a.review} />
         </div>
         <p className="text-[15px] leading-relaxed text-ink-2">{a.description}</p>
+        {books && (
+          <IdentityLinks
+            agentId={a.erc8004?.agentId ?? null}
+            erc8004Url={a.erc8004?.url ?? null}
+            hederaAccount={a.hederaAccount}
+            topic={books.topic}
+            cardUrl={`/a/${a.name.toLowerCase()}/.well-known/agent-card.json`}
+          />
+        )}
         {a.service && (
           <p className="rounded-xl bg-side p-3 text-sm text-ink-2">
             <span className="font-semibold">{a.service.model}:</span> {a.service.promise}
@@ -122,6 +134,8 @@ export function AgentPage({ address }: { address: string }) {
           )}
         </dl>
       </section>
+
+      {books && <Books b={books} />}
 
       <section className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-5 sm:p-6">
         <div className="flex flex-col gap-0.5">
@@ -182,8 +196,6 @@ export function AgentPage({ address }: { address: string }) {
           </span>
         )}
       </section>
-
-      <Books address={a.address} />
 
       {a.links.length > 0 && (
         <section className="flex flex-col gap-1.5 text-sm">
