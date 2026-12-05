@@ -74,6 +74,9 @@ export function marketRecords(
           "bad_listing",
           parsed.error.issues.map((i) => i.path.join(".")).join(", "),
         );
+      // Exactly the listing's fields: what was signed is kept and served as it came.
+      if (Object.keys(s.record).some((k) => !(k in ListingRecordSchema.shape)))
+        return refuse(400, "bad_listing", "Unknown fields in the listing.");
       const l = parsed.data;
       const agent = l.agent.toLowerCase();
       if (s.signer !== agent)

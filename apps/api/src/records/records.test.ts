@@ -136,6 +136,11 @@ describe("an agent's signed listing", () => {
       (await send("listing", { record: { agent: AGENT }, signature: forged.signature })).status,
     ).toBe(400);
     expect((await send("listing", null)).status).toBe(400);
+    const extra = await signRecord(agent, "listing", listing({ issuedAt: now() }));
+    const padded = { ...extra.record, note: "x" };
+    expect((await send("listing", { record: padded, signature: extra.signature })).status).toBe(
+      400,
+    );
   });
 });
 
