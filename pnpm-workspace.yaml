@@ -7,3 +7,7 @@ allowBuilds:
   esbuild: true
   # The Hiero SDK's protobufjs only runs a version check at install; the SDK works without it.
   protobufjs: false
+
+overrides:
+  # Security: ws <8.23.0 (memory exhaustion DoS) comes in transitively (viem, isows).
+  "ws@<8.23.0": "8.23.0"

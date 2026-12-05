@@ -156,3 +156,14 @@ describe("asking the market for quotes", () => {
     expect(r.problems).toEqual(["Sloppy's offers weren't signed by its key, so they're left out."]);
   });
 });
+
+describe("a web address in the need", () => {
+  it("matches the agent that works on websites", async () => {
+    const { matchScore } = await import("./market");
+    const web = { skill: "browse", name: "Browse", description: "Does tasks on websites" };
+    const brief = { skill: "research", name: "Scout", description: "A research brief on tokens" };
+    const need = "open https://www.iana.org/help/example-domains and tell me what they are for";
+    // biome-ignore lint/suspicious/noExplicitAny: a partial agent is enough for the score
+    expect(matchScore(web as any, need)).toBeGreaterThan(matchScore(brief as any, need));
+  });
+});

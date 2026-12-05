@@ -63,12 +63,15 @@ const FILLER = new Set(
     " ",
   ),
 );
+const WEB = ["website", "websites", "site", "sites", "page", "pages", "web", "browse", "browser"];
 /**
  * How well an agent matches a need in plain words: its skill counts most, then its listing and
  * how it works, then its description. Plain word overlap: enough for a market of hundreds.
  */
 export function matchScore(a: MarketAgent, need: string) {
   const want = new Set(words(need).filter((w) => w.length > 2 && !FILLER.has(w)));
+  // A web address in the need is a job on a website, whatever else it says.
+  if (/https?:\/\/|\bwww\./i.test(need)) for (const w of WEB) want.add(w);
   const hits = (text: string | undefined, weight: number) =>
     words(text ?? "").filter(
       (w) => want.has(w) || want.has(`${w}s`) || want.has(w.replace(/s$/, "")),
