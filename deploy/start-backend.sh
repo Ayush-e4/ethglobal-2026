@@ -15,6 +15,8 @@ pnpm exec tsx src/browser/main.ts &
 pnpm exec tsx src/lookups/uniswap-main.ts &
 pnpm exec tsx src/swap/main.ts &
 pnpm exec tsx src/scout/main.ts &
+pnpm exec tsx src/quill/main.ts &
+pnpm exec tsx src/lookups/twap-main.ts &
 cd /app/apps/api && pnpm exec tsx src/index.ts &
 wait -n
 echo "a backend process stopped; restarting the container" >&2

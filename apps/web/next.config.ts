@@ -15,6 +15,8 @@ const AGENTS = {
   uniswapprice: 8806,
   browse: 8807,
   swap: 8808,
+  quill: 8809,
+  uniswaptwap: 8811,
 };
 
 const nextConfig: NextConfig = {
