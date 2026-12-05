@@ -68,11 +68,12 @@ API with `store: false` (nothing about the page is kept at OpenAI), reasoning ef
 | Private and local addresses never opened (localhost, 10/8, 169.254 metadata, ...) | `policy.isPrivateHost`, in the same hook, for subresources too; and at the quote |
 | Hand back at CAPTCHA, login, payment | `policy.pageStop`, run on every page **before** the model sees it: reCAPTCHA/hCaptcha/Turnstile frames and "verify you are human" text; a visible password field or a login path; card fields or a checkout path. It never types credentials, card data or solves a CAPTCHA |
 | Never type secrets | `policy.typeProblem`: password, card, one-time-code fields, and any text that is a card number (Luhn). Applies to the `dom` `type` action and the `computer` `type` action (checked against the focused field) |
+| No secret in a step's label | `policy.hideTyped`: the label says `Type into "<field>"` without the text for a refused field or text, a field whose name sounds secret (password, PIN, code, card, IBAN...), or 9+ digits (card, account, phone). The `computer` driver's typing is always `Type text`. The API masks captions again (below) |
 | Ask before submitting or sending | `policy.needsApproval` + `runner.gate`: a button in a non-GET form, a send/post/order/delete-like button, or Enter in such a form. Unless the buyer set `allowSubmit`, the runner logs an `approval_request` and waits for the buyer's signed answer; no answer in `BROWSER_APPROVAL_SECONDS` (180) counts as no. Searches (GET forms) are not asked |
 | Page text is untrusted data | The page is fenced as `<page untrusted="true">` in the prompt, the standing rules say so, and no rule in code reads page text as an order. Step history is built by us, not copied from the page. Nothing the page says can raise the limits or widen the allow-list |
 | Caps per job | `runner.ts`: steps (`BROWSER_MAX_STEPS`, 25), wall time excluding time waiting for the buyer (`BROWSER_MAX_SECONDS`, 300), model tokens (`BROWSER_MAX_TOKENS`, 250k), and at most `BROWSER_CONCURRENCY` (2) browsers at once |
 | Fresh browser per job | `BrowserHost.session`: a new Chromium context (no cookies, no storage, downloads off, service workers blocked, no permissions), closed at the end |
-| Screenshots short-lived | `steps.ts`: small JPEGs in `.data/browse-steps/<job>/`, swept after `BROWSER_SHOT_MINUTES` (60); the step text stays |
+| Screenshots short-lived | `steps.ts`: small JPEGs in `.data/browse-steps/<job>/`, swept `BROWSER_SHOT_MINUTES` (60) after the job's last one; the step text stays. Never less than delivery time + review window (`MIN_SHOT_MINUTES`, 35), so the last page outlives the review even when the job finished late |
 
 ## Watching a job, answering its questions
 
@@ -141,6 +142,37 @@ When a hired Browse job stops before a submit/send, the question goes to the per
    agent's `/jobs/:id/approvals/:approvalId`, which checks the signer against the escrow's limit.
    The chat gets a line saying what was decided.
 
+## What it saw, in the chat
+
+The person who hired Browse sees its screenshots in the chat, through the API, never from the
+agent directly (the agent's address and the job's token stay on the server).
+
+- **On delivery** (`hiring/follow.ts`, the "Delivered: ..." message, and a hand-back's "couldn't do
+  it and refunded" one): a `screenshots` card (`@app/shared`: `hireId`, `agentName`, `items:
+  [{n, url, caption, at}]`). `hiring/browse-shots.ts` picks at most four from the steps log, only
+  steps whose picture the agent still keeps: the first page, the questions it asked (the latest
+  two), the last page, then steps spread evenly between. The web draws a strip of thumbnails
+  with captions (lazy-loaded); a tap opens a lightbox (Esc, a tap outside, a swipe down closes;
+  arrows or swipes go through them). One no longer kept says so.
+- **While it works**: the hire card shows the newest screenshot, marked Live. It polls
+  `GET /chats/:id/hires/:hireId/shots` (`{latest, done}`) only while the chat is open and
+  visible, one request per 3 s at most (the newest step, or on the next tick its picture), and
+  stops when the job is done. The API keeps a look at the agent's steps for 1.5 s, shared with
+  the approvals, so the chat, the live view and Telegram don't add up at the agent.
+- **The picture**: `GET /chats/:id/hires/:hireId/shots/:n` (the chat's owner only, a Browse hire
+  only) fetches `<jobUrl>/steps/:n/shot` with the read token through `agentFetch` (https, no
+  private address, the listed endpoint's origin, 4 MB cap), passes it on only if its first bytes
+  are a JPEG or PNG, with `nosniff` and `cache-control: private, max-age=300`. `410` once the
+  agent no longer keeps it, `502` if what came back is not a picture or the agent can't be
+  reached, `404` for anything else. The approval card's screenshot goes through the same reader
+  (`hiring/browse-job.ts`).
+- **Captions** are the step's label, one line, at most 80 characters, and masked again by the API
+  (`captionOf`): no address query or fragment, no text typed into a field whose name sounds
+  secret, no run of 9+ digits.
+- **Sealed jobs**: the screenshots are not sealed. Like the live steps, they are behind the job's
+  read token over TLS, and the API serves them to the chat's owner only (see
+  [sealed-jobs.md](sealed-jobs.md)). Only the result is sealed.
+
 ## Deploy
 
 Chromium runs in the **backend container** (`deploy/Dockerfile.backend`): one more process in
@@ -185,8 +217,9 @@ stop with `login` without calling the model.
 
 ## Risks and limits
 
-- **Capability URLs.** Steps, screenshots and results are open to anyone holding the escrow id
-  (as `GET /jobs/:id` already is). Screenshots are swept after an hour; the result persists.
+- **Read tokens, not sealing.** Steps, screenshots and results need the job's read token (see "Who
+  can read a job"); steps and screenshots travel over TLS, not sealed. Screenshots are swept an
+  hour after the job (never before its review window ends); the result persists.
 - **DNS rebinding / IP checks** are by hostname: a public name that resolves to a private address
   is not caught by the hook. Run the container without access to the VM's private network.
 - **Bot walls**: many sites block headless Chromium; Browse hands back at a CAPTCHA, it never

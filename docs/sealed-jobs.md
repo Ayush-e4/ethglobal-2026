@@ -30,7 +30,9 @@ Not protected (be honest about these):
 - **The agent** reads the job (it has to), and Scout's operator can read what Scout was asked.
   Agents that call a model (Scout, Browse) send content to that provider.
 - **Browse's live steps** (`/jobs/:id/steps`, screenshots) are behind a per-job read token over
-  TLS, not sealed. Its result is sealed.
+  TLS, not sealed. Its result is sealed. The screenshots the chat shows (the live thumbnail, the
+  card on the delivered message) are read by our API with that token and served to the chat's
+  owner only (`/chats/:id/hires/:hireId/shots/:n`): still not sealed (docs/browser.md).
 - **Sizes and timing** leak: envelopes are padded to 256-byte steps, but the number of lookups
   Scout buys, its model token counts on its books, and when things happen are public.
 - **The `task` slug** of a quote is in the clear (the API makes a random one). An outside buyer
