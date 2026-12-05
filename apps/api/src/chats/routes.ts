@@ -2,6 +2,7 @@ import { type Card, SendMessageSchema } from "@app/shared";
 import { Hono } from "hono";
 import { currentUser } from "../auth/current";
 import { ApprovalExpired, claimApproval } from "../brain/mcp/approvals";
+import { claimStanding } from "../brain/standing/answer";
 import type { TurnRunner } from "../brain/turns/runner";
 import { resumeFrom, streamTurn } from "../brain/turns/sse";
 import type { Db } from "../db/client";
@@ -80,8 +81,14 @@ export function chatRoutes(
 
     const { images, files, thumbs, clientId, mcpApproval } = body.data;
     // Approve / Decline on a connected tool's card: only while that reply is the chat's latest
-    // (a retry with the same clientId still attaches); the words saved are ours.
-    const answer = mcpApproval ? await claimApproval(db, user.id, chat.id, mcpApproval) : null;
+    // (a retry with the same clientId still attaches); the words saved are ours. Start / Not now
+    // on a standing order card: only while it waits for an answer.
+    const standingOrder = mcpApproval ? undefined : body.data.standingOrder;
+    const answer = mcpApproval
+      ? await claimApproval(db, user.id, chat.id, mcpApproval)
+      : standingOrder
+        ? await claimStanding(db, user.id, chat.id, standingOrder)
+        : null;
     const text = answer?.text ?? body.data.text;
     const sent = Date.now();
     // The photos' thumbnails stay with the message; the model reads the full ones this turn only.
@@ -96,6 +103,7 @@ export function chatRoutes(
         files,
         clientId,
         ...(mcpApproval ? { mcpApproval } : {}),
+        ...(standingOrder ? { standingOrder } : {}),
         save: () =>
           answer?.expired
             ? Promise.reject(new ApprovalExpired())

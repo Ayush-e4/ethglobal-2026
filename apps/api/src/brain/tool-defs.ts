@@ -37,6 +37,51 @@ const fn = (
 });
 
 const str = (description: string): Schema => ({ type: "string", description });
+const int = (description: string): Schema => ({ type: "integer", description });
+
+/** Standing orders (docs/standing-orders.md): a lookup agent paid on a schedule, after Start. */
+const STANDING_TOOLS = [
+  fn(
+    "create_standing_order",
+    'Check something on a schedule with a paid lookup agent (find_agents shows kind "lookup"), and tell the person when a condition is met, or every time. Only when the person asked for it in their own words in this message. It shows them a card with the agent, how often, the cost per run, the most it can spend and until when; nothing runs or is paid until they tap Start there. Read the agent\'s form with agent_input first.',
+    {
+      title: str("A short name, e.g. 'ETH below 3,000 USDC'"),
+      skill: str("The lookup agent's skill"),
+      input: {
+        type: "array",
+        description: "The agent's form, filled in: one entry per field",
+        items: {
+          type: "object",
+          properties: { name: str("The field"), value: str("Its value, as text") },
+          required: ["name", "value"],
+          additionalProperties: false,
+        },
+      },
+      every_minutes: int("How often, in minutes, at least 10 (null when daily_at is set)"),
+      daily_at: str(
+        "Once a day at this time, HH:MM in the person's timezone (null with every_minutes)",
+      ),
+      condition: {
+        type: "string",
+        enum: ["always", "below", "above", "crosses"],
+        description:
+          "always: report every run. below / above: tell them once when the number goes below / above the threshold, then stop. crosses: tell them each time it crosses the threshold.",
+      },
+      field: str("The answer line to read the number from, e.g. 'Price' (null: the first line)"),
+      threshold: { type: "number", description: "The number for below, above or crosses" },
+      max_runs: int("The most runs"),
+      budget_usdc: { type: "number", description: "The most it may spend in all, in USDC" },
+      ends_at: str("When it stops at the latest, ISO 8601 with offset (null: in 7 days)"),
+    },
+    ["title", "skill", "input", "condition", "max_runs", "budget_usdc"],
+  ),
+  fn(
+    "stop_standing_order",
+    "Stop one of the person's standing orders at once (list_open_loops shows their ids).",
+    { id: str("The standing order's id") },
+    ["id"],
+  ),
+];
 
 /** A market tool as a function tool. Free-form `input` forms can't be strict. */
 function market(t: ToolDef) {
@@ -111,7 +156,11 @@ export const FUNCTION_TOOLS = [
     },
     ["url", "what_to_watch", "every"],
   ),
-  fn("list_open_loops", "List the person's open reminders, watches and follow-ups.", {}),
+  fn(
+    "list_open_loops",
+    "List the person's open reminders, watches, follow-ups and standing orders.",
+    {},
+  ),
   fn(
     "update_open_loop",
     "Close or change an open loop. 'accept' means the person agreed to be checked in on.",
@@ -122,6 +171,7 @@ export const FUNCTION_TOOLS = [
     },
     ["id", "action"],
   ),
+  ...STANDING_TOOLS,
   fn(
     "start_task",
     "Hand a job that takes more than about 20 seconds (research, a long write-up) to the background. It reports back in this chat.",

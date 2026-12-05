@@ -14,6 +14,10 @@ import { summarizeChat } from "./memory/summarize";
 import type { JobQueue } from "./queue";
 import { runService } from "./runs/service";
 import { runTask } from "./runs/worker";
+import { type StandingLimits, standingLimits } from "./standing/config";
+import { runStandingTick } from "./standing/notify";
+import { standingStore } from "./standing/store";
+import { sweepStanding } from "./standing/sweep";
 import type { Luna } from "./types";
 
 export interface BrainOptions {
@@ -24,6 +28,7 @@ export interface BrainOptions {
   notify?: Notify; // tells the person outside the app (Telegram)
   limits?: BrainLimits;
   mcp?: Partial<McpDeps>; // the person's own MCP servers: MCP_SECRET_KEY by default
+  standing?: StandingLimits; // standing orders' caps: STANDING_* env by default
   log?: (line: string) => void;
   now?: () => Date;
 }
@@ -39,6 +44,11 @@ export function createBrain(o: BrainOptions) {
   const runs = runService(db, queue);
   const mcpConfig = mcpDeps(o.mcp);
   const mcp = mcpStore(db, mcpConfig);
+  const standingCaps = o.standing ?? standingLimits();
+  const standing = {
+    deps: { db, queue, market: o.market, limits: standingCaps, notify: o.notify, now },
+    store: standingStore(db, queue, standingCaps, now),
+  };
   const deps: BrainDeps = {
     db,
     luna,
@@ -49,6 +59,7 @@ export function createBrain(o: BrainOptions) {
     loops,
     runs,
     mcp,
+    standing,
     log,
     now,
   };
@@ -79,6 +90,14 @@ export function createBrain(o: BrainOptions) {
       async (j) => void (await fireFollowup(f, String(j.followupId))),
     );
     await queue.work("watch.check", async (j) => void (await checkWatch(f, String(j.loopId))));
+    await queue.work(
+      "standing.tick",
+      async (j) => void (await runStandingTick(standing.deps, String(j.orderId), String(j.at))),
+    );
+    // A tick whose job was lost (a restart between claiming and queueing) is queued again.
+    const sweep = () => void sweepStanding(standing.deps).catch((e) => log(`standing: ${e}`));
+    sweep();
+    setInterval(sweep, 5 * 60_000).unref();
   }
 
   return {
@@ -87,6 +106,7 @@ export function createBrain(o: BrainOptions) {
     loops,
     runs,
     mcp: { store: mcp, deps: mcpConfig },
+    standing,
     deps,
     startWorkers,
   };

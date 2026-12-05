@@ -231,6 +231,13 @@ export function cardMessages(card: Card, appLink: string | null): Send[] {
           web,
         ),
       ];
+    case "standing_order":
+      return [
+        msg(
+          `<b>${esc(card.title)}</b>: ${esc(card.agentName)} ${esc(card.schedule)}, ${usdc(card.feeUnits)} a run, at most ${usdc(card.budgetUnits)} in all. ${esc(card.condition)} Nothing runs until you tap Start in Shikigami.${web ? "" : `\n\n${esc(appLink ?? "")}`}`,
+          web,
+        ),
+      ];
     default:
       return []; // "hire": its live message; "traveller": asked by the chat
   }

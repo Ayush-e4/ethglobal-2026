@@ -1,13 +1,14 @@
 import type { KeySig } from "@app/mandates";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app";
-import { limits, quotes } from "../db/schema";
+import { chats, limits, quotes, standingOrders } from "../db/schema";
 import { testDb } from "../test/db";
 import { softPasskey } from "../test/passkey";
 import type { WalletChain } from "../wallet/chain";
 import { walletApprovals } from "../wallet/ops";
 import { passkeyKey, walletService } from "../wallet/service";
-import { limitParams } from "./limits";
+import { type LimitTerms, limitParams } from "./limits";
 import type { HiringService } from "./service";
 
 const ORIGIN = "http://localhost:3000";
@@ -35,7 +36,8 @@ async function setup() {
   };
   const wallets = walletService(db, chain, { giftUnits: 0n, giftsPerDay: 0, log: () => {} });
   const hiring = {
-    newLimit: (payee: `0x${string}`) => limitParams(CONCIERGE, USDC, payee),
+    newLimit: (payee: `0x${string}`, terms?: LimitTerms) =>
+      limitParams(CONCIERGE, USDC, payee, terms),
     registryAddress: REGISTRY,
     registry: { registry: REGISTRY, remaining: async () => 80_000n },
   } as unknown as HiringService;
@@ -180,5 +182,49 @@ describe("Face ID spending limits", () => {
     const someoneElse = demo.headers.get("set-cookie")?.split(";")[0] ?? "";
     expect((await call(`${path}/face-id`, someoneElse, {})).status).toBe(404);
     expect(await (await call("/wallet/limits", someoneElse)).json()).toEqual([]);
+  });
+
+  it("a standing order's limit is on that order's terms: what's left, its cost a run, its end", async () => {
+    const { db, call, me, chat, device } = await setup();
+    const [c] = await db.select().from(chats).where(eq(chats.id, chat.id));
+    const LOOKUP = "0x00000000000000000000000000000000000000c1";
+    const [o] = await db
+      .insert(standingOrders)
+      .values({
+        userId: c?.userId ?? "",
+        chatId: chat.id,
+        title: "ETH below 3,000 USDC",
+        skill: "uniswap-price",
+        agentName: "Uniswap Price",
+        agentAddress: LOOKUP,
+        input: { base: "ETH" },
+        feeUnits: 2000n,
+        everyMinutes: 10,
+        timezone: "UTC",
+        condition: { kind: "below", field: null, threshold: 3000 },
+        maxRuns: 10,
+        budgetUnits: 20_000n,
+        spentUnits: 4000n,
+        endsAt: new Date(Date.now() + 48 * 3_600_000),
+        status: "paused",
+        why: "needs_limit",
+      })
+      .returning();
+    const face = `/chats/${chat.id}/limits/face-id`;
+    expect((await call(face, me, { payee: LOOKUP })).status).toBe(409); // never asked here
+    expect((await call(face, me, { payee: PAYEE, standingOrderId: o?.id })).status).toBe(409);
+    const prep = await call(face, me, { payee: LOOKUP, standingOrderId: o?.id });
+    expect(prep.status).toBe(200);
+    const { opId, options } = (await prep.json()) as Prepared;
+    const done = await call(`/chats/${chat.id}/limits`, me, {
+      opId,
+      response: device.signIn(options.challenge),
+    });
+    expect(done.status).toBe(201);
+    const [limit] = await db.select().from(limits).where(eq(limits.payee, LOOKUP));
+    expect(limit?.budgetUnits).toBe(16_000n);
+    const hours = ((limit?.expiresAt.getTime() ?? 0) - Date.now()) / 3_600_000;
+    expect(hours).toBeGreaterThan(48.5);
+    expect(hours).toBeLessThan(49.5);
   });
 });

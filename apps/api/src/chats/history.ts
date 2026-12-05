@@ -1,4 +1,4 @@
-import type { Card } from "@app/shared";
+import { type Card, formatUsdc } from "@app/shared";
 
 const usdc = (units: string) => `${(Number(units) / 1e6).toFixed(2)} USDC`;
 
@@ -45,6 +45,8 @@ export function cardNote(card: Card): string {
       return `[asked the user's OK to run ${card.tool} on their connected server ${card.server}, with ${card.arguments}]`;
     case "photos":
       return `[the user sent ${card.thumbs.length} photo${card.thumbs.length === 1 ? "" : "s"} with this message: what your reply said about them is what you know of them now]`;
+    case "standing_order":
+      return `[standing order proposed (id ${card.id}), waiting for the user to tap Start: ${card.title}; ${card.agentName} (${card.skill}) ${card.schedule}, ${formatUsdc(BigInt(card.feeUnits))} USDC a run, at most ${card.maxRuns} runs and ${formatUsdc(BigInt(card.budgetUnits))} USDC in all, until ${card.endsAt}. ${card.condition} Nothing runs before Start.]`;
     case "screenshots":
       return `[${card.agentName}'s screenshots of the pages it worked on, shown to the user (you can't see them): ${card.items.map((i) => i.caption).join("; ")}]`;
   }

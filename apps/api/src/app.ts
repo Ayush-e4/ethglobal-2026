@@ -14,6 +14,7 @@ import type { MemoryStore } from "./brain/memory/store";
 import { brainRoutes } from "./brain/routes";
 import type { RunBus } from "./brain/routes/runs";
 import type { RunService } from "./brain/runs/service";
+import type { StandingStore } from "./brain/standing/store";
 import { turnRoutes } from "./brain/turns/routes";
 import { type TurnRunner, turnRunner } from "./brain/turns/runner";
 import type { Concierge, Luna } from "./brain/types";
@@ -75,7 +76,8 @@ export type AppOptions = {
     pollMs?: number;
     deps?: { luna: Pick<Luna, "containerFile"> }; // files the code interpreter made
     mcp?: { store: McpStore; deps: McpDeps }; // the person's own MCP servers (Settings)
-  }; // memories, settings, loops, runs, code files, MCP servers
+    standing?: { store: StandingStore }; // standing orders
+  }; // memories, settings, loops, runs, code files, MCP servers, standing orders
   hiring?: HiringService;
   wallets?: WalletService;
   walletChain?: WalletChain; // with `approvals`: Face ID approvals of spending limits

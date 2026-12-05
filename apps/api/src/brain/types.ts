@@ -1,4 +1,11 @@
-import type { Card, ChatFile, ChatImage, ConciergeEvent, McpApproval } from "@app/shared";
+import type {
+  Card,
+  ChatFile,
+  ChatImage,
+  ConciergeEvent,
+  McpApproval,
+  StandingAnswer,
+} from "@app/shared";
 import type { ToolContext } from "../concierge/tool-types";
 
 /** One Responses API item, kept exactly as the model made it (or as we send it). */
@@ -68,6 +75,8 @@ export interface ConciergeInput {
   /** The person answered an `mcp_approval` card (already checked to be pending): this turn sends
    * the answer to the model instead of a message (docs/mcp-tools.md). */
   mcpApproval?: McpApproval;
+  /** Start / Not now on a standing order card (checked by the route): answered without the model. */
+  standingOrder?: StandingAnswer;
   emit: (event: ConciergeEvent) => void;
   signal?: AbortSignal;
 }

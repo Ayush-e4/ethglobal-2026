@@ -24,6 +24,8 @@ const LABEL: Record<string, string> = {
   start_task: "Starting that in the background",
   get_task: "Checking the task",
   cancel_task: "Stopping the task",
+  create_standing_order: "Setting up a standing order",
+  stop_standing_order: "Stopping the standing order",
 };
 
 /**

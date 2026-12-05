@@ -8,6 +8,8 @@ import type { McpStore } from "./mcp/store";
 import type { MemoryStore } from "./memory/store";
 import type { JobQueue } from "./queue";
 import type { RunService } from "./runs/service";
+import type { StandingStore } from "./standing/store";
+import type { StandingDeps } from "./standing/tick";
 import type { Luna } from "./types";
 
 /** Everything the assistant is built from. */
@@ -21,6 +23,7 @@ export interface BrainDeps {
   loops: LoopStore;
   runs: RunService;
   mcp?: McpStore; // the person's own MCP servers (docs/mcp-tools.md)
+  standing?: { deps: StandingDeps; store: StandingStore }; // docs/standing-orders.md
   log: (line: string) => void;
   now?: () => Date;
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AuctionSchema, BidSchema, ChoiceSchema } from "./auction";
 import { McpApprovalCardSchema, McpApprovalSchema } from "./mcp";
+import { StandingAnswerSchema, StandingOrderCardSchema } from "./standing";
 
 /** What the concierge streams to the app: text deltas, plus cards the app draws (agents, quotes). */
 const units = z.string().regex(/^\d+$/); // USDC base units (6 decimals)
@@ -81,10 +82,7 @@ export const QuotesCardSchema = z.object({
   auction: AuctionSchema.optional(), // how the request for quotes went
 });
 
-/**
- * An agent was hired: its fee is held in escrow. Until `undoUntil` the user can cancel (nothing is
- * paid); after it the agent works, and the app reads the hire's live status by `hireId`.
- */
+/** A hire: its fee is held in escrow, undoable until `undoUntil`; live status by `hireId`. */
 export const HireCardSchema = z.object({
   type: z.literal("hire"),
   hireId: z.string(),
@@ -108,12 +106,12 @@ export const LimitCardSchema = z.object({
   capUnits: units, // the most for one payment
   hours: z.number().int().positive(),
   reply: z.string(),
+  standingOrderId: z.string().uuid().optional(), // for a standing order: approving starts it
 });
 
 /**
  * Before booking: who it's for. The app shows the account's saved travellers (or a form for
- * someone new); their details stay out of the chat and the model. Once chosen, the app sends
- * `reply` as the user, to carry on.
+ * someone new), kept out of the chat and the model. Once chosen, the app sends `reply` as the user.
  */
 export const TravellerCardSchema = z.object({
   type: z.literal("traveller"),
@@ -157,8 +155,7 @@ export const AnswerCardSchema = z.object({
 
 /**
  * Files the assistant made by running code (a chart, a CSV): a download link each, on this app's
- * own origin (`/api/code-files/...`). The code's sandbox expires about 20 minutes after it last
- * ran, and its files with it (the link then says so).
+ * own origin (`/api/code-files/...`). They expire with the code's sandbox (~20 idle minutes).
  */
 export const FilesCardSchema = z.object({
   type: z.literal("files"),
@@ -211,6 +208,7 @@ export const CardSchema = z.discriminatedUnion("type", [
   FilesCardSchema,
   ScreenshotsCardSchema,
   McpApprovalCardSchema, // the person's own tool needs their OK (./mcp.ts)
+  StandingOrderCardSchema, // a paid check on a schedule, waiting for Start (./standing.ts)
 ]);
 export type Card = z.infer<typeof CardSchema>;
 
@@ -289,10 +287,12 @@ export const SendMessageSchema = z
     thumbs: PhotosCardSchema.shape.thumbs.optional(),
     // The client's own id for this send: a retried POST attaches to the same turn, never a second.
     clientId: z.string().uuid().optional(),
-    // Approve or Decline on an `mcp_approval` card: the server writes the message's words.
+    // Approve / Decline on an `mcp_approval` card, Start / Not now on a `standing_order` card:
+    // the server writes the message's words.
     mcpApproval: McpApprovalSchema.optional(),
+    standingOrder: StandingAnswerSchema.optional(),
   })
   .refine(
-    (m) => m.text.length > 0 || m.images.length > 0 || m.files.length > 0 || !!m.mcpApproval,
-    "a message, a photo, a file or an answer to an approval",
+    (m) => !!(m.text || m.images.length || m.files.length || m.mcpApproval || m.standingOrder),
+    "a message, a photo, a file or an answer to a card",
   );

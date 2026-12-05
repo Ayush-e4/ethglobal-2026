@@ -3,6 +3,8 @@ import { z } from "zod";
 import { runTool } from "../concierge/tools";
 import type { BrainDeps, Turn } from "./deps";
 import { searchMemories, searchSummaries } from "./memory/search";
+import { orderView } from "./standing/store";
+import { standingTool } from "./standing/tool";
 import { recordEmbedding } from "./usage";
 
 export interface Outcome {
@@ -198,21 +200,35 @@ export async function callTool(
     }
     case "list_open_loops": {
       const loops = await d.loops.list(userId);
-      return {
-        result: loops.length
-          ? JSON.stringify(
-              loops.map((l) => ({
-                id: l.id,
-                kind: l.kind,
-                title: l.title,
-                status: l.status,
-                due: l.dueAt?.toISOString() ?? null,
-                consent: l.consent,
-              })),
-            )
-          : "Nothing open.",
-      };
+      const orders = ((await d.standing?.store.list(userId)) ?? []).map(orderView);
+      const all = [
+        ...loops.map((l) => ({
+          id: l.id,
+          kind: l.kind,
+          title: l.title,
+          status: l.status,
+          due: l.dueAt?.toISOString() ?? null,
+          consent: l.consent,
+        })),
+        ...orders.map(
+          ({ id, title, status, schedule, condition, runs, spentUnits, lastValue }) => ({
+            id,
+            kind: "standing_order",
+            title,
+            status,
+            schedule,
+            condition,
+            runs,
+            spentUsdc: Number(spentUnits) / 1e6,
+            lastValue,
+          }),
+        ),
+      ];
+      return { result: all.length ? JSON.stringify(all) : "Nothing open." };
     }
+    case "create_standing_order":
+    case "stop_standing_order":
+      return standingTool(d, t, name, args);
     case "update_open_loop": {
       const p = Update.safeParse(args);
       if (!p.success) return bad("give id and action");
