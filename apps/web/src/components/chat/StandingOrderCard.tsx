@@ -94,8 +94,7 @@ export function StandingOrderCard({ card, ctx }: { card: CardData; ctx: CardCtx 
         Asks <strong>{card.agentName}</strong> {card.schedule}. {card.condition}
       </p>
       <p className="text-[13px] leading-relaxed text-[#5C3A00]">
-        <span className="font-mono">{standingTerms(card)}</span> Each run is a paid lookup on
-        Hedera, within these limits.
+        {standingTerms(card)} Each run is a paid lookup on Hedera, within these limits.
       </p>
       {view && view.status !== "proposed" && (
         <div role="status" className="flex flex-col gap-1 rounded-xl bg-white px-3 py-2.5 text-sm">
