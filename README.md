@@ -63,6 +63,8 @@ extended at ETHGlobal Agentic Markets (Dec 3-6, 2026). The two are kept apart be
 - **Browse**, a browser agent for sites with no API ([docs/browser.md](docs/browser.md)). A
   market agent paid per job into escrow; guardrails on sites and actions; hands back (and
   refunds) at logins, payments and CAPTCHAs.
+- **Uniswap Swap**, which does a real Uniswap swap on Ethereum Sepolia, paid for through escrow on
+  Hedera and delivered with the transaction hash ([docs/swap.md](docs/swap.md)).
 - **Uniswap Price**, a lookup agent on Uniswap v3 QuoterV2 ([docs/agents.md](docs/agents.md)),
   0.002 USDC per answer; Scout buys it. Notes in [FEEDBACK.md](FEEDBACK.md).
 - **The live view** ([docs/live.md](docs/live.md)). A public `/live` page and a per-chat stream

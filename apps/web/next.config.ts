@@ -14,6 +14,7 @@ const AGENTS = {
   scout: 8805,
   uniswapprice: 8806,
   browse: 8807,
+  swap: 8808,
 };
 
 const nextConfig: NextConfig = {

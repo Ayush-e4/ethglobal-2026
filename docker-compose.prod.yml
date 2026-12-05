@@ -34,6 +34,7 @@ services:
       SCOUT_URL: ${APP_ORIGIN}/a/scout
       UNISWAP_PRICE_URL: ${APP_ORIGIN}/a/uniswapprice
       BROWSE_URL: ${APP_ORIGIN}/a/browse
+      SWAP_URL: ${APP_ORIGIN}/a/swap
       HEDERA_NETWORK: ${HEDERA_NETWORK:-}
       HEDERA_ACCOUNT_ID: ${HEDERA_ACCOUNT_ID:-}
       HEDERA_PRIVATE_KEY: ${HEDERA_PRIVATE_KEY:-}
@@ -87,6 +88,10 @@ services:
       UNISWAP_PRICE_PRIVATE_KEY: ${UNISWAP_PRICE_PRIVATE_KEY:-}
       UNISWAP_PRICE_ACCOUNT_ID: ${UNISWAP_PRICE_ACCOUNT_ID:-}
       UNISWAP_RPC_URLS: ${UNISWAP_RPC_URLS:-}
+      # Uniswap Swap (docs/swap.md): its Hedera account and key (agents-setup); the key is also its
+      # Ethereum Sepolia wallet: fund that address with Sepolia ETH.
+      SWAP_PRIVATE_KEY: ${SWAP_PRIVATE_KEY:-}
+      SWAP_ACCOUNT_ID: ${SWAP_ACCOUNT_ID:-}
       SCOUT_PRIVATE_KEY: ${SCOUT_PRIVATE_KEY:-}
       SCOUT_ACCOUNT_ID: ${SCOUT_ACCOUNT_ID:-}
       SCOUT_BOOKS_TOPIC_ID: ${SCOUT_BOOKS_TOPIC_ID:-}

@@ -13,6 +13,7 @@ pnpm exec tsx src/flights/main.ts &
 pnpm exec tsx src/lookups/main.ts &
 pnpm exec tsx src/browser/main.ts &
 pnpm exec tsx src/lookups/uniswap-main.ts &
+pnpm exec tsx src/swap/main.ts &
 pnpm exec tsx src/scout/main.ts &
 cd /app/apps/api && pnpm exec tsx src/index.ts &
 wait -n
