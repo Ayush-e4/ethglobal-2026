@@ -26,7 +26,7 @@ export function TabBar() {
   return (
     <nav
       aria-label="Main"
-      className="tabbar fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/90 backdrop-blur-xl md:hidden"
+      className="tabbar fixed inset-x-0 bottom-0 z-30 border-t-2 border-[#eeebf6] bg-side/95 backdrop-blur-xl md:hidden"
     >
       <ul className="relative mx-auto flex max-w-[520px] items-stretch justify-around px-1">
         {/* The highlight slides from tab to tab, springing a little, like iOS and Android's. */}
@@ -39,7 +39,7 @@ export function TabBar() {
               transform: `translateX(${at * 100}%)`,
             }}
           >
-            <span className="h-full w-12 rounded-full bg-teal-soft" />
+            <span className="h-full w-14 rounded-full bg-white shadow-[0_0_0_2px_var(--color-lavender)]" />
           </span>
         )}
         {TABS.map(({ href, label, Icon }) => {
@@ -52,7 +52,7 @@ export function TabBar() {
                 transitionTypes={["tab"]}
                 aria-current={here ? "page" : undefined}
                 onClick={() => !here && haptic("tap")}
-                className={`press flex min-h-[54px] flex-1 flex-col items-center justify-start gap-0.5 rounded-xl pt-[7px] text-[11px] font-semibold transition-colors duration-200 ${here ? "text-teal" : "text-muted"}`}
+                className={`press flex min-h-[54px] flex-1 flex-col items-center justify-start gap-0.5 rounded-[14px] pt-[7px] text-[11px] font-bold transition-colors duration-200 ${here ? "text-violet" : "text-ink-3"}`}
               >
                 <span className="flex h-7 w-12 items-center justify-center">
                   <Icon size={21} strokeWidth={here ? 2.2 : 1.8} />

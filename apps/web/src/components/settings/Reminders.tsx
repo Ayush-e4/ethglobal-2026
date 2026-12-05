@@ -7,7 +7,7 @@ import { loopWhen, snoozeUntil } from "@/lib/loops";
 import { SectionRetry } from "../LoadError";
 
 const btn =
-  "press flex min-h-11 items-center rounded-lg px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50 md:min-h-9";
+  "press flex min-h-11 items-center rounded-[12px] px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50 md:min-h-9";
 
 /** Reminders and watches: what it will bring up or keep checking, with Done, Snooze and Cancel. */
 export function Reminders() {
@@ -53,10 +53,10 @@ export function Reminders() {
     <section
       id="reminders"
       aria-label="Reminders and watches"
-      className="flex scroll-mt-20 flex-col gap-3 rounded-2xl border border-line p-4 text-sm sm:p-5"
+      className="flex scroll-mt-20 flex-col gap-3 rounded-[24px] bg-side p-4 text-sm sm:p-5"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold">Reminders & watches</h2>
+        <h2 className="text-xl font-bold">Reminders & watches</h2>
         <p className="leading-relaxed text-ink-3">
           What you asked it to remind you of or keep an eye on. Ask in a chat to add one.
         </p>

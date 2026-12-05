@@ -6,8 +6,9 @@ import { friendly } from "@/lib/errors";
 import { hostOf, type McpServerView, type McpTest, toggled } from "@/lib/mcp";
 
 const btn =
-  "press flex min-h-11 items-center rounded-lg px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50 md:min-h-9";
-const input = "min-h-11 flex-1 rounded-xl border border-line-2 bg-white px-3 text-base";
+  "press flex min-h-11 items-center rounded-[12px] px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50 md:min-h-9";
+const input =
+  "min-h-11 flex-1 rounded-[14px] border-2 border-line bg-white px-3 text-base focus:border-violet";
 
 /**
  * One connected server: on or off, test it (lists its tools), choose which tools may run without
@@ -104,7 +105,7 @@ export function McpServerRow({
           {s.tools.map((t) => (
             <li
               key={t.name}
-              className="flex items-start justify-between gap-3 rounded-lg bg-side px-3 py-2"
+              className="flex items-start justify-between gap-3 rounded-[12px] bg-white px-3 py-2"
             >
               <span className="flex min-w-0 flex-col">
                 <span className="font-mono text-[13px] font-semibold [overflow-wrap:anywhere]">
@@ -149,7 +150,7 @@ export function McpServerRow({
             type="button"
             disabled={!!busy || !token.trim()}
             onClick={() => void patch({ token: token.trim() }).then((ok) => ok && setToken(null))}
-            className="press min-h-11 rounded-xl bg-teal px-4 font-semibold text-white disabled:opacity-50"
+            className="press min-h-11 rounded-[14px] bg-teal px-4 font-semibold text-white disabled:opacity-50"
           >
             Save token
           </button>

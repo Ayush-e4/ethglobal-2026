@@ -9,7 +9,7 @@ import { SectionRetry } from "../LoadError";
 type Status = { available: boolean; linked: boolean };
 
 const small =
-  "h-9 max-md:h-11 rounded-[10px] border border-line-2 bg-white px-3 text-[13px] font-semibold";
+  "h-9 max-md:h-11 rounded-[10px] border-2 border-line bg-white px-3 text-[13px] font-semibold";
 
 /**
  * Phone alerts in Telegram: when an agent books, refunds, or finds your room cheaper, our bot
@@ -85,10 +85,10 @@ export function Alerts() {
     <section
       id="alerts"
       aria-label="Phone alerts"
-      className="flex flex-col gap-3 rounded-2xl border border-line p-4 text-sm"
+      className="flex flex-col gap-3 rounded-[24px] bg-side p-4 text-sm"
     >
       <div className="flex flex-col gap-1">
-        <span className="font-semibold">Phone alerts</span>
+        <span className="font-display text-xl font-bold">Phone alerts</span>
         <span className="text-ink-3">
           Chat with Shikigami in Telegram, and get a message there when an agent books, refunds, or
           finds you a better price.
@@ -105,7 +105,7 @@ export function Alerts() {
           </button>
         </div>
       ) : link ? (
-        <div className="flex flex-wrap items-center gap-5 rounded-2xl border border-line bg-white p-4">
+        <div className="flex flex-wrap items-center gap-5 rounded-[24px] bg-side p-4">
           <QRCodeSVG
             value={link}
             size={132}
@@ -122,7 +122,7 @@ export function Alerts() {
               href={link}
               target="_blank"
               rel="noreferrer"
-              className="flex min-h-10 max-md:min-h-11 items-center justify-center self-start rounded-xl bg-teal px-4 font-semibold text-white"
+              className="flex min-h-10 max-md:min-h-11 items-center justify-center self-start rounded-[14px] bg-teal px-4 font-semibold text-white"
             >
               Open Telegram
             </a>

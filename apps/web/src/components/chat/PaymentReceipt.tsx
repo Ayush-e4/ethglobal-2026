@@ -1,10 +1,18 @@
 import { hashscanTx, rupeesOf, usdc } from "@/lib/api";
-import { moneyLine, TONE_CLASS } from "@/lib/money";
+import { moneyLine, type TONE_CLASS } from "@/lib/money";
 import type { Status } from "./hire-steps";
 
 /** Exact test USDC, trailing zeros dropped: 42333 → "0.042333". */
 const exact = (units: bigint) =>
   (Number(units) / 1e6).toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+
+/** Money states wear the stall colours: waiting is butter, paid is mint, info is sky, a problem is peach. */
+const FILL: Record<keyof typeof TONE_CLASS, string> = {
+  now: "bg-butter text-butter-ink",
+  ok: "bg-mint text-mint-ink",
+  calm: "bg-sky text-sky-ink",
+  bad: "bg-peach text-peach-ink",
+};
 
 /**
  * The payment, as a receipt: what was paid (price + the agent's fee, at testnet scale),
@@ -21,22 +29,24 @@ export function PaymentReceipt(p: {
 }) {
   const total = BigInt(p.feeUnits) + BigInt(p.priceUnits ?? "0");
   const [where, tone] = moneyLine(p.status, p.name, { undo: p.undo });
-  const link = "font-semibold text-teal underline underline-offset-2";
+  const link = "font-bold underline underline-offset-2";
   return (
     <section
       aria-label="Payment"
-      className="flex flex-col gap-1.5 rounded-xl border border-line bg-side px-3.5 py-3 text-[13px]"
+      className={`flex flex-col gap-1.5 rounded-[18px] px-4 py-3.5 text-[13px] ${FILL[tone]}`}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-[11px] font-bold tracking-wider text-muted uppercase">Payment</span>
-        <span className="font-mono text-[15px] font-bold text-ink">{exact(total)} USDC</span>
+        <span className="text-xs font-bold tracking-[0.06em] uppercase">Payment</span>
+        <span className="font-display text-xl font-extrabold text-ink">
+          {exact(total)} <span className="font-sans text-xs font-semibold">test USDC</span>
+        </span>
       </div>
-      <span className="text-ink-3">
+      <span>
         {p.priceUnits ? `${rupeesOf(p.priceUnits)} price + ` : ""}
         {usdc(p.feeUnits)} USDC {p.name}&apos;s fee
         {p.priceUnits ? " · testnet scale, ₹1 = 0.000001 USDC" : ""}
       </span>
-      <span className={`font-semibold ${TONE_CLASS[tone]}`}>{where}</span>
+      <span className="font-bold text-ink">{where}</span>
       {p.payTx && (
         <span className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5">
           <a className={link} href={hashscanTx(p.payTx)} target="_blank" rel="noreferrer">

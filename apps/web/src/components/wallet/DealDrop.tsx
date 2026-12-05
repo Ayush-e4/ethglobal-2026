@@ -57,7 +57,7 @@ export function DealDrop() {
   return (
     <section
       aria-label="Deal drops"
-      className="flex flex-col gap-3 rounded-2xl border border-warm-line bg-warm p-4 text-sm"
+      className="flex flex-col gap-3 rounded-[24px] bg-butter p-4 text-sm"
     >
       {drops.map((d) => (
         <div key={d.id} className="flex flex-col gap-2">
@@ -92,7 +92,7 @@ export function DealDrop() {
               type="button"
               disabled={d.left === 0 || busy !== null}
               onClick={() => void claim(d.id)}
-              className="flex min-h-10 max-md:min-h-11 items-center self-start rounded-xl bg-ink px-4 font-semibold text-white disabled:opacity-50"
+              className="flex min-h-10 max-md:min-h-11 items-center self-start rounded-[14px] bg-ink px-4 font-semibold text-white disabled:opacity-50"
             >
               {d.left === 0 ? "All claimed" : busy === d.id ? "Claiming…" : "Claim it"}
             </button>

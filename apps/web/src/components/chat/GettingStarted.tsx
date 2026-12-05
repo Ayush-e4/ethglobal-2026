@@ -75,32 +75,29 @@ export function GettingStarted() {
   return (
     <section
       aria-labelledby="getting-started"
-      className="flex flex-col gap-3 rounded-2xl border border-warm-line bg-warm p-4 sm:p-5"
+      className="flex flex-col gap-3 rounded-[28px] bg-butter p-4 sm:p-5"
     >
       <div className="flex items-center justify-between gap-3">
-        <h2 id="getting-started" className="font-semibold">
+        <h2 id="getting-started" className="text-lg font-bold">
           Getting started{" "}
-          <span className="text-sm font-normal text-muted">
+          <span className="font-sans text-sm font-semibold text-butter-ink">
             · {steps.length - left} of {steps.length} done
           </span>
         </h2>
         <button
           type="button"
           onClick={hide}
-          className="min-h-11 rounded-xl px-2 text-sm font-semibold text-ink-3 hover:text-ink"
+          className="min-h-11 rounded-[14px] px-3 text-sm font-bold text-butter-ink hover:bg-white"
         >
           Hide
         </button>
       </div>
       <ol className="flex flex-col gap-2">
         {steps.map((s) => (
-          <li
-            key={s.id}
-            className="flex items-center gap-3 rounded-xl border border-line bg-white p-3"
-          >
+          <li key={s.id} className="flex items-center gap-3 rounded-[22px] bg-white p-3.5">
             <span
               aria-hidden
-              className={`flex size-7 flex-none items-center justify-center rounded-full ${s.done ? "bg-ok text-white" : "border border-line-2 bg-white"}`}
+              className={`flex size-7 flex-none items-center justify-center rounded-full ${s.done ? "bg-ok text-white" : "border-2 border-line-2 bg-white"}`}
             >
               {s.done && <CheckIcon size={15} />}
             </span>
@@ -113,7 +110,7 @@ export function GettingStarted() {
             {!s.done && (
               <Link
                 href={s.href}
-                className="flex min-h-11 flex-none items-center rounded-xl border border-line-2 bg-white px-3 text-sm font-semibold text-teal"
+                className="flex min-h-11 flex-none items-center rounded-[14px] border-2 border-ink bg-white px-4 text-sm font-bold text-ink hover:bg-side"
               >
                 {s.cta}
               </Link>

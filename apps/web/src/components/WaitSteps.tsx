@@ -16,7 +16,7 @@ export function WaitSteps({ steps }: { steps: [number, string][] }) {
   const now = steps.filter(([at]) => secs >= at).at(-1)?.[1] ?? steps[0]?.[1];
   return (
     <div role="status" aria-live="polite" className="flex flex-col gap-2">
-      <span className="wait-bar block h-1 overflow-hidden rounded-full bg-teal-soft" />
+      <span className="wait-bar block h-1 overflow-hidden rounded-full bg-lavender" />
       <span className="text-[13px] text-ink-3">
         {now}{" "}
         <span aria-hidden className="text-muted">

@@ -79,7 +79,7 @@ export function LiveShot({
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Open: ${altOf(shown, agentName)}`}
-        className="press relative block aspect-[4/3] w-full max-w-[320px] overflow-hidden rounded-xl border border-line bg-side"
+        className="press relative block aspect-[4/3] w-full max-w-[320px] overflow-hidden rounded-[18px] border-2 border-white bg-white"
       >
         {/* biome-ignore lint/performance/noImgElement: an owner-only screenshot from our own API */}
         <img
@@ -87,7 +87,7 @@ export function LiveShot({
           alt={altOf(shown, agentName)}
           className="size-full object-cover object-top"
         />
-        <span className="absolute top-2 left-2 flex items-center gap-1.5 rounded-full bg-ink/75 px-2 py-0.5 text-[11px] font-semibold text-white">
+        <span className="absolute top-2 left-2 flex items-center gap-1.5 rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-bold text-white">
           <span
             aria-hidden
             className="size-1.5 rounded-full bg-saffron animate-pulse motion-reduce:animate-none"
@@ -95,7 +95,7 @@ export function LiveShot({
           Live
         </span>
       </button>
-      <figcaption className="line-clamp-2 max-w-[320px] text-xs text-muted">
+      <figcaption className="line-clamp-2 max-w-[320px] px-1 text-xs text-ink-3">
         Now: {shown.caption || `step ${shown.n}`}
       </figcaption>
       {open && (

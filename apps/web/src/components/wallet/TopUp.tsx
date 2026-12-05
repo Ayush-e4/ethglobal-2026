@@ -17,20 +17,20 @@ export function TopUp({ address }: { address: string }) {
   return (
     <section
       aria-label="Get more test USDC"
-      className="flex flex-col gap-3 rounded-2xl border border-line p-4 text-sm"
+      className="flex flex-col gap-3 rounded-[24px] bg-side p-4 text-sm"
     >
       <span className="font-semibold">Get more test USDC, free</span>
       <ol className="flex list-decimal flex-col gap-2 pl-5 text-ink-3">
         <li>
           Copy your wallet's address:{" "}
           <span className="mt-1 flex flex-wrap items-center gap-2">
-            <code className="rounded-lg bg-side px-2 py-1 font-mono text-xs break-all">
+            <code className="rounded-[12px] bg-white px-2 py-1 font-mono text-xs break-all">
               {address}
             </code>
             <button
               type="button"
               onClick={copy}
-              className="h-8 max-md:h-11 rounded-lg border border-line-2 bg-white px-3 text-xs font-semibold"
+              className="h-8 max-md:h-11 rounded-[12px] border-2 border-line bg-white px-3 text-xs font-semibold"
             >
               {copied ? "Copied" : "Copy"}
             </button>

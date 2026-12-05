@@ -14,8 +14,11 @@ export function ScreenshotsCard({ card }: { card: Card }) {
   const [open, setOpen] = useState<number | null>(null);
   if (!items.length) return null;
   return (
-    <section aria-label={`What ${card.agentName} saw`} className="flex min-w-0 flex-col gap-2">
-      <span className="text-xs font-semibold text-ink-3">What {card.agentName} saw</span>
+    <section
+      aria-label={`What ${card.agentName} saw`}
+      className="flex min-w-0 flex-col gap-2.5 rounded-[28px] bg-sky p-3 sm:p-[18px]"
+    >
+      <span className="font-display px-1 text-lg font-bold">What {card.agentName} saw</span>
       <ol className="-mx-1 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-1 motion-safe:scroll-smooth">
         {items.map((s, i) => (
           <li key={s.n} className="w-[min(220px,62vw)] flex-none snap-start">
@@ -50,7 +53,7 @@ function Thumb({
   if (gone)
     return (
       <div className="flex flex-col gap-1.5">
-        <span className="flex aspect-[4/3] items-center justify-center rounded-xl border border-dashed border-line-2 px-3 text-center text-xs text-muted">
+        <span className="flex aspect-[4/3] items-center justify-center rounded-[18px] bg-white px-3 text-center text-xs text-ink-3">
           No longer kept (screenshots last about an hour)
         </span>
         {caption}
@@ -63,7 +66,7 @@ function Thumb({
       aria-label={`Open: ${altOf(shot, agentName)}`}
       className="press flex w-full flex-col gap-1.5 text-left"
     >
-      <span className="block aspect-[4/3] w-full overflow-hidden rounded-xl border border-line bg-side">
+      <span className="block aspect-[4/3] w-full overflow-hidden rounded-[18px] bg-white">
         {/* biome-ignore lint/performance/noImgElement: an owner-only screenshot from our own API */}
         <img
           src={shot.url}

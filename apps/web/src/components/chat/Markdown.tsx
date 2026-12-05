@@ -63,14 +63,14 @@ function BlockView({ id, block, caret }: { id: string; block: Block; caret: bool
       );
     case "code":
       return (
-        <pre className="overflow-x-auto rounded-xl bg-side px-4 py-3 font-mono text-[13px] leading-relaxed">
+        <pre className="overflow-x-auto rounded-[18px] bg-side px-4 py-3 font-mono text-[13px] leading-relaxed">
           <code>{block.text}</code>
           {end}
         </pre>
       );
     case "table":
       return (
-        <div className="overflow-x-auto rounded-xl border border-line">
+        <div className="overflow-x-auto rounded-[18px] border-2 border-side">
           <table className="w-full border-collapse text-[14px] tabular-nums">
             <thead className="bg-side">
               <tr>
@@ -136,7 +136,7 @@ export function inline(text: string): ReactNode[] {
             href={part.href}
             target="_blank"
             rel="noopener noreferrer nofollow"
-            className="font-medium text-teal underline decoration-teal/30 underline-offset-2 hover:decoration-teal"
+            className="font-semibold text-violet underline decoration-violet/30 underline-offset-2 hover:decoration-violet"
           >
             {part.text}
           </a>
@@ -145,7 +145,7 @@ export function inline(text: string): ReactNode[] {
         return <strong key={id}>{inline(part.text)}</strong>;
       case "code":
         return (
-          <code key={id} className="rounded bg-side px-1 font-mono text-[13px]">
+          <code key={id} className="rounded-md bg-side px-1 font-mono text-[13px]">
             {part.text}
           </code>
         );

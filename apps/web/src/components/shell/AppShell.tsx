@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense, useEffect, useState, ViewTransition } from "react";
 import { useBackToClose, useGoBack, useNavStack } from "@/lib/native/back";
 import { installSafeViewTransitions } from "@/lib/native/view-transition";
-import { BackIcon, LogoMark, MenuIcon, PlusIcon } from "../icons";
+import { BrandMark } from "../bazaar/Avatar";
+import { BackIcon, MenuIcon, PlusIcon } from "../icons";
 import { OfflineBar } from "./OfflineBar";
 import { Sidebar } from "./Sidebar";
 import { showsTabs, TabBar } from "./TabBar";
@@ -48,14 +49,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh md:flex">
-      <header className="appbar sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-white/90 px-2 backdrop-blur-xl md:hidden">
+      <header className="appbar sticky top-0 z-30 flex items-center gap-2 border-b-2 border-[#eeebf6] bg-ground/95 px-2 backdrop-blur-xl md:hidden">
         {tabs ? (
           <button
             type="button"
             aria-label="Open the menu"
             aria-expanded={open}
             onClick={() => setOpen(true)}
-            className="press flex size-11 items-center justify-center rounded-xl text-ink-2"
+            className="press flex size-11 items-center justify-center rounded-[14px] text-ink"
           >
             <MenuIcon size={22} />
           </button>
@@ -64,21 +65,22 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             aria-label="Back"
             onClick={back}
-            className="press flex h-11 items-center gap-0.5 rounded-xl pr-2 pl-1 text-[15px] font-semibold text-teal"
+            className="press flex h-11 items-center gap-0.5 rounded-[14px] pr-2 pl-1 text-[15px] font-bold text-violet"
           >
             <BackIcon size={22} /> Back
           </button>
         )}
-        <Link href="/chat" className="flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-teal text-white">
-            <LogoMark size={16} />
-          </span>
-          <span className="text-base font-bold">Shikigami</span>
+        <Link
+          href="/chat"
+          className="font-display flex min-h-11 items-center gap-2 text-lg font-extrabold"
+        >
+          <BrandMark size={28} />
+          Shikigami
         </Link>
         <Link
           href="/chat"
           aria-label="New chat"
-          className="press ml-auto flex size-11 items-center justify-center rounded-xl text-teal"
+          className="press ml-auto flex size-11 items-center justify-center rounded-[14px] bg-ink text-white"
         >
           <PlusIcon size={22} />
         </Link>
@@ -87,15 +89,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div
           aria-hidden
           onClick={() => setOpen(false)}
-          className="fade-in fixed inset-0 z-40 bg-[#182026]/35 md:hidden"
+          className="fade-in fixed inset-0 z-40 bg-ink/35 md:hidden"
         />
       )}
       {/* The sidebar reads the URL, which only exists at request time. */}
-      <Suspense
-        fallback={
-          <aside className="hidden h-dvh w-[272px] flex-none border-r border-line bg-side md:block" />
-        }
-      >
+      <Suspense fallback={<aside className="hidden h-dvh w-[272px] flex-none bg-side md:block" />}>
         <Sidebar
           open={open}
           onClose={() => setOpen(false)}

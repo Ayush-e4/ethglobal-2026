@@ -9,7 +9,7 @@ import { RetryLine } from "../LoadError";
 import { CardSkeleton } from "../Skeleton";
 
 const TONE: Record<WalletLimit["status"], string> = {
-  active: "bg-ok-soft text-ok",
+  active: "bg-mint text-mint-ink",
   expired: "bg-bubble text-ink-3",
   cancelled: "bg-bad-soft text-bad",
 };
@@ -67,7 +67,7 @@ export function Limits() {
   return (
     <section aria-label="Spending limits" className="flex flex-col gap-3">
       <div className="flex flex-col gap-0.5">
-        <h2 className="text-lg font-bold">Spending limits</h2>
+        <h2 className="text-xl font-bold">Spending limits</h2>
         <p className="text-sm text-ink-3">
           What the concierge may pay from your wallet. Hedera enforces each one; cancel any at once.
         </p>
@@ -77,7 +77,7 @@ export function Limits() {
       ) : rows === null ? (
         <CardSkeleton label="Loading your limits" />
       ) : rows.length === 0 ? (
-        <p className="rounded-2xl bg-side px-4 py-3 text-sm text-ink-3">
+        <p className="rounded-[22px] bg-lavender px-4 py-3 text-sm text-ink-3">
           None yet. The first time the concierge books an agent for you, you approve a limit for it
           with Face ID.
         </p>
@@ -86,7 +86,7 @@ export function Limits() {
           {rows.map((l) => (
             <li
               key={l.id}
-              className="flex flex-wrap items-center gap-3 rounded-2xl border border-line px-4 py-3"
+              className="flex flex-wrap items-center gap-3 rounded-[24px] bg-side px-4 py-3"
             >
               <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
                 <span className="text-sm font-semibold">
@@ -115,7 +115,7 @@ export function Limits() {
                   type="button"
                   disabled={working !== null}
                   onClick={() => cancel(l)}
-                  className="flex min-h-10 max-md:min-h-11 items-center rounded-xl border border-line-2 bg-white px-3.5 text-sm font-semibold text-bad disabled:opacity-50"
+                  className="flex min-h-10 max-md:min-h-11 items-center rounded-[14px] border-2 border-line bg-white px-3.5 text-sm font-semibold text-bad disabled:opacity-50"
                 >
                   {working === l.id ? "Waiting for Face ID…" : "Cancel"}
                 </button>

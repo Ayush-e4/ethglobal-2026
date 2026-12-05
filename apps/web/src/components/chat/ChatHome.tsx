@@ -42,37 +42,37 @@ const SUGGESTIONS = [
   {
     title: "Help me write a message that's hard to word",
     hint: "Say what it's about, and I'll draft it",
-    tone: "bg-teal-soft text-teal",
+    tone: "bg-lavender text-lavender-ink",
     Icon: ChatIcon,
   },
   {
     title: "Plan my week: here's what's on my plate",
     hint: "Tell me the list, I'll make it a plan",
-    tone: "bg-saffron-soft text-saffron-ink",
+    tone: "bg-butter text-butter-ink",
     Icon: TasksIcon,
   },
   {
     title: "What can I do with a photo I send you?",
     hint: "A label, a screenshot, a whiteboard",
-    tone: "bg-[#E9F3E6] text-[#2F6A2A]",
+    tone: "bg-mint text-mint-ink",
     Icon: ImageIcon,
   },
   {
     title: "Summarise a document for me",
     hint: "Attach a PDF or a text file",
-    tone: "bg-bubble text-ink-2",
+    tone: "bg-sky text-sky-ink",
     Icon: FileIcon,
   },
   {
     title: "Keep an eye on a web page and tell me when it changes",
     hint: "I check in the background and follow up",
-    tone: "bg-teal-soft text-teal",
+    tone: "bg-lavender text-lavender-ink",
     Icon: EyeIcon,
   },
   {
     title: "Remind me about something tomorrow",
     hint: "A time, a note, and it's done",
-    tone: "bg-saffron-soft text-saffron-ink",
+    tone: "bg-peach text-peach-ink",
     Icon: CheckIcon,
   },
 ];
@@ -107,10 +107,10 @@ export function ChatHome() {
   return (
     <main className="mx-auto flex w-full max-w-[780px] flex-col gap-6 px-4 pt-8 pb-10 sm:gap-9 sm:px-6 sm:pt-16 sm:pb-14">
       <div className="flex flex-col gap-2.5 text-center">
-        <h1 className="text-[26px] leading-tight font-bold tracking-tight sm:text-[34px]">
+        <h1 className="text-[32px] leading-[1.05] font-extrabold sm:text-[52px]">
           What can I help with{name}?
         </h1>
-        <p className="mx-auto max-w-[560px] text-[15px] leading-relaxed text-ink-3 sm:text-base">
+        <p className="mx-auto max-w-[580px] text-base leading-relaxed text-ink-3 sm:text-lg">
           {isFirstRun(me, chats.length)
             ? INTRO
             : "Ask me anything, send a photo or a document, or give me a job to keep working on. I remember what you tell me (you control it in Settings), and when a job needs a specialist I hire an agent from the open market."}
@@ -136,17 +136,17 @@ export function ChatHome() {
             type="button"
             disabled={busy}
             onClick={() => start(s.title)}
-            className="flex items-center gap-3.5 rounded-2xl border border-line bg-white p-3.5 text-left hover:border-line-2 disabled:opacity-60 sm:p-4"
+            className="flex items-center gap-3.5 rounded-[22px] border-2 border-transparent bg-side p-4 text-left hover:border-ink disabled:opacity-60"
           >
             <span
               aria-hidden
-              className={`flex size-10 flex-none items-center justify-center rounded-xl ${s.tone}`}
+              className={`flex size-11 flex-none items-center justify-center rounded-[14px] ${s.tone}`}
             >
               <s.Icon size={19} />
             </span>
             <span className="flex flex-col gap-1">
               <span className="text-[15px] leading-snug font-semibold">{s.title}</span>
-              <span className="text-[13px] text-muted">{s.hint}</span>
+              <span className="text-[13px] text-ink-3">{s.hint}</span>
             </span>
           </button>
         ))}

@@ -7,7 +7,8 @@ import { labelProblem, type McpList, type McpServerView, toLabel, urlProblem } f
 import { SectionRetry } from "../LoadError";
 import { McpServerRow } from "./McpServerRow";
 
-const input = "min-h-11 rounded-xl border border-line-2 bg-white px-3 text-base";
+const input =
+  "min-h-11 rounded-[14px] border-2 border-line bg-white px-3 text-base focus:border-violet";
 
 /**
  * Connected tools (MCP): the person's own MCP servers, which the assistant can use in their chats.
@@ -85,10 +86,10 @@ export function McpServers() {
     <section
       id="tools"
       aria-label="Connected tools (MCP)"
-      className="flex scroll-mt-20 flex-col gap-4 rounded-2xl border border-line p-4 text-sm sm:p-5"
+      className="flex scroll-mt-20 flex-col gap-4 rounded-[24px] bg-side p-4 text-sm sm:p-5"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold">Connected tools (MCP)</h2>
+        <h2 className="text-xl font-bold">Connected tools (MCP)</h2>
         <p className="leading-relaxed text-ink-3">
           Let the assistant use your own MCP servers in your chats. It asks before each tool runs,
           unless you say a tool can run without asking. What a tool returns is treated as outside
@@ -112,7 +113,7 @@ export function McpServers() {
       )}
 
       {adding ? (
-        <div className="flex flex-col gap-2.5 rounded-xl bg-side p-3">
+        <div className="flex flex-col gap-2.5 rounded-[16px] bg-white p-3">
           <label className="flex flex-col gap-1">
             <span className="font-semibold">Name</span>
             <input
@@ -168,7 +169,7 @@ export function McpServers() {
               type="button"
               disabled={busy}
               onClick={() => void add()}
-              className="press min-h-11 rounded-xl bg-teal px-4 font-semibold text-white disabled:opacity-50"
+              className="press min-h-11 rounded-[14px] bg-teal px-4 font-semibold text-white disabled:opacity-50"
             >
               {busy ? "Adding…" : "Add and test"}
             </button>
@@ -178,7 +179,7 @@ export function McpServers() {
                 setAdding(false);
                 setFormError(null);
               }}
-              className="press min-h-11 rounded-xl border border-line-2 bg-white px-4 font-semibold"
+              className="press min-h-11 rounded-[14px] border-2 border-line bg-white px-4 font-semibold"
             >
               Cancel
             </button>
@@ -188,7 +189,7 @@ export function McpServers() {
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="press flex min-h-11 items-center self-start rounded-xl border border-line-2 bg-white px-4 font-semibold"
+          className="press flex min-h-11 items-center self-start rounded-[14px] border-2 border-line bg-white px-4 font-semibold"
         >
           Add a server
         </button>

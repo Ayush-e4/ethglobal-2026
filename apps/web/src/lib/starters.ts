@@ -38,7 +38,7 @@ export const STARTERS: Starter[] = [
 ];
 
 export const INTRO =
-  "Ask anything. When a job needs a specialist, I hire one from the open market — your money waits in escrow until it's done.";
+  "Ask anything. When a job needs a specialist, I hire one from the open market. Your money waits in escrow until it's done.";
 
 export const HOW_PAYING = [
   { title: "Approve a limit", line: "You set a spending limit with Face ID." },

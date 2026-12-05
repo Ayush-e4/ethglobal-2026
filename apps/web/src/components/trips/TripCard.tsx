@@ -8,10 +8,10 @@ import { ReportProblem } from "../chat/ReportProblem";
 import { CancelBooking } from "./CancelBooking";
 
 const PILL: Record<Trip["status"], [string, string]> = {
-  paying: ["paying…", "bg-saffron-soft text-saffron-ink"],
-  held: ["working on it…", "bg-saffron-soft text-saffron-ink"],
-  delivered: ["done", "bg-ok-soft text-ok"],
-  released: ["done · agent paid", "bg-ok-soft text-ok"],
+  paying: ["paying…", "bg-butter text-butter-ink"],
+  held: ["working on it…", "bg-butter text-butter-ink"],
+  delivered: ["done", "bg-mint text-mint-ink"],
+  released: ["done · agent paid", "bg-mint text-mint-ink"],
   cancelled: ["undone · nothing paid", "bg-side text-ink-3"],
   refunded: ["refunded", "bg-side text-ink-3"],
   failed: ["didn't go through", "bg-bad-soft text-bad"],
@@ -33,7 +33,7 @@ export function TripCard({ trip }: { trip: Trip }) {
   return (
     <section
       aria-label={t.title}
-      className="flex flex-col gap-3 rounded-2xl border border-line p-4 sm:p-[18px]"
+      className="flex flex-col gap-3 rounded-[24px] bg-side p-4 sm:p-[18px]"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <span className="flex min-w-0 flex-col gap-0.5">
@@ -94,13 +94,13 @@ export function TripCard({ trip }: { trip: Trip }) {
       <div className="flex flex-wrap items-center gap-2">
         <Link
           href={`/chat/${t.chatId}`}
-          className="flex min-h-9 max-md:min-h-11 items-center rounded-lg border border-line-2 bg-white px-3 text-xs font-semibold"
+          className="flex min-h-9 max-md:min-h-11 items-center rounded-[12px] border-2 border-line bg-white px-3 text-xs font-semibold"
         >
           Open the chat
         </Link>
         <Link
           href={`/receipts/${t.id}`}
-          className="flex min-h-9 max-md:min-h-11 items-center rounded-lg border border-line-2 bg-white px-3 text-xs font-semibold"
+          className="flex min-h-9 max-md:min-h-11 items-center rounded-[12px] border-2 border-line bg-white px-3 text-xs font-semibold"
         >
           Receipt
         </Link>

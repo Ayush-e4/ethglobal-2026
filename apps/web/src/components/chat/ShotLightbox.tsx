@@ -80,7 +80,7 @@ export function ShotLightbox({
           ×
         </button>
         {gone.includes(item.url) ? (
-          <p className="rounded-lg border border-dashed border-white/40 px-6 py-16 text-center text-sm text-white/80">
+          <p className="rounded-[22px] bg-white/10 px-6 py-16 text-center text-sm text-white/80">
             {agentName} no longer keeps this screenshot (they last about an hour).
           </p>
         ) : (
@@ -90,7 +90,7 @@ export function ShotLightbox({
             src={item.url}
             alt={altOf(item, agentName)}
             onError={() => setGone((g) => [...g, item.url])}
-            className="pointer-events-auto max-h-[78dvh] w-auto max-w-full rounded-lg bg-white object-contain shadow-2xl"
+            className="pointer-events-auto max-h-[78dvh] w-auto max-w-full rounded-[18px] bg-white object-contain"
           />
         )}
         <div className="pointer-events-auto flex w-full max-w-3xl items-center justify-between gap-3 text-white">

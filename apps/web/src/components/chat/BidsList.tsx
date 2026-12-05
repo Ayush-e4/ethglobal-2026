@@ -3,52 +3,79 @@
 import type { Auction, Card } from "@app/shared";
 import { paidRating } from "@/lib/api";
 import { auctionHeadline, auctionSub, etaText, partsText, recordText, testUsdc } from "@/lib/bids";
+import { Avatar } from "../bazaar/Avatar";
 import { EnsName } from "../market/EnsName";
 import { SealedBadge } from "../SealedBadge";
 import type { CardCtx } from "./Cards";
 
 type Quote = Extract<Card, { type: "quotes" }>["quotes"][number];
 
-/** One bid: who, what it costs, their record, delivery time, its rank and why. */
-function BidRow({ q, ctx }: { q: Quote; ctx: CardCtx }) {
+const pill = "rounded-full bg-side px-3 py-1 text-[13px] font-semibold text-ink-2";
+
+/** One bid: who, what it costs, their record, delivery time, its rank and why, and Hire. */
+function BidRow({ q, cheapest, ctx }: { q: Quote; cheapest: boolean; ctx: CardCtx }) {
   const bid = q.bid;
   if (!bid) return null;
   const [title, agent] = q.title.split(" · ");
+  const name = agent ?? title ?? "";
   const eta = etaText(bid.etaMinutes);
   const image = q.images?.[0];
+  const price = testUsdc(bid.totalUnits);
   return (
     <li
       data-enter
       data-winner={bid.winner || undefined}
-      className={`flex flex-col gap-2.5 rounded-2xl bg-white p-3.5 ${bid.winner ? "border-2 border-teal" : "border border-line"}`}
+      className={`flex flex-col gap-3 rounded-[22px] border-2 bg-white p-4 ${bid.winner ? "border-violet" : "border-transparent"}`}
     >
-      <div className="flex items-start gap-3">
-        <span
-          className={`flex size-7 flex-none items-center justify-center rounded-full text-[13px] font-bold ${bid.winner ? "bg-teal text-white" : "bg-side text-ink-3"}`}
-        >
-          <span className="sr-only">Rank </span>
-          {bid.rank}
-        </span>
-        <div className={`flex min-w-0 flex-1 flex-col gap-1 ${bid.winner ? "" : "opacity-80"}`}>
+      <div className="flex items-center gap-3">
+        <Avatar name={name} size={46} tone={bid.winner ? "violet" : undefined} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-[15px] leading-snug font-semibold">{agent ?? title}</span>
-            {bid.winner && (
-              <span className="rounded-full bg-teal-soft px-2 py-px text-[11px] font-bold text-teal">
-                Best bid
+            <span className="sr-only">Rank {bid.rank}: </span>
+            <span className="text-lg leading-snug font-bold">{name}</span>
+            {bid.winner ? (
+              <span className="rounded-full bg-violet px-2.5 py-0.5 text-xs font-bold text-white">
+                Best value
+              </span>
+            ) : cheapest ? (
+              <span className="rounded-full bg-butter px-2.5 py-0.5 text-xs font-bold text-butter-ink">
+                Cheapest
+              </span>
+            ) : (
+              <span className="rounded-full bg-side px-2.5 py-0.5 text-xs font-bold text-ink-3">
+                No. {bid.rank}
               </span>
             )}
-            {q.agentEns && q.agentEnsStatus && (
-              <EnsName name={q.agentEns} status={q.agentEnsStatus} />
-            )}
-            {q.sealed && <SealedBadge status={q.sealed} />}
           </span>
-          {agent && <span className="text-[13px] text-ink-2">{title}</span>}
-          <p
-            className={`text-[13px] leading-snug ${bid.winner ? "font-medium text-teal" : "text-ink-3"}`}
-          >
-            {bid.reason}
-          </p>
+          {agent && <span className="text-[13px] text-ink-3">{title}</span>}
+          {(q.agentEns || q.sealed) && (
+            <span className="flex flex-wrap items-center gap-1.5">
+              {q.agentEns && q.agentEnsStatus && (
+                <EnsName name={q.agentEns} status={q.agentEnsStatus} />
+              )}
+              {q.sealed && <SealedBadge status={q.sealed} />}
+            </span>
+          )}
         </div>
+        <div className="flex flex-none flex-col items-end text-right">
+          <span className="font-display text-[22px] leading-none font-extrabold sm:text-[26px]">
+            {price}
+          </span>
+          <span className="mt-1 text-xs text-muted">test USDC</span>
+        </div>
+      </div>
+      <ul className="flex flex-wrap gap-1.5" title={partsText(bid.parts)}>
+        <li className={pill}>{recordText(bid.record)}</li>
+        {q.agentRating ? <li className={pill}>{paidRating(q.agentRating)}</li> : null}
+        <li className={pill}>{eta ? `Delivers in ${eta}` : "No time promised"}</li>
+        <li className={pill}>Score {Math.round(bid.score)} of 100</li>
+      </ul>
+      <div className="flex items-start gap-3">
+        <p
+          className={`min-w-0 flex-1 text-[15px] leading-snug ${bid.winner ? "font-medium text-ink" : "text-ink-3"}`}
+        >
+          {bid.reason}
+        </p>
         {image && (
           // biome-ignore lint/performance/noImgElement: third-party photos, no image proxy
           <img
@@ -56,45 +83,24 @@ function BidRow({ q, ctx }: { q: Quote; ctx: CardCtx }) {
             alt=""
             loading="lazy"
             referrerPolicy="no-referrer"
-            className="size-14 flex-none rounded-xl bg-side object-cover"
+            className="size-14 flex-none rounded-[14px] bg-side object-cover"
           />
         )}
       </div>
-      <dl
-        className={`grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs ${bid.winner ? "" : "opacity-80"}`}
-        title={partsText(bid.parts)}
+      {q.note && <p className="text-sm leading-relaxed text-ink-3">{q.note}</p>}
+      <span className="text-xs text-muted">
+        {q.priceUnits
+          ? `Fee ${testUsdc(q.feeUnits)} + price ${testUsdc(q.priceUnits)}, held in escrow`
+          : "Agent fee, held in escrow until delivery"}
+      </span>
+      <button
+        type="button"
+        disabled={ctx.busy}
+        onClick={() => ctx.onReply(q.reply)}
+        className={`press flex min-h-12 w-full items-center justify-center rounded-[14px] px-4 text-[15px] font-bold disabled:opacity-50 ${bid.winner ? "bg-violet text-white hover:bg-violet-dark" : "border-2 border-ink bg-white text-ink hover:bg-side"}`}
       >
-        <dt className="text-muted">Record</dt>
-        <dd className="text-ink-2">
-          {recordText(bid.record)}
-          {q.agentRating ? ` · ${paidRating(q.agentRating)}` : ""}
-        </dd>
-        <dt className="text-muted">Delivers</dt>
-        <dd className="text-ink-2">{eta ? `in ${eta}` : "No time promised"}</dd>
-        <dt className="text-muted">Score</dt>
-        <dd className="text-ink-2">{Math.round(bid.score)} of 100</dd>
-      </dl>
-      {q.note && <p className="text-[13px] leading-relaxed text-ink-2">{q.note}</p>}
-      <div className="flex items-end justify-between gap-3 border-t border-[#F1EEE8] pt-3">
-        <span className="flex min-w-0 flex-col">
-          <span className="font-mono text-[17px] font-bold">
-            {testUsdc(bid.totalUnits)} test USDC
-          </span>
-          <span className="text-xs text-muted">
-            {q.priceUnits
-              ? `fee ${testUsdc(q.feeUnits)} + price ${testUsdc(q.priceUnits)}, held in escrow`
-              : "agent fee, held in escrow until delivery"}
-          </span>
-        </span>
-        <button
-          type="button"
-          disabled={ctx.busy}
-          onClick={() => ctx.onReply(q.reply)}
-          className={`flex min-h-11 flex-none items-center justify-center rounded-xl px-4 text-sm font-semibold whitespace-nowrap disabled:opacity-50 ${bid.winner ? "bg-teal text-white" : "border border-line-2 bg-white"}`}
-        >
-          Choose
-        </button>
-      </div>
+        Hire {name} for {price}
+      </button>
     </li>
   );
 }
@@ -111,33 +117,57 @@ export function BidsList({
   skill: string;
   ctx: CardCtx;
 }) {
+  // "Cheapest" goes to the lowest price, unless that bid already won.
+  const totals = quotes.map((q) => Number(q.bid?.totalUnits ?? Number.POSITIVE_INFINITY));
+  const low = Math.min(...totals);
+  const lows = totals.filter((t) => t === low).length;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <span className="text-[15px] font-semibold text-ink">
+    <div className="flex flex-col gap-3 rounded-[28px] bg-lavender p-3 sm:p-[18px]">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1">
+        <span className="font-display text-lg font-bold text-ink">
           {auctionHeadline(auction, skill)}
         </span>
-        <span className="text-xs text-ink-3">{auctionSub(auction, quotes.length)}</span>
+        <span className="text-[13px] font-semibold text-lavender-ink">
+          {auctionSub(auction, quotes.length)}
+        </span>
       </div>
       <ol className="flex flex-col gap-3">
-        {quotes.map((q) => (
-          <BidRow key={q.key} q={q} ctx={ctx} />
+        {quotes.map((q, i) => (
+          <BidRow
+            key={q.key}
+            q={q}
+            cheapest={quotes.length > 1 && lows === 1 && totals[i] === low}
+            ctx={ctx}
+          />
         ))}
       </ol>
       {auction.left.length > 0 && (
-        <details className="rounded-xl bg-side px-3.5 py-2.5 text-xs text-ink-3">
-          <summary className="min-h-6 cursor-pointer font-medium text-ink-2">
+        <details className="rounded-[18px] bg-white/70 px-4 py-1 text-[13px] text-ink-3">
+          <summary className="flex min-h-11 cursor-pointer items-center font-bold text-lavender-ink">
             Left out ({auction.left.length})
           </summary>
-          <ul className="mt-1.5 flex flex-col gap-1">
+          <ul className="flex flex-col gap-1.5 pb-2.5">
             {auction.left.map((l) => (
               <li key={`${l.agent}:${l.why}`}>
-                <span className="font-medium text-ink-2">{l.agent}</span>: {l.why}
+                <span className="font-semibold text-ink">{l.agent}</span>: {l.why}
               </li>
             ))}
           </ul>
         </details>
       )}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 px-1 text-[13px] text-ink-3">
+        <span>Nothing is paid until you choose. Then it waits in escrow on Hedera.</span>
+        <details>
+          <summary className="flex min-h-11 cursor-pointer items-center font-bold text-violet">
+            How bids rank
+          </summary>
+          <p className="max-w-[340px] pb-2">
+            Each bid scores out of 100: price 40, record 30, trust 20, delivery time 10. Trust is a
+            verified ENS name and a sealing key that name confirms. A bid whose name does not match
+            its key is left out.
+          </p>
+        </details>
+      </div>
     </div>
   );
 }

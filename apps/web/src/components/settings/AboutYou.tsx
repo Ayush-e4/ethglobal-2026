@@ -8,7 +8,8 @@ import { SectionRetry } from "../LoadError";
 import { MemoryList } from "./MemoryList";
 import { Segmented } from "./Segmented";
 
-const input = "min-h-11 rounded-xl border border-line-2 bg-white px-3 text-base";
+const input =
+  "min-h-11 rounded-[14px] border-2 border-line bg-white px-3 text-base focus:border-violet";
 
 /**
  * About you & memory: what the assistant should know in every chat (custom instructions), whether
@@ -66,10 +67,10 @@ export function AboutYou() {
     <section
       id="memory"
       aria-label="About you and memory"
-      className="flex scroll-mt-20 flex-col gap-5 rounded-2xl border border-line p-4 text-sm sm:p-5"
+      className="flex scroll-mt-20 flex-col gap-5 rounded-[24px] bg-side p-4 text-sm sm:p-5"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold">About you & memory</h2>
+        <h2 className="text-xl font-bold">About you & memory</h2>
         <p className="leading-relaxed text-ink-3">
           What it should know about you, and how much it remembers and follows up on its own.
         </p>
@@ -94,7 +95,7 @@ export function AboutYou() {
             type="button"
             disabled={busy || instructions === s.customInstructions}
             onClick={() => void save({ customInstructions: instructions.trim() }, "Saved.")}
-            className="press min-h-11 rounded-xl bg-teal px-4 font-semibold text-white disabled:opacity-50"
+            className="press min-h-11 rounded-[14px] bg-teal px-4 font-semibold text-white disabled:opacity-50"
           >
             Save instructions
           </button>
@@ -158,7 +159,7 @@ export function AboutYou() {
                 quiet.start ? "Quiet hours saved." : "Quiet hours removed.",
               )
             }
-            className="press min-h-11 rounded-xl border border-line-2 bg-white px-4 font-semibold disabled:opacity-50"
+            className="press min-h-11 rounded-[14px] border-2 border-line bg-white px-4 font-semibold disabled:opacity-50"
           >
             Save
           </button>

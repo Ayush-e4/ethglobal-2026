@@ -49,7 +49,7 @@ export function TripsView() {
       className="mx-auto flex w-full max-w-[800px] flex-col gap-6 px-4 pt-6 pb-14 sm:px-6 sm:pt-8"
     >
       <div className="flex flex-col gap-2">
-        <h1 className="text-[28px] font-bold tracking-tight sm:text-[32px]">Your jobs</h1>
+        <h1 className="text-[34px] leading-tight font-extrabold sm:text-[44px]">Your jobs</h1>
         <p className="text-[15px] leading-relaxed text-ink-3">
           Everything agents did for you. Each one has a receipt anyone can check: the fee's escrow
           on Hedera, and its records on the market's public topic (HCS).
@@ -67,11 +67,11 @@ export function TripsView() {
           </div>
         )
       ) : trips.length === 0 ? (
-        <section className="flex flex-col items-start gap-3 rounded-2xl border border-line p-5 text-sm text-ink-3">
+        <section className="flex flex-col items-start gap-3 rounded-[24px] bg-side p-5 text-sm text-ink-3">
           No jobs yet.
           <Link
             href="/chat"
-            className="flex min-h-10 items-center rounded-xl bg-teal px-4 font-semibold text-white"
+            className="flex min-h-10 items-center rounded-[14px] bg-teal px-4 font-semibold text-white"
           >
             Ask for something
           </Link>

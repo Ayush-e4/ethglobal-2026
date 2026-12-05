@@ -11,17 +11,19 @@ export function Ledger({ lines }: { lines: BooksLine[] }) {
   const shown = all ? lines : lines.slice(0, SHOWN);
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">The ledger</h3>
+      <h3 className="font-display text-lg font-bold">The ledger</h3>
       <ul className="flex flex-col divide-y divide-line text-sm">
         {shown.map((l) => (
           <li key={l.id} className="flex flex-col gap-0.5 py-2">
             <span className="flex items-baseline justify-between gap-3">
-              <span className={l.kind === "decision" ? "text-ink-2 italic" : "font-medium"}>
+              <span
+                className={`min-w-0 [overflow-wrap:anywhere] ${l.kind === "decision" ? "text-ink-2 italic" : "font-medium"}`}
+              >
                 {l.description}
               </span>
               {l.kind !== "decision" && (
                 <span
-                  className={`shrink-0 font-mono ${l.kind === "cost" ? "text-ink-2" : "text-ok"}`}
+                  className={`font-display shrink-0 font-bold ${l.kind === "cost" ? "text-ink-2" : "text-mint-ink"}`}
                 >
                   {l.kind === "cost" ? "−" : "+"}
                   {usd(l.amountUnits)}
@@ -58,7 +60,7 @@ export function Ledger({ lines }: { lines: BooksLine[] }) {
         <button
           type="button"
           onClick={() => setAll(!all)}
-          className="self-start text-sm text-teal underline underline-offset-2"
+          className="flex min-h-11 items-center self-start text-sm font-bold text-violet underline underline-offset-2"
         >
           {all ? "Show fewer" : `Show all ${lines.length} lines`}
         </button>

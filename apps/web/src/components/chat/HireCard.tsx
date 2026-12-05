@@ -127,16 +127,16 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
   const extras = hireExtras(hire, name);
 
   const [pill, tone] = gone
-    ? ["see Hedera for the outcome", "bg-side text-ink-3"]
+    ? ["see Hedera for the outcome", "bg-white text-ink-3"]
     : canUndo
-      ? ["can undo", "bg-saffron-soft text-saffron-ink"]
+      ? ["can undo", "bg-butter text-butter-ink"]
       : {
-          paying: ["paying…", "bg-saffron-soft text-saffron-ink"],
-          held: ["working on it…", "bg-saffron-soft text-saffron-ink"],
-          delivered: ["done", "bg-ok-soft text-ok"],
-          released: ["done · paid", "bg-ok-soft text-ok"],
-          cancelled: ["undone · nothing paid", "bg-side text-ink-3"],
-          refunded: ["refunded", "bg-side text-ink-3"],
+          paying: ["paying…", "bg-butter text-butter-ink"],
+          held: ["working on it…", "bg-butter text-butter-ink"],
+          delivered: ["done", "bg-mint text-mint-ink"],
+          released: ["done · paid", "bg-mint text-mint-ink"],
+          cancelled: ["undone · nothing paid", "bg-white text-ink-3"],
+          refunded: ["refunded", "bg-peach text-peach-ink"],
           failed: ["didn't go through", "bg-bad-soft text-bad"],
           disputed: ["reported · fee frozen", "bg-bad-soft text-bad"],
         }[status];
@@ -145,23 +145,21 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
     <section
       ref={root}
       aria-label={`Hired ${name}`}
-      className="flex flex-col gap-3 rounded-2xl border border-line p-4 sm:p-[18px]"
+      className="flex flex-col gap-3 rounded-[28px] bg-side p-3 sm:p-[18px]"
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2 px-1 pt-1">
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-[15px] font-bold">{card.title}</span>
+          <span className="font-display text-lg font-bold">{card.title}</span>
           {card.sealed && (
             <span className="self-start">
               <SealedBadge status={card.sealed} />
             </span>
           )}
-          <span className="text-xs text-muted">
-            {name}'s fee <span className="font-mono">{fee}</span>, paid only when it's done
+          <span className="text-[13px] text-ink-3">
+            {name}'s fee <span className="font-bold text-ink">{fee}</span>, paid only when it's done
           </span>
         </span>
-        <span className={`flex-none rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}`}>
-          {pill}
-        </span>
+        <span className={`flex-none rounded-full px-3 py-1 text-xs font-bold ${tone}`}>{pill}</span>
       </div>
       <PaymentReceipt
         feeUnits={card.feeUnits}
@@ -184,7 +182,7 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
           type="button"
           disabled={cancelling}
           onClick={undo}
-          className="flex min-h-11 items-center justify-center gap-2 self-start rounded-xl border border-line-2 bg-white px-4 text-sm font-semibold text-bad disabled:opacity-50"
+          className="press flex min-h-12 items-center justify-center gap-2 self-start rounded-[14px] border-2 border-bad bg-white px-4 text-[15px] font-bold text-bad disabled:opacity-50"
         >
           <UndoRing
             secs={secs}
@@ -194,15 +192,15 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
         </button>
       )}
       {hire?.canSimulateDrop && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-line-2 px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-[18px] bg-butter px-3 py-2">
           <button
             type="button"
             onClick={simulateDrop}
-            className="flex min-h-9 items-center rounded-lg border border-line-2 bg-white px-3 text-xs font-semibold"
+            className="flex min-h-11 items-center rounded-[14px] bg-white px-3 text-[13px] font-bold"
           >
             Simulate a price drop (demo)
           </button>
-          <span className="text-xs text-muted">
+          <span className="text-xs text-butter-ink">
             {demo ?? "Sandbox prices don't move: this pretends the room got ₹800 cheaper."}
           </span>
         </div>
@@ -226,7 +224,7 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
           href={`/receipts/${card.hireId}`}
           target="_blank"
           rel="noreferrer"
-          className="self-start text-xs font-semibold text-teal underline underline-offset-2"
+          className="flex min-h-11 items-center self-start px-1 text-[13px] font-bold text-violet underline underline-offset-2"
         >
           Receipt anyone can check
         </a>
@@ -241,33 +239,33 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
 
 const DOT: Record<Step["state"], string> = {
   done: "bg-ok",
-  now: "bg-saffron ring-4 ring-saffron/25 animate-pulse",
-  todo: "border border-line-2 bg-white",
+  now: "bg-saffron ring-4 ring-butter animate-pulse motion-reduce:animate-none",
+  todo: "border-2 border-line-2 bg-white",
   bad: "bg-bad",
 };
 
 /** Steps as a timeline: a dot per step, joined by a line; the current one pulses. */
 function Timeline({ label, steps }: { label: string; steps: Step[] }) {
   return (
-    <ol aria-label={label} className="flex flex-col">
+    <ol aria-label={label} className="flex flex-col rounded-[22px] bg-white px-4 py-3.5">
       {steps.map((s, i) => (
         <li key={s.id} className="relative flex gap-3 pb-2.5 last:pb-0">
           {i < steps.length - 1 && (
-            <span aria-hidden className="absolute top-3.5 bottom-0 left-[4px] w-px bg-line-2" />
+            <span aria-hidden className="absolute top-4 bottom-0 left-[5px] w-0.5 bg-line" />
           )}
           <span
             aria-hidden
-            className={`relative mt-1.5 size-[9px] flex-none rounded-full ${DOT[s.state]}`}
+            className={`relative mt-1 size-3 flex-none rounded-full ${DOT[s.state]}`}
           />
-          <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 text-[13px]">
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 text-sm">
             <span
               className={
                 s.state === "todo"
                   ? "text-muted"
                   : s.state === "bad"
-                    ? "font-semibold text-bad"
+                    ? "font-bold text-bad"
                     : s.state === "now"
-                      ? "font-semibold"
+                      ? "font-bold"
                       : ""
               }
             >

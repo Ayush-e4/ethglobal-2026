@@ -33,18 +33,20 @@ export function FirstRun({ onPick, busy }: { onPick: (text: string) => void; bus
 
   return (
     <section aria-label="Start with a job from the market" className="flex flex-col gap-4">
-      <ul ref={grid} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <ul ref={grid} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {STARTERS.map((s) => (
           <li key={s.id} data-enter>
             <button
               type="button"
               disabled={busy}
               onClick={() => onPick(s.text)}
-              className="press flex min-h-11 w-full flex-col items-start gap-1 rounded-2xl border border-line bg-white p-3.5 text-left hover:border-teal disabled:opacity-60"
+              className={`press flex min-h-11 w-full flex-col items-start gap-2 rounded-[22px] border-2 border-transparent p-4 text-left hover:border-ink disabled:opacity-60 ${stall(s.agent).bg}`}
             >
-              <span className="text-[15px] leading-snug font-semibold">{s.text}</span>
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted">
-                <span className="rounded-full bg-teal-soft px-2 py-px font-semibold text-teal">
+              <span className="text-base leading-snug font-semibold text-ink">{s.text}</span>
+              <span
+                className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] ${stall(s.agent).ink}`}
+              >
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-bold">
                   {s.agent}
                 </span>
                 {s.hint}
@@ -56,32 +58,30 @@ export function FirstRun({ onPick, busy }: { onPick: (text: string) => void; bus
       {!hidden && (
         <section
           aria-label="How paying works"
-          className="flex flex-col gap-2.5 rounded-2xl border border-warm-line bg-warm p-3.5"
+          className="flex flex-col gap-3 rounded-[28px] bg-side p-4 sm:p-5"
         >
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-[13px] font-bold">How paying works</h2>
+          <div className="flex items-center justify-between gap-3 px-1">
+            <h2 className="text-lg font-bold">How paying works</h2>
             <button
               type="button"
               aria-label="Dismiss how paying works"
               onClick={hide}
-              className="-my-2 -mr-2 flex size-11 items-center justify-center rounded-xl text-ink-3 hover:text-ink"
+              className="-my-2 -mr-2 flex size-11 items-center justify-center rounded-[14px] text-ink-3 hover:bg-white hover:text-ink"
             >
               <CloseIcon size={16} />
             </button>
           </div>
-          <ol className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {HOW_PAYING.map((h, i) => (
-              <li key={h.title} className="flex items-start gap-2.5 text-[13px] leading-snug">
-                <span
-                  aria-hidden
-                  className="flex size-6 flex-none items-center justify-center rounded-full bg-saffron-soft font-mono text-xs font-bold text-saffron-ink"
-                >
+              <li
+                key={h.title}
+                className={`flex flex-col gap-1.5 rounded-[22px] p-4 text-sm leading-snug ${STEP_FILL[i % STEP_FILL.length]}`}
+              >
+                <span aria-hidden className="font-display text-3xl leading-none font-extrabold">
                   {i + 1}
                 </span>
-                <span>
-                  <span className="block font-semibold">{h.title}</span>
-                  <span className="text-ink-3">{h.line}</span>
-                </span>
+                <span className="font-display text-base font-bold">{h.title}</span>
+                <span className="text-ink-3">{h.line}</span>
               </li>
             ))}
           </ol>
@@ -89,4 +89,15 @@ export function FirstRun({ onPick, busy }: { onPick: (text: string) => void; bus
       )}
     </section>
   );
+}
+
+const STEP_FILL = ["bg-lavender", "bg-butter", "bg-mint"];
+
+/** Each starter wears its stall's colour (the same colours as the market). */
+function stall(agent: string) {
+  if (/scout|quill|research/i.test(agent)) return { bg: "bg-lavender", ink: "text-lavender-ink" };
+  if (/price|twap/i.test(agent)) return { bg: "bg-mint", ink: "text-mint-ink" };
+  if (/browse/i.test(agent)) return { bg: "bg-sky", ink: "text-sky-ink" };
+  if (/swap/i.test(agent)) return { bg: "bg-butter", ink: "text-butter-ink" };
+  return { bg: "bg-peach", ink: "text-peach-ink" };
 }

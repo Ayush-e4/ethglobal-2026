@@ -31,9 +31,9 @@ export function MemoryChip({ event }: { event: MemoryEvent }) {
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-side px-3.5 py-2 text-[13px]"
+      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[18px] bg-sky px-4 py-2 text-[13px]"
     >
-      <span className="min-w-0 flex-1 leading-snug text-ink-3">
+      <span className="min-w-0 flex-1 leading-snug text-sky-ink">
         <span className="font-semibold text-ink">
           {state === "undone" ? (forgot ? "Remembered again" : "Undone") : label}:
         </span>{" "}
@@ -44,14 +44,14 @@ export function MemoryChip({ event }: { event: MemoryEvent }) {
           type="button"
           onClick={() => void undo()}
           disabled={state === "busy"}
-          className="press flex min-h-11 items-center rounded-lg px-2 font-semibold text-teal disabled:opacity-60 md:min-h-9"
+          className="press flex min-h-11 items-center rounded-[12px] px-2 font-bold text-sky-ink underline-offset-2 hover:underline disabled:opacity-60 md:min-h-9"
         >
           Undo
         </button>
       )}
       <Link
         href="/settings#memory"
-        className="flex min-h-11 items-center text-ink-3 underline underline-offset-2 md:min-h-9"
+        className="flex min-h-11 items-center text-sky-ink underline underline-offset-2 md:min-h-9"
       >
         Memory
       </Link>

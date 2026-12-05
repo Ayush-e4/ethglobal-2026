@@ -32,7 +32,7 @@ function Picture({ file }: { file: File }) {
       target="_blank"
       rel="noreferrer"
       aria-label={`Open ${file.name}`}
-      className="block self-start overflow-hidden rounded-xl border border-line bg-white"
+      className="block self-start overflow-hidden rounded-[22px] border-2 border-side bg-white"
     >
       {/* biome-ignore lint/performance/noImgElement: an owner-only, short-lived file from the API */}
       <img
@@ -70,12 +70,12 @@ function Download({ file }: { file: File }) {
       type="button"
       onClick={save}
       disabled={state === "busy"}
-      className="press flex min-h-11 max-w-full items-center gap-3 self-start rounded-xl border border-line bg-white py-2 pr-4 pl-3 text-left text-sm hover:border-line-2 disabled:opacity-60"
+      className="press flex min-h-11 max-w-full items-center gap-3 self-start rounded-[18px] border-2 border-transparent bg-sky py-2.5 pr-4 pl-3 text-left text-sm text-sky-ink hover:border-sky-ink disabled:opacity-60"
     >
-      <FileIcon size={18} className="flex-none text-ink-3" />
+      <FileIcon size={18} className="flex-none" />
       <span className="flex min-w-0 flex-col">
-        <span className="truncate font-medium">{file.name}</span>
-        <span className="text-xs text-muted">
+        <span className="truncate font-bold">{file.name}</span>
+        <span className="text-xs">
           {state === "busy"
             ? "Downloading…"
             : state === "failed"
@@ -89,10 +89,10 @@ function Download({ file }: { file: File }) {
 
 function Expired({ name }: { name: string }) {
   return (
-    <p className="flex max-w-full items-center gap-2 self-start rounded-xl border border-dashed border-line-2 px-3 py-2 text-sm text-muted">
+    <p className="flex max-w-full items-center gap-2 self-start rounded-[18px] bg-side px-3 py-2.5 text-sm text-ink-3">
       <FileIcon size={16} className="flex-none" />
       <span className="min-w-0">
-        <span className="font-medium text-ink-3">{name}</span> · {EXPIRED}
+        <span className="font-semibold text-ink">{name}</span> · {EXPIRED}
       </span>
     </p>
   );

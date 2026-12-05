@@ -59,9 +59,9 @@ function Options({ card, ctx }: { card: Of<"options">; ctx: CardCtx }) {
   return (
     <section
       aria-label={card.question}
-      className="flex flex-col gap-3 rounded-2xl border border-warm-line bg-warm p-4"
+      className="flex flex-col gap-3 rounded-[28px] bg-lavender p-3 sm:p-[18px]"
     >
-      <span className="text-[15px] font-semibold">{card.question}</span>
+      <span className="font-display px-1 text-lg font-bold">{card.question}</span>
       <div className="flex flex-wrap gap-2">
         {card.options.map((o) => (
           <button
@@ -69,10 +69,10 @@ function Options({ card, ctx }: { card: Of<"options">; ctx: CardCtx }) {
             type="button"
             disabled={ctx.busy}
             onClick={() => ctx.onReply(o.reply)}
-            className="flex min-h-11 flex-[1_1_180px] flex-col items-start justify-center gap-0.5 rounded-xl border border-line-2 bg-white px-4 py-2.5 text-left hover:border-teal disabled:opacity-50"
+            className="flex min-h-11 flex-[1_1_180px] flex-col items-start justify-center gap-0.5 rounded-[18px] border-2 border-transparent bg-white px-4 py-3 text-left hover:border-violet disabled:opacity-50"
           >
-            <span className="text-sm font-semibold">{o.label}</span>
-            {o.detail && <span className="text-xs text-muted">{o.detail}</span>}
+            <span className="text-[15px] font-bold">{o.label}</span>
+            {o.detail && <span className="text-[13px] text-ink-3">{o.detail}</span>}
           </button>
         ))}
       </div>
@@ -86,7 +86,7 @@ function Options({ card, ctx }: { card: Of<"options">; ctx: CardCtx }) {
 function Sources({ card }: { card: Of<"sources"> }) {
   return (
     <section aria-label="Sources" className="flex flex-col gap-1.5">
-      <span className="text-xs font-semibold text-ink-3">Sources</span>
+      <span className="text-xs font-bold tracking-[0.06em] text-muted uppercase">Sources</span>
       <ol className="flex flex-wrap gap-2">
         {card.sources.map((s, i) => (
           <li key={s.url}>
@@ -94,11 +94,11 @@ function Sources({ card }: { card: Of<"sources"> }) {
               href={s.url}
               target="_blank"
               rel="noreferrer noopener"
-              className="flex max-w-[260px] items-center gap-1.5 rounded-full border border-line bg-white px-2.5 py-1 text-xs text-ink-2 hover:border-line-2"
+              className="flex max-w-[260px] items-center gap-1.5 min-h-9 rounded-full border-2 border-transparent bg-sky px-3 py-1 text-[13px] font-semibold text-sky-ink hover:border-sky-ink"
             >
-              <span className="font-mono text-muted">{i + 1}</span>
+              <span className="font-display font-extrabold">{i + 1}</span>
               <span className="truncate">{s.title}</span>
-              <span className="flex-none text-muted">
+              <span className="flex-none font-normal">
                 · {new URL(s.url).hostname.replace(/^www\./, "")}
               </span>
             </a>

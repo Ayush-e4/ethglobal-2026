@@ -23,9 +23,9 @@ export function EnsSection({ a }: { a: AgentPageView }) {
   const rec = e.records;
   const context = rec?.text["agent-context"];
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line bg-white p-5 text-sm sm:p-6">
+    <section className="flex min-w-0 flex-col gap-3 rounded-[22px] bg-white p-5 text-sm sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[17px] font-bold">ENS identity</h2>
+        <h3 className="font-display text-xl font-bold">ENS identity</h3>
         {e.status && e.status !== "unreachable" ? (
           <EnsName name={e.name} status={e.status} />
         ) : (
@@ -49,9 +49,9 @@ export function EnsSection({ a }: { a: AgentPageView }) {
               >
                 {c.ok ? "✓" : c.ok === false ? "✗" : "?"}
               </span>
-              <span className="flex flex-col">
+              <span className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
                 <span className="font-medium">{CHECKS[c.id] ?? c.id}</span>
-                <span className="text-xs text-muted">{c.note}</span>
+                <span className="text-xs text-ink-3">{c.note}</span>
               </span>
             </li>
           ))}
@@ -62,25 +62,25 @@ export function EnsSection({ a }: { a: AgentPageView }) {
           {RECORD_NAMES.map(([k, label]) =>
             rec.text[k] ? (
               <div key={k} className="contents">
-                <dt className="text-muted">{label}</dt>
+                <dt className="text-[13px] font-bold text-mint-ink">{label}</dt>
                 <dd className="font-mono text-[13px] break-all">{rec.text[k]}</dd>
               </div>
             ) : null,
           )}
           {rec.paidIn?.length ? (
             <>
-              <dt className="text-muted">Paid in</dt>
+              <dt className="text-[13px] font-bold text-mint-ink">Paid in</dt>
               <dd>USDC on Hedera (chain {rec.paidIn.map((p) => p.chainId).join(", ")})</dd>
             </>
           ) : null}
         </dl>
       )}
       {context && (
-        <details className="rounded-xl bg-side p-3">
-          <summary className="cursor-pointer text-xs font-semibold">
+        <details className="rounded-[16px] bg-side px-3.5">
+          <summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-bold">
             Its agent-context record (ENSIP-26)
           </summary>
-          <pre className="mt-2 text-xs leading-relaxed whitespace-pre-wrap text-ink-2">
+          <pre className="mt-2 pb-3 text-xs leading-relaxed whitespace-pre-wrap text-ink-2">
             {context}
           </pre>
         </details>

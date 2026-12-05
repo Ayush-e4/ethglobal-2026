@@ -49,7 +49,7 @@ export function WalletView() {
       </main>
     ) : (
       <main className="mx-auto flex w-full max-w-[800px] flex-col gap-4 px-4 pt-6 sm:px-6 sm:pt-8">
-        <h1 className="text-[28px] font-bold tracking-tight sm:text-[32px]">Wallet</h1>
+        <h1 className="text-[34px] leading-tight font-extrabold sm:text-[44px]">Wallet</h1>
         <CardSkeleton label="Loading your wallet" />
         <CardSkeleton label="Loading your wallet" />
       </main>
@@ -60,10 +60,10 @@ export function WalletView() {
     <main className="mx-auto flex w-full max-w-[800px] flex-col gap-6 px-4 pt-6 pb-14 sm:px-6 sm:pt-8">
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-[28px] font-bold tracking-tight sm:text-[32px]">Wallet</h1>
+          <h1 className="text-[34px] leading-tight font-extrabold sm:text-[44px]">Wallet</h1>
           <Link
             href="/settings"
-            className="flex min-h-10 items-center gap-2 rounded-xl border border-line-2 bg-white px-3.5 text-sm font-semibold"
+            className="flex min-h-10 items-center gap-2 rounded-[14px] border-2 border-line bg-white px-3.5 text-sm font-semibold"
           >
             <SettingsIcon size={16} /> Settings
           </Link>
@@ -76,7 +76,7 @@ export function WalletView() {
       </div>
 
       {info.demo ? (
-        <section className="flex flex-col gap-2 rounded-2xl border border-line p-4 text-sm leading-relaxed text-ink-3">
+        <section className="flex flex-col gap-2 rounded-[24px] bg-side p-4 text-sm leading-relaxed text-ink-3">
           <span className="font-semibold text-ink">Want your own wallet?</span>
           Sign out and create an account with a passkey (Face ID, a fingerprint or your phone). You
           get a wallet only you control, with a little test USDC to start.
@@ -84,18 +84,18 @@ export function WalletView() {
       ) : !w || w.status === "creating" ? (
         <p
           role="status"
-          className="flex items-center gap-2 rounded-2xl bg-side px-4 py-4 text-sm text-ink-3"
+          className="flex items-center gap-2 rounded-[22px] bg-lavender px-4 py-4 text-sm text-ink-3"
         >
           <span className="size-2 animate-pulse rounded-full bg-saffron" />
           Making your wallet on Hedera. This takes a few seconds.
         </p>
       ) : w.status === "failed" ? (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-bad-soft px-4 py-4 text-sm">
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] bg-bad-soft px-4 py-4 text-sm">
           <span>Making your wallet didn't work this time.</span>
           <button
             type="button"
             onClick={() => void load()}
-            className="flex min-h-10 max-md:min-h-11 items-center rounded-xl border border-line-2 bg-white px-4 font-semibold"
+            className="flex min-h-10 max-md:min-h-11 items-center rounded-[14px] border-2 border-line bg-white px-4 font-semibold"
           >
             Try again
           </button>
@@ -104,13 +104,13 @@ export function WalletView() {
         <>
           <section
             aria-label="Your wallet"
-            className="flex flex-wrap items-center gap-4 rounded-[18px] bg-teal px-5 py-[18px] text-white"
+            className="flex flex-wrap items-center gap-4 rounded-[28px] bg-violet px-6 py-6 text-white"
           >
             <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-1">
               <span className="flex items-center gap-2 font-mono text-base">
                 <PasskeyIcon size={16} /> Face ID wallet · {shortAddress(w.address)}
               </span>
-              <span className="text-[13px] text-[#BFDCDF]">
+              <span className="text-[13px] text-lavender">
                 {w.hederaId ? (
                   <>
                     Hedera account{" "}
@@ -135,8 +135,8 @@ export function WalletView() {
                 ["Network fees", "on us"],
               ].map(([k, v]) => (
                 <div key={k} className="flex flex-col gap-0.5">
-                  <dt className="text-xs text-[#BFDCDF]">{k}</dt>
-                  <dd className="text-2xl font-bold">{v}</dd>
+                  <dt className="text-xs text-lavender">{k}</dt>
+                  <dd className="font-display text-3xl font-extrabold">{v}</dd>
                 </div>
               ))}
             </dl>
