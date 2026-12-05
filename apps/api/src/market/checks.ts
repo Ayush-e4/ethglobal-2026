@@ -215,7 +215,7 @@ function record(
   add(
     "record",
     !tooMany,
-    `${a.delivered} jobs delivered, ${disputes} reported${tooMany ? ": too many problems" : ""}`,
+    `${a.delivered} ${a.kind === "lookup" ? "paid answers" : "jobs"} delivered, ${disputes} reported${tooMany ? ": too many problems" : ""}`,
   );
   return checks;
 }

@@ -1,5 +1,6 @@
-import { avg, count, eq } from "drizzle-orm";
+import { and, avg, count, eq, isNotNull } from "drizzle-orm";
 import type { Db } from "../db/client";
+import { lookups } from "../db/lookup-schema";
 import {
   marketAgents,
   marketDeliveries,
@@ -30,14 +31,27 @@ export function marketReads(db: Db) {
         .innerJoin(marketListings, eq(marketListings.id, marketAgents.listingId))
         .where(skill ? eq(marketAgents.skill, skill) : undefined),
 
-    /** Paid jobs each agent delivered, by its own signed records. */
+    /**
+     * Paid jobs each agent delivered: by its own signed records, and for a lookup agent also the
+     * answers the app paid it for directly (a Hedera payment each, kept in `lookups`). An
+     * escrowed lookup is in its signed records only, a direct one only in `lookups`: no overlap.
+     */
     async delivered(): Promise<Map<string, number>> {
-      const rows = await db
-        .select({ agent: marketDeliveries.agent, value: count() })
-        .from(marketDeliveries)
-        .where(eq(marketDeliveries.status, "delivered"))
-        .groupBy(marketDeliveries.agent);
-      return byAgent(rows);
+      const [signed, direct] = await Promise.all([
+        db
+          .select({ agent: marketDeliveries.agent, value: count() })
+          .from(marketDeliveries)
+          .where(eq(marketDeliveries.status, "delivered"))
+          .groupBy(marketDeliveries.agent),
+        db
+          .select({ agent: lookups.agentAddress, value: count() })
+          .from(lookups)
+          .where(and(eq(lookups.status, "answered"), isNotNull(lookups.payTx)))
+          .groupBy(lookups.agentAddress),
+      ]);
+      const total = byAgent(signed);
+      for (const [agent, n] of byAgent(direct)) total.set(agent, (total.get(agent) ?? 0) + n);
+      return total;
     },
 
     /** Each agent's ratings: one per paid hire it delivered. */

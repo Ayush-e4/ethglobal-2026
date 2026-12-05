@@ -90,8 +90,10 @@ function Agents({ card }: { card: Of<"agents"> }) {
               {a.delivered !== undefined && (
                 <span className="text-[11px] text-muted">
                   {a.delivered === 0
-                    ? "No jobs delivered yet"
-                    : `${a.delivered} job${a.delivered === 1 ? "" : "s"} delivered, on its public record`}
+                    ? a.kind === "lookup"
+                      ? "No paid answers delivered yet"
+                      : "No jobs delivered yet"
+                    : `${a.delivered} ${a.kind === "lookup" ? "paid answer" : "job"}${a.delivered === 1 ? "" : "s"} delivered, on its public record`}
                   {a.disputes ? ` · ${a.disputes} reported` : ""}
                   {a.rating && ` · ${paidRating(a.rating)}`}
                 </span>
