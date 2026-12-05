@@ -27,6 +27,8 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
       jobs: JsonStore<PaidJob<W>>;
       quotes: JsonStore<Q>;
       watchFor?: (quote: Q) => W | undefined; // what a watching agent keeps doing afterwards
+      /** Called once a job is delivered on Hedera (an agent that keeps books records its revenue). */
+      onDelivered?: (job: PaidJob<W>) => void | Promise<void>;
     },
   ) {}
 
@@ -145,6 +147,11 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
       ...(watch ? { watch } : {}), // a watching agent's work goes on
     });
     this.tellMarket(job, { status: "delivered", resultHash: keccak256(toHex(bookingId)) });
+    try {
+      await this.d.onDelivered?.(job);
+    } catch (e) {
+      console.error(`job ${job.escrowId}: onDelivered: ${e}`); // never undoes a delivery
+    }
   }
 
   /** Its own signed record of the job, for the market (best effort: never holds the job up). */
