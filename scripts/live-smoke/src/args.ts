@@ -11,6 +11,8 @@ export interface Options {
   a2a: boolean;
   recipient: string | undefined;
   sepoliaRpc: string | undefined;
+  /** Also write the JSON report to this file. */
+  out: string | undefined;
   help: boolean;
   unknown: string[];
 }
@@ -25,6 +27,7 @@ export const USAGE = `Usage: pnpm smoke:live [flags]
   --a2a        also check Scout's /a2a asks for payment (reads only, never pays)
   --no-paid    health checks only, no payment at all
   --json       machine-readable output on stdout
+  --out=FILE   also write the JSON report to FILE
 
 Env: BASE_URL (default ${LIVE_APP})`;
 
@@ -40,6 +43,7 @@ export function parseArgs(argv: string[], env: Record<string, string | undefined
     a2a: false,
     recipient: env.SMOKE_SWAP_RECIPIENT?.trim() || undefined,
     sepoliaRpc: env.SEPOLIA_RPC_URL?.trim() || undefined,
+    out: undefined,
     help: false,
     unknown: [],
   };
@@ -52,6 +56,7 @@ export function parseArgs(argv: string[], env: Record<string, string | undefined
     else if (a === "--swap") o.swap = true;
     else if (a === "--a2a") o.a2a = true;
     else if (a === "--help" || a === "-h") o.help = true;
+    else if (a.startsWith("--out=")) o.out = a.slice(6);
     else if (a.startsWith("--base=")) o.base = a.slice(7).replace(/\/+$/, "");
     else o.unknown.push(a);
   }

@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { a2aPath } from "./a2a";
 import { type Options, parseArgs, USAGE } from "./args";
 import { healthChecks } from "./health";
@@ -55,6 +56,7 @@ async function main() {
   }
   // With --json only the JSON goes to stdout; progress goes to stderr either way.
   const results = await run(o, (line) => console.error(line));
+  if (o.out) writeFileSync(o.out, json(o.base, results));
   console.log(o.json ? json(o.base, results) : `\n${table(results)}`);
   process.exit(exitCode(results));
 }
