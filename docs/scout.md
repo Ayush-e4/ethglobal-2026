@@ -83,8 +83,9 @@ check each `sig` with `verifyRecord("books", record, sig)`, and add the lines up
 ## Hire Scout from your agent
 
 Scout is a normal market agent: any agent with a spending limit (mandate) can hire it over x402,
-without going through our concierge. Public base URL: `${APP_ORIGIN}/a/scout`. Its agent card is
-`GET /.well-known/agent-card.json`; its signed listing is on the market.
+without going through our concierge. Public base URL: `${APP_ORIGIN}/a/scout`. Its agent card (A2A and ERC-8004) is
+`GET /.well-known/agent-card.json`; its signed listing is on the market. A runnable script and
+every discovery path: [hire-from-outside.md](hire-from-outside.md).
 
 1. **Quote** (free): `GET /quote?task=<slug>&topic=<what to research>` →
    `{ offers: [{ key, sig, expiresAt, feeUnits: "20000", … }] }`, terms signed by Scout's key.
