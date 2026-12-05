@@ -1,3 +1,4 @@
+import type { Envelope } from "@app/seal";
 import type { Hex } from "viem";
 
 /** Who a booking is for. Test travellers only. A flight also needs the date of birth and gender. */
@@ -36,6 +37,8 @@ export interface PaidJob<W extends WatchBase = WatchBase> {
   note?: string;
   watch?: W; // a watching agent's, after delivery
   card?: AgentCard; // how it paid the supplier
+  replyTo?: string; // the buyer's public sealing key: what this job delivers is sealed to it
+  sealed?: Envelope; // {result, confirmation, reference} sealed to `replyTo` (docs/sealed-jobs.md)
   readTokenHash?: string; // sha256 of the job's read token (private jobs): never shown, never the token
 }
 

@@ -3,10 +3,12 @@ import { parseUsdc } from "@app/shared";
 import { MandateServerScheme, NETWORK } from "@app/x402";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { paymentMiddleware, x402ResourceServer } from "@x402/hono";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import type { Hex } from "viem";
 import { z } from "zod";
+import { aadFor, sealJson } from "@app/seal";
 import { escrowIdFromHeader } from "../escrow-id";
+import { REPLY_KEY } from "../sealing";
 import type { JsonStore } from "../store";
 import { newReadToken, publicStatus, readAllowed } from "./read-token";
 import { termsProblem } from "./terms";
@@ -22,7 +24,25 @@ const GuestBody = z.object({
   bornOn: z.iso.date().optional(),
   gender: z.enum(["f", "m"]).optional(),
 });
-const BookBody = z.object({ quote: z.string().regex(/^0x[0-9a-fA-F]{64}$/), guest: GuestBody });
+// The guest comes in the clear, or inside `sealed` (sealed-http.ts opens it). `replyTo` is the
+// buyer's public sealing key: the job's result is sealed to it (docs/sealed-jobs.md).
+const BookBody = z.object({
+  quote: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
+  guest: GuestBody.optional(),
+  sealed: z.unknown().optional(),
+  replyTo: z.string().regex(REPLY_KEY).optional(),
+});
+type Book = { quote: string; guest: z.infer<typeof GuestBody>; replyTo?: string };
+
+/** The booking request, from the sealed envelope (already opened) or the plain body. */
+function readBook(c: Context, raw: unknown): Book | null {
+  const b = BookBody.safeParse(raw);
+  if (!b.success) return null;
+  const s = c.get("sealed");
+  const guest = GuestBody.safeParse(b.data.sealed !== undefined ? s?.input.guest : b.data.guest);
+  if (!guest.success) return null;
+  return { quote: b.data.quote, guest: guest.data, replyTo: s?.replyTo ?? b.data.replyTo };
+}
 
 /** Circle's test USDC on Hedera testnet: what fees and trip prices are paid in. */
 const USDC = "0.0.429274";
@@ -64,17 +84,17 @@ export function paidJobRoutes<Q extends QuoteBase, W extends WatchBase>(
   ).register(NETWORK, new MandateServerScheme([d.config.registryId]));
 
   app.post("/book", async (c, next) => {
-    const b = BookBody.safeParse(await c.req.json().catch(() => null));
-    if (!b.success) return c.json({ error: "bad_request" }, 400);
-    const q = d.quotes.get(b.data.quote);
+    const b = readBook(c, await c.req.json().catch(() => null));
+    if (!b) return c.json({ error: "bad_request" }, 400);
+    const q = d.quotes.get(b.quote);
     if (!q || q.expiresAtMs < Date.now()) return c.json({ error: "quote_expired" }, 410);
     // The price is the fee plus this quote's trip price: the header names the quote it's for.
-    if (c.req.header("x-quote") !== b.data.quote)
+    if (c.req.header("x-quote") !== b.quote)
       return c.json(
         { error: "bad_request", message: "x-quote must name the quote being booked" },
         400,
       );
-    const bad = d.guestProblem?.(b.data.guest);
+    const bad = d.guestProblem?.(b.guest);
     if (bad) return c.json({ error: "guest_details", message: bad }, 422);
     await next();
   });
@@ -99,7 +119,7 @@ export function paidJobRoutes<Q extends QuoteBase, W extends WatchBase>(
   );
 
   app.post("/book", async (c) => {
-    const b = BookBody.parse(await c.req.json());
+    const b = readBook(c, await c.req.json()) as Book;
     const { escrowId } = escrowIdFromHeader(c.req.header("PAYMENT-SIGNATURE") ?? "");
     const escrow = await d.registry.getEscrow(escrowId);
     const quote = d.quotes.get(b.quote) as Q;
@@ -128,6 +148,7 @@ export function paidJobRoutes<Q extends QuoteBase, W extends WatchBase>(
       guest: b.guest,
       status: "held",
       startsAt: Number(escrow.startsAt),
+      ...(b.replyTo ? { replyTo: b.replyTo } : {}),
       ...(read ? { readTokenHash: read.hash } : {}),
     };
     d.jobs.set(escrowId, job);
@@ -138,7 +159,18 @@ export function paidJobRoutes<Q extends QuoteBase, W extends WatchBase>(
         escrowId,
         startsAt: job.startsAt,
         jobUrl: `${d.config.publicUrl}/jobs/${escrowId}`,
-        ...(read ? { readToken: read.token } : {}),
+        // The read token is a secret: to a buyer that gave a key it comes sealed.
+        ...(read && b.replyTo
+          ? {
+              sealed: sealJson(
+                b.replyTo,
+                { readToken: read.token },
+                aadFor("book-reply", d.payee, escrowId),
+              ),
+            }
+          : read
+            ? { readToken: read.token }
+            : {}),
       },
       202,
     );
@@ -150,7 +182,7 @@ export function paidJobRoutes<Q extends QuoteBase, W extends WatchBase>(
     // A private job shows a stranger only how it stands: what it saw and found is the buyer's.
     if (d.privateReads && !readAllowed(job, c.req.header("authorization")))
       return c.json(publicStatus(job));
-    const { guest: _private, card, readTokenHash: _hash, ...shown } = job;
+    const { guest: _private, card, readTokenHash: _hash, replyTo: _to, ...shown } = job;
     // Of its card, only what a receipt shows: never a number or code.
     return c.json({
       ...shown,

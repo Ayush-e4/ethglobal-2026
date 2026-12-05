@@ -1,3 +1,10 @@
+export {
+  openBookReply,
+  openResult,
+  type SealedCall,
+  sealedBook,
+  sealedGet,
+} from "./client";
 export { b64, SealError, unb64 } from "./encoding";
 export { ALG, type Envelope, open, seal } from "./envelope";
 export {

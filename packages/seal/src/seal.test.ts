@@ -5,6 +5,7 @@ import {
   decodeEnvelope,
   decodePublicKey,
   deriveFromSecret,
+  digestOf,
   encodeEnvelope,
   encodePublicKey,
   fingerprint,
@@ -12,9 +13,12 @@ import {
   keypairFromSeed,
   open,
   openJson,
+  openResult,
   PUBLIC_KEY_LENGTH,
   SealError,
   seal,
+  sealedBook,
+  sealedGet,
   sealJson,
   unb64,
 } from "./index";
@@ -115,11 +119,13 @@ describe("protocol helpers", () => {
 
   it("round-trips JSON through the URL form of an envelope", () => {
     const aad = aadFor("answer", "0xA");
-    const e = sealJson(pub, { input: { base: "LINK" } }, aad);
+    const e = sealJson(pub, { input: { base: "LINKLINKLINK-private" } }, aad);
     const s = encodeEnvelope(e);
     expect(s).toMatch(/^[A-Za-z0-9_-]+$/);
-    expect(openJson(kp.secretKey, decodeEnvelope(s), aad)).toEqual({ input: { base: "LINK" } });
-    expect(s).not.toContain("LINK");
+    expect(openJson(kp.secretKey, decodeEnvelope(s), aad)).toEqual({
+      input: { base: "LINKLINKLINK-private" },
+    });
+    expect(s).not.toContain("private");
   });
 
   it("refuses an oversized or garbled envelope string", () => {
@@ -139,5 +145,64 @@ describe("protocol helpers", () => {
     expect(c).not.toBe(commit(new Uint8Array(32).fill(2), "lookup", { base: "LINK" }));
     expect(c).not.toBe(commit(k1, "lookup", { base: "UNI" }));
     expect(c).toMatch(/^c:[0-9a-f]{32}$/);
+  });
+});
+
+describe("client helpers", () => {
+  const agent = generateKeypair();
+  const agentKey = encodePublicKey(agent.publicKey);
+  const ADDR = "0xAbCd";
+
+  it("a sealed GET opens at the agent, and only its reply to this request opens at the buyer", () => {
+    const call = sealedGet({
+      purpose: "quote",
+      agent: ADDR,
+      agentKey,
+      task: "t-1",
+      input: { topic: "a secret topic about ETH" },
+    });
+    expect(call.param).not.toContain("secret");
+    // The agent's side: opens the request, reads where to reply, seals its answer to that.
+    const asked = openJson<{ input: unknown; replyTo: string }>(
+      agent.secretKey,
+      decodeEnvelope(call.param),
+      aadFor("quote", ADDR, "t-1"),
+    );
+    expect(asked.input).toEqual({ topic: "a secret topic about ETH" });
+    const reply = sealJson(
+      asked.replyTo,
+      { offers: [1] },
+      aadFor("quote-reply", ADDR, "t-1", digestOf(call.param)),
+    );
+    expect(call.open({ sealed: reply })).toEqual({ offers: [1] });
+    // Another request's reply, a plain reply and a reply for another task are refused.
+    const other = sealedGet({ purpose: "quote", agent: ADDR, agentKey, task: "t-1", input: {} });
+    expect(() => other.open({ sealed: reply })).toThrow(SealError);
+    expect(() => call.open({ offers: [] })).toThrow(SealError);
+    expect(() =>
+      openJson(agent.secretKey, decodeEnvelope(call.param), aadFor("quote", ADDR, "t-2")),
+    ).toThrow(SealError);
+  });
+
+  it("a sealed book carries the guest and reply key, bound to the quote; results open with that key", () => {
+    const replyKey = generateKeypair();
+    const e = sealedBook({
+      agent: ADDR,
+      agentKey,
+      quote: "0xq1",
+      guest: { firstName: "A" },
+      replyKey,
+    });
+    const got = openJson<{ input: { guest: unknown }; replyTo: string }>(
+      agent.secretKey,
+      e,
+      aadFor("book", ADDR, "0xq1"),
+    );
+    expect(got.input.guest).toEqual({ firstName: "A" });
+    expect(got.replyTo).toBe(encodePublicKey(replyKey.publicKey));
+    expect(() => openJson(agent.secretKey, e, aadFor("book", ADDR, "0xq2"))).toThrow(SealError);
+    const result = sealJson(got.replyTo, { result: "brief" }, aadFor("result", ADDR, "0xe1"));
+    expect(openResult(replyKey, ADDR, "0xe1", result)).toEqual({ result: "brief" });
+    expect(() => openResult(replyKey, ADDR, "0xe2", result)).toThrow(SealError);
   });
 });
