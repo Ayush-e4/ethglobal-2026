@@ -1,4 +1,5 @@
 import type { Card } from "@app/shared";
+import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
@@ -133,6 +134,7 @@ export const chats = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     travellerId: uuid("traveller_id"), // who this chat's bookings are for (travel-schema.ts)
+    memoryThrough: at("memory_through"), // memory was extracted from messages up to here
     createdAt: at("created_at").notNull().defaultNow(),
     updatedAt: at("updated_at").notNull().defaultNow(),
   },
@@ -150,6 +152,9 @@ export const messages = pgTable(
     role: text("role").$type<"user" | "assistant">().notNull(),
     text: text("text").notNull(),
     cards: jsonb("cards").$type<Card[]>().notNull().default([]),
+    memoryIds: uuid("memory_ids").array().notNull().default(sql`'{}'::uuid[]`), // memories the reply used
+    followup: boolean("followup").notNull().default(false), // sent by us, unprompted
+    runId: uuid("run_id"), // the background task this message reports on
     createdAt: at("created_at").notNull().defaultNow(),
   },
   (t) => [index("messages_chat_idx").on(t.chatId, t.createdAt)],
@@ -281,6 +286,8 @@ export type Limit = typeof limits.$inferSelect;
 export type Chat = typeof chats.$inferSelect;
 export type Message = typeof messages.$inferSelect;
 
+// The brain: transcript items, memory, loops, runs, settings, usage.
+export * from "./brain-schema";
 // The (mock) card issuer's ledger: agents pay hotels and airlines with one-time cards.
 export * from "./card-schema";
 // Deal drops: one claim per account.

@@ -2,7 +2,7 @@
 # from its environment settings, routes the public domain to `web` and adds HTTPS.
 services:
   postgres:
-    image: postgres:17-alpine
+    image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: shikigami
       POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES}
