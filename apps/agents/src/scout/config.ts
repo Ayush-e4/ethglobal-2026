@@ -18,7 +18,7 @@ export const SCOUT = {
   skill: "research",
   title: "A short research brief",
   description:
-    "Writes a short research brief on a company, token or topic. It buys its own data from other agents on the market (live Uniswap prices, bank-branch checks) and pays for its own inference, then keeps the margin. Its revenue and costs are public on Hedera.",
+    "Writes a short research brief on crypto tokens (live Uniswap v3 prices) or an Indian bank branch (IFSC check), from data it buys from other agents on the market. It pays for its own inference and keeps the margin; its revenue and costs are public on Hedera. It does not visit websites (that is Browse).",
   service: {
     model: "Brief, with its books open",
     promise:
@@ -34,7 +34,7 @@ export const SCOUT_FORM: Form = {
       type: "string",
       maxLength: 200,
       description:
-        "What to research: a company, a crypto token or market, or a bank branch (with its IFSC code)",
+        "What to research: crypto tokens by symbol (ETH, WBTC, UNI, LINK…), or a bank branch by its IFSC code",
       examples: ["Uniswap Labs and the UNI token", "ETH against BTC today"],
     },
   },

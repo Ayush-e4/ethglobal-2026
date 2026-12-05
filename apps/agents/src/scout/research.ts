@@ -39,7 +39,7 @@ type Step = z.infer<typeof Plan>["lookups"][number];
 const STABLE = new Set(["USDC", "USDT", "DAI"]);
 
 /** What the topic itself names: an IFSC code, and up to two tokens we can price (not stablecoins). */
-function fromTopic(topic: string): Step[] {
+export function fromTopic(topic: string): Step[] {
   const up = topic.toUpperCase();
   const ifsc = up.match(/\b[A-Z]{4}0[A-Z0-9]{6}\b/)?.[0];
   const words = new Set(up.match(/\b[A-Z]{2,5}\b/g) ?? []);
@@ -52,6 +52,9 @@ function fromTopic(topic: string): Step[] {
     ...(ifsc ? [{ skill: "bank-check" as const, ifsc }] : []),
   ];
 }
+
+/** Whether Scout has a data source for this topic at all: it only quotes what it can deliver. */
+export const canBrief = (topic: string) => fromTopic(topic).length > 0;
 
 /** The plan, from the model's reply; if it gave no usable plan, what the topic itself names. */
 export function parsePlan(text: string, topic: string): Step[] {
