@@ -1,4 +1,4 @@
-import type { Card, ChatFile, ChatImage, ConciergeEvent } from "@app/shared";
+import type { Card, ChatFile, ChatImage, ConciergeEvent, McpApproval } from "@app/shared";
 import type { ToolContext } from "../concierge/tool-types";
 
 /** One Responses API item, kept exactly as the model made it (or as we send it). */
@@ -42,6 +42,7 @@ export type LunaEvent =
   | { type: "thinking"; delta: string } // reasoning summary text
   | { type: "search"; detail?: string } // the hosted web search started, or its query is known
   | { type: "code" } // the hosted code interpreter started
+  | { type: "mcp"; server: string; tool?: string } // a tool on the person's MCP server (no tool: listing them)
   | { type: "done"; response: LunaResponse };
 
 /** A file the code interpreter made, fetched from its container (which expires ~20 min idle). */
@@ -64,6 +65,9 @@ export interface ConciergeInput {
   images?: ChatImage[]; // photos with this message
   files?: ChatFile[]; // a PDF or text file with this message
   messageId?: string; // the user's saved message, so the turn's items are saved under it
+  /** The person answered an `mcp_approval` card (already checked to be pending): this turn sends
+   * the answer to the model instead of a message (docs/mcp-tools.md). */
+  mcpApproval?: McpApproval;
   emit: (event: ConciergeEvent) => void;
   signal?: AbortSignal;
 }

@@ -5,6 +5,7 @@ import { testDb } from "../test/db";
 import { brainLimits } from "./config";
 import { createBrain } from "./index";
 import { messageText } from "./items";
+import type { McpDeps } from "./mcp/types";
 import { memoryQueue } from "./queue";
 import type { Item, Luna, LunaRequest, LunaResponse } from "./types";
 
@@ -99,6 +100,12 @@ export function fakeLuna(steps: Step[] = []) {
           yield { type: "search", detail: a?.query };
         }
         if (it.type === "code_interpreter_call") yield { type: "code" };
+        if (it.type === "mcp_call" || it.type === "mcp_list_tools")
+          yield {
+            type: "mcp",
+            server: String(it.server_label),
+            tool: it.name as string | undefined,
+          };
         const text = messageText(it);
         if (text) yield { type: "text", delta: text };
       }
@@ -130,6 +137,7 @@ export async function setupBrain(
     now?: Date;
     limits?: Partial<ReturnType<typeof brainLimits>>;
     market?: Partial<ToolDeps>; // e.g. a `hire` or a `market` the test controls
+    mcp?: Partial<McpDeps>; // the MCP secret key, and the network the MCP pieces see
   } = {},
 ) {
   const db = await testDb();
@@ -147,6 +155,7 @@ export async function setupBrain(
     queue: q.queue,
     market,
     limits: { ...brainLimits({}), retryBaseMs: 1, ...opts.limits },
+    mcp: { key: null, ...opts.mcp },
     log: () => {},
     now: () => clock,
     notify: async (userId, chatId, text) => {

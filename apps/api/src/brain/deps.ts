@@ -4,6 +4,7 @@ import type { Db } from "../db/client";
 import type { User } from "../db/schema";
 import type { BrainLimits } from "./config";
 import type { LoopStore } from "./loops/store";
+import type { McpStore } from "./mcp/store";
 import type { MemoryStore } from "./memory/store";
 import type { JobQueue } from "./queue";
 import type { RunService } from "./runs/service";
@@ -19,6 +20,7 @@ export interface BrainDeps {
   memories: MemoryStore;
   loops: LoopStore;
   runs: RunService;
+  mcp?: McpStore; // the person's own MCP servers (docs/mcp-tools.md)
   log: (line: string) => void;
   now?: () => Date;
 }
