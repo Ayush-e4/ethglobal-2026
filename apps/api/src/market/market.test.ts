@@ -147,6 +147,20 @@ describe("checking an agent like a buyer would", () => {
     expect(t?.note).toMatch(why);
   });
 
+  it("lets an agent that prices each quote quote under its listed fee, never over it", async () => {
+    const pass = async (feeUnits: string) =>
+      (
+        await checkAgent(
+          { ...agent, feeUnits },
+          { registryId: REGISTRY, fetchImpl: fakeAgent() as never },
+        )
+      ).filter((c) => !c.ok);
+    expect(await pass("40000")).toEqual([]); // quotes 30000 under a 40000 ceiling
+    const over = await pass("20000"); // quotes 30000 over a 20000 listing
+    expect(over.map((c) => c.id)).toEqual(["signed"]);
+    expect(over[0]?.note).toMatch(/above its listing/);
+  });
+
   it("fails offers its key didn't sign, plain http, and too many reported problems", async () => {
     const checks = await checkAgent(
       { ...agent, endpoint: "http://agent.example", disputes: 4, delivered: 5 },

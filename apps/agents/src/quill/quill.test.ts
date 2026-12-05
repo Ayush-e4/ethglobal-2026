@@ -1,9 +1,9 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { createAgent } from "@app/agent-kit";
-import { fakeRegistry, hire, stubFacilitator } from "@app/agent-kit/testing";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createAgent } from "../../../../packages/agent-kit/src/index";
+import { fakeRegistry, hire, stubFacilitator } from "../../../../packages/agent-kit/src/testing";
 import { SCOUT_FORM } from "../scout/config";
 import { quillDef } from "./agent";
 import { QUILL, quillEnv } from "./config";
@@ -41,7 +41,7 @@ function build(respond: () => Promise<{ text: string; usage: typeof usage }>) {
 describe("Quill", () => {
   it("competes with Scout: same skill, same form, a lower and moving price", () => {
     const { agent } = build(async () => ({ text: "x", usage }));
-    expect(agent.listing).toMatchObject({ skill: "research", name: "Quill", feeUnits: "10000" });
+    expect(agent.listing).toMatchObject({ skill: "research", name: "Quill", feeUnits: "25000" }); // the listed fee is its ceiling
     expect(agent.listing.form).toEqual(SCOUT_FORM);
     expect(agent.listing.description).toMatch(/0\.01 to 0\.025 test USDC/);
     expect(QUILL.pricing.strategy).toBe("load");

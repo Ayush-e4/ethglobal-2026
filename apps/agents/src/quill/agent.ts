@@ -1,4 +1,4 @@
-import type { AgentDef } from "@app/agent-kit";
+import type { AgentDef } from "../../../../packages/agent-kit/src/index";
 import { SCOUT_FORM } from "../scout/config";
 import { type QuillDeps, writeBrief } from "./brief";
 import { QUILL } from "./config";
@@ -11,7 +11,7 @@ export const quillDef = (deps: QuillDeps): AgentDef => ({
   description: QUILL.description,
   service: QUILL.service,
   form: SCOUT_FORM, // one get_quotes input reaches both agents
-  feeUsd: QUILL.pricing.min,
+  feeUsd: QUILL.pricing.max, // the listed fee is the ceiling: quotes are at or under it
   pricing: QUILL.pricing,
   runTimeoutSeconds: 120,
   quoteView: (input) => ({ summary: `A short brief on: ${String(input.topic).slice(0, 200)}` }),

@@ -67,5 +67,5 @@ export function pricingNote(p: Pricing): string {
         ? "lower when few jobs come in, higher when many do"
         : "set per quote by my own rule";
   const { min, max } = priceBounds(p);
-  return `Price: ${formatUsdc(min)} to ${formatUsdc(max)} test USDC per job, ${how}. The quote shows the exact fee.`;
+  return `Price: ${formatUsdc(min)} to ${formatUsdc(max)} test USDC per job, ${how}. The listed fee is the most I charge; the quote shows the exact fee.`;
 }

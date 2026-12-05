@@ -181,9 +181,6 @@ importers:
 
   apps/agents:
     dependencies:
-      '@app/agent-kit':
-        specifier: workspace:*
-        version: link:../../packages/agent-kit
       '@app/ens':
         specifier: workspace:*
         version: link:../../packages/ens

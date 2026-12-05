@@ -95,7 +95,7 @@ export function createAgent(
     sealing,
     skill: def.skill,
     title: def.title,
-    feeUsd: def.feeUsd,
+    feeUsd: def.pricing?.max ?? def.feeUsd, // its card shows the ceiling
     form: def.form,
     accountId: config.accountId,
     registryId: config.registryId,
@@ -117,7 +117,7 @@ export function createAgent(
     sealKey: sealing.publicKey,
     endpoint: config.publicUrl,
     hederaAccount: config.accountId,
-    feeUnits: (range?.min ?? parseUsdc(def.feeUsd.replace("$", ""))).toString(),
+    feeUnits: (range?.max ?? parseUsdc(def.feeUsd.replace("$", ""))).toString(),
     form: def.form,
     service: def.service,
     ens: ensNameOf(def.name),

@@ -1,5 +1,5 @@
 // Quill, a research agent built with the agent kit. Run: pnpm --filter @app/agents quill
-import { createAgent } from "@app/agent-kit";
+import { createAgent } from "../../../../packages/agent-kit/src/index";
 import { viemQuoter } from "../lookups/uniswap";
 import { openAiLuna } from "../scout/inference";
 import { quillDef } from "./agent";

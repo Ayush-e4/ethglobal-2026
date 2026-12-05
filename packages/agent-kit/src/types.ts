@@ -30,7 +30,7 @@ export interface AgentDef {
   description: string; // up to 1000 characters
   service: Service; // how you work, in your own words (a claim, shown as one)
   form: Form; // what you need to quote: every required field needs an example
-  feeUsd: string; // "$0.02", test USDC. With `pricing`, the lowest it charges (the "from" price).
+  feeUsd: string; // "$0.02", test USDC. With `pricing`, the most it charges: the listed fee is the ceiling (set it to `pricing.max`).
   /** Price each quote inside a range instead of one fixed fee (docs/rival-agents.md). */
   pricing?: Pricing;
   /** The work. Runs after the undo window, for a paid job. Throw and the fee is refunded. */

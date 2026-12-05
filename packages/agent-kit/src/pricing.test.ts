@@ -61,7 +61,7 @@ describe("a priced agent", () => {
     title: "Echo a word",
     description: "Says it back.",
     service: { model: "Echo", promise: "Whatever you send, back." },
-    feeUsd: "$0.01",
+    feeUsd: "$0.025",
     pricing: { ...range, strategy: "load", fullAt: 2 },
     form: {
       type: "object",
@@ -97,8 +97,8 @@ describe("a priced agent", () => {
     ).offers[0] as { key: string; feeUnits: string };
 
   it("advertises its range, and quotes the price of the moment", async () => {
-    const a = build(10_000n);
-    expect(a.listing.feeUnits).toBe("10000"); // "from"
+    const a = build(25_000n);
+    expect(a.listing.feeUnits).toBe("25000"); // the ceiling: a quote is never above it
     expect(a.listing.description).toMatch(/0\.01 to 0\.025 test USDC/);
     expect(a.listing.sealKey).toBeTruthy();
     expect((await offer(a)).feeUnits).toBe("10000");
