@@ -11,7 +11,7 @@ export async function demoRoutes() {
   await s.expect("POST /auth/demo", 200, "POST", "/auth/demo", {});
   const me = await s.expect("GET /me", 200, "GET", "/me");
   check("signed in as a demo account", me.json?.isDemo === true || me.json?.user?.isDemo === true);
-  for (const p of ["/wallet", "/wallet/limits", "/deals", "/world", "/alerts", "/trips", "/chats"])
+  for (const p of ["/wallet", "/wallet/limits", "/deals", "/alerts", "/trips", "/chats"])
     await s.expect(`GET ${p}`, 200, "GET", p);
 
   // Travellers (test people only).

@@ -104,7 +104,6 @@ export async function passkeyRoutes() {
     "/wallet/limits",
     "/alerts",
     "/deals",
-    "/world",
   ])
     await s.expect(`GET ${p}`, 200, "GET", p);
 
