@@ -1,6 +1,7 @@
 import { type Books, summarize } from "@app/records";
 import { Hono } from "hono";
 import { isAddress } from "viem";
+import { type PublicReadOptions, publicRead } from "../net/public-read";
 import type { BooksLine, BooksReader } from "./reader";
 import { subHires } from "./subhires";
 
@@ -106,8 +107,10 @@ export function booksView(
 }
 
 /** GET /market/agents/:address/books: an agent's revenue and cost ledger, read from its HCS topic. */
-export function booksRoutes(c: BooksConfig) {
+export function booksRoutes(c: BooksConfig, limits?: PublicReadOptions) {
   const app = new Hono();
+  // Reading a topic is many mirror-node pages: a small limit per visitor and a short cache.
+  app.use("/market/agents/:address/books", publicRead(limits));
   app.get("/market/agents/:address/books", async (ctx) => {
     const address = ctx.req.param("address");
     if (!isAddress(address)) return ctx.json({ error: "not_found" }, 404);
