@@ -1,8 +1,8 @@
 import type { MandateClient } from "@app/mandates";
 import { AnswerSchema } from "@app/shared";
 import { decodePaymentResponseHeader, wrapFetchWithPayment, x402Client } from "@x402/fetch";
-import type { LocalAccount } from "viem";
-import { MandateClientScheme } from "./client-scheme";
+import { type Hex, keccak256, type LocalAccount, toHex } from "viem";
+import { MandateClientScheme, type SignedPayment, UnexpectedTerms } from "./client-scheme";
 import type { HederaIds } from "./ids";
 import { NETWORK } from "./payload";
 
@@ -11,10 +11,20 @@ export class PayError extends Error {}
 export class AgentRefused extends PayError {}
 
 /**
+ * What a lookup agent puts on-chain when it marks an escrowed lookup delivered, and what the
+ * buyer recomputes from the answer it received: keccak256 of the answer's JSON text.
+ */
+export const answerHash = (answer: unknown): Hex => keccak256(toHex(JSON.stringify(answer)));
+
+/**
  * A lookup: the buyer's key pays the agent's fee straight to it (no escrow: the answer is the
  * delivery), and the answer comes back in the same request. A lookup with no answer is refused
  * before any payment is asked for. Used by the concierge (a user's limit) and by agents that hire
  * agents (Scout, from its own mandate): `agent` signs, `owner` is whose money moves.
+ *
+ * With `escrow`, the buyer takes the lookup's second payment option instead: the fee is held in
+ * the registry, on the agent's short escrow terms, and the answer still comes back in the same
+ * response. The caller then releases it or disputes it. It refuses a 402 that offers no escrow.
  */
 export async function payForAnswer(d: {
   registry: MandateClient;
@@ -25,20 +35,31 @@ export async function payForAnswer(d: {
   endpoint: string;
   input: Record<string, unknown>;
   expect: { maxAmount: bigint; payee: `0x${string}` }; // its listed fee, to it
+  escrow?: { minReviewSeconds?: number; onSigned?: (p: SignedPayment) => void };
   fetchImpl?: typeof fetch;
 }) {
   const scheme = new MandateClientScheme({
-    expect: d.expect,
+    expect: d.escrow
+      ? { ...d.expect, escrowOnly: true, minReviewSeconds: d.escrow.minReviewSeconds }
+      : d.expect,
+    onSigned: d.escrow?.onSigned,
     agent: d.concierge,
     mandateId: d.mandateId,
     owner: d.ownerAccount,
     registry: d.registry,
     ids: d.ids,
   });
-  const pay = wrapFetchWithPayment(
-    d.fetchImpl ?? fetch,
-    new x402Client().register(NETWORK, scheme),
-  );
+  // The first option is the direct payment; an escrow buyer picks the one that is held instead.
+  const client = new x402Client(
+    d.escrow
+      ? (_v, options) => {
+          const held = options.find((o) => o.extra?.escrow);
+          if (!held) throw new UnexpectedTerms("this agent doesn't offer to be paid into escrow");
+          return held;
+        }
+      : undefined,
+  ).register(NETWORK, scheme);
+  const pay = wrapFetchWithPayment(d.fetchImpl ?? fetch, client);
   const url = new URL("answer", d.endpoint.endsWith("/") ? d.endpoint : `${d.endpoint}/`);
   for (const [k, v] of Object.entries(d.input)) url.searchParams.set(k, String(v));
   const res = await pay(url, { signal: AbortSignal.timeout(60_000) });
@@ -55,5 +76,10 @@ export async function payForAnswer(d: {
     throw new PayError(
       payment && !payment.success ? (payment.errorReason ?? "refused") : `HTTP ${res.status}`,
     );
-  return { answer: answer.data, payTx: payment.transaction };
+  return {
+    answer: answer.data,
+    payTx: payment.transaction,
+    /** keccak256 of the answer exactly as it came, to compare with what the agent delivers. */
+    answerHash: answerHash(json?.answer),
+  };
 }
