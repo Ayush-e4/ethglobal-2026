@@ -18,12 +18,13 @@ const opt = (n: string) => {
 const origin = opt("origin") ?? process.env.APP_ORIGIN ?? "https://heyshikigami.duckdns.org";
 const agent = opt("agent") ?? "scout";
 const cardUrl = `${origin}/a/${agent}/.well-known/agent-card.json`;
-const endpoint = process.env.AGENT_ENDPOINT ?? `${origin}/a/${agent}`;
 
 console.log(`agent card: ${cardUrl}`);
 const res = await fetch(cardUrl, { signal: AbortSignal.timeout(15_000) });
 if (!res.ok) throw new Error(`no agent card at ${cardUrl}: HTTP ${res.status}`);
-const card = (await res.json()) as Parameters<typeof registrationPayload>[0];
+const card = (await res.json()) as Parameters<typeof registrationPayload>[0] & { url?: string };
+// The A2A JSON-RPC endpoint (POST /a2a), as the card's `url` says; communicationProtocol is a2a.
+const endpoint = process.env.AGENT_ENDPOINT ?? card.url ?? `${origin}/a/${agent}/a2a`;
 
 if (flag("dry-run") || !(flag("quote") || flag("yes"))) {
   const names = (n: string) => `<${n}>`;

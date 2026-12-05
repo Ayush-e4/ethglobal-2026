@@ -4,7 +4,9 @@ import type { Form } from "@app/shared";
 import type { Hono } from "hono";
 import type { LocalAccount } from "viem";
 import { a2aCard } from "./a2a";
+import { a2aRoutes } from "./a2a-rpc/routes";
 import { ensNameOf } from "./ens";
+import { JsonStore } from "./store";
 
 /**
  * The agent's ERC-8004 identity on Hedera: an NFT in the official IdentityRegistry that its own
@@ -65,6 +67,14 @@ export function agentIdentity(d: {
       // A lookup agent (it serves GET /answer) is paid per answer, not quoted and booked.
       const lookup = app.routes.some((r) => r.path === "/answer");
       app.get("/.well-known/agent-card.json", (c) => c.json(card(lookup)));
+      // The A2A JSON-RPC endpoint, paid with the a2a-x402 extension. It calls the routes above.
+      a2aRoutes(app, {
+        tasks: new JsonStore(`${d.dataDir}/${d.id}-a2a-tasks.json`),
+        form: d.form ?? { type: "object", properties: {}, required: [] },
+        skill: d.skill ?? d.id,
+        publicUrl: d.publicUrl,
+        network: d.network,
+      });
     },
     async ensure() {
       const reg = d.erc8004 ?? new Erc8004Client();
