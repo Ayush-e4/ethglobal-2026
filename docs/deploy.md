@@ -31,6 +31,31 @@ environment; values are never printed or committed. The old `WORLD_*` settings a
 and can be removed. Also: `APP_ORIGIN=https://heyshikigami.duckdns.org` (passkeys and sign-in are bound to it, so accounts
 made on localhost don't carry over), and `SERVICE_PASSWORD_POSTGRES` (Coolify generates it).
 
+## Gas watchdog
+
+The API process keeps every gas-paying account funded. Every `WATCHDOG_INTERVAL_MIN` (5) minutes it
+reads each account's HBAR from the mirror node: the operator, the relayer, log writer, sponsor,
+demo wallet, every agent (any `*_ACCOUNT_ID` in the environment) and the MandateRegistry
+(`MANDATE_REGISTRY_ID`, which pays scheduled payouts from its own HBAR). Below its floor, it is
+sent (target - balance) HBAR from the operator (`HEDERA_ACCOUNT_ID`/`HEDERA_PRIVATE_KEY`), never
+taking the operator under `WATCHDOG_FUNDER_RESERVE` (20). If the operator can't cover it, the log
+says so once per low spell (there is no admin Telegram channel, so alerts are logs only: grep
+`watchdog:`). An account is topped up at most once per `WATCHDOG_COOLDOWN_MIN` (30), and each
+top-up is logged with its HashScan link. The cooldown is in memory, so a restart forgets it.
+
+| Setting | Default |
+|---|---|
+| `WATCHDOG` | unset = watch only (balances and warnings, no transfers). `on` = also top up. `off` = nothing. Prod: set `on` |
+| agents' floor / target (`WATCHDOG_AGENT_FLOOR`/`_TARGET`) | 15 / 40 HBAR |
+| relayer, log writer, sponsor, demo wallet, registry (`WATCHDOG_INFRA_FLOOR`/`_TARGET`) | 20 / 50 HBAR |
+| `WATCHDOG_FUNDER_RESERVE` | 20 HBAR |
+| `WATCHDOG_ETH_FLOOR` | 0.005 ETH |
+
+It also reads the Uniswap Swap wallet's Sepolia ETH (the address of `SWAP_PRIVATE_KEY`, over
+`SEPOLIA_RPC_URL`) and warns below the floor; there is no ETH top-up, send it Sepolia ETH by
+hand. `GET /api/status/balances` and the public `/status` page show each account's balance,
+floor, last top-up and OK/LOW. Keep the operator funded: it is the only source.
+
 ## One copy at a time
 
 The server uses the same agent keys, Hedera accounts and Telegram bot as local development. While

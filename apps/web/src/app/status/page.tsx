@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { GasBalances } from "@/components/site/GasBalances";
 import { StatusChecks } from "@/components/site/StatusChecks";
 import { TextPage } from "@/components/site/TextPage";
 
@@ -35,6 +36,7 @@ export default function StatusPage() {
       lead="Every part of Shikigami, checked live from your browser. Everything runs on Hedera testnet and sandboxes: no real money moves."
     >
       <StatusChecks />
+      <GasBalances />
       <h2>On Hedera</h2>
       <p>Anyone can check what holds the money and what has settled, on HashScan:</p>
       <ul>
