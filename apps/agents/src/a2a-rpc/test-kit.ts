@@ -66,12 +66,32 @@ export async function stubFacilitator() {
 }
 
 /** A booking agent (Scout-shaped): GET /quote, the real POST /book, and /a2a on top. */
-export function bookingAgent(facilitatorUrl: string, tasks = mem<TaskRecord>()) {
+export function bookingAgent(
+  facilitatorUrl: string,
+  tasks = mem<TaskRecord>(),
+  escrowOver: Record<string, unknown> = {}, // what the escrow on-chain says, over the offered terms
+) {
   const jobs = mem<never>();
   const quotes = mem<never>();
-  const worker = { schedule: vi.fn(), cancelBooking: vi.fn(), onDispute: vi.fn() };
+  const worker = {
+    schedule: vi.fn(),
+    cancelBooking: vi.fn(),
+    onDispute: vi.fn(),
+    refundRejected: vi.fn(async () => "0xrefund"),
+  };
   const registry = {
-    getEscrow: async () => ({ state: "held", payee: agent.address, amount: 20_000n, startsAt: 1n }),
+    getEscrow: async () => {
+      const now = Math.floor(Date.now() / 1000);
+      return {
+        state: "held",
+        payee: agent.address,
+        amount: 20_000n,
+        startsAt: BigInt(now + 60),
+        deliverBy: BigInt(now + 60 + 3600),
+        reviewSeconds: 600,
+        ...escrowOver,
+      };
+    },
   };
   const app = new Hono();
   app.get("/quote", (c) => {

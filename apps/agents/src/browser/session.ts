@@ -1,4 +1,5 @@
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
+import { hostIsPublic } from "./netguard";
 import { privateProblem, type Stop, typeProblem, urlProblem } from "./policy";
 import { ELEMENT_AT_JS, FOCUSED_JS, SNAPSHOT_JS } from "./snapshot";
 import type { PageElement, PageFacts, PointerAction } from "./types";
@@ -39,6 +40,13 @@ const KEYS = new Set([
   "End",
   "Shift",
 ]);
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return ""; // not an address: refused
+  }
+};
 const VIEWPORT = { width: 1024, height: 768 };
 
 /** One Chromium for the whole agent; every job gets its own fresh context (no shared cookies). */
@@ -98,15 +106,22 @@ export class BrowseSession {
     private readonly o: { allowPrivate?: boolean },
   ) {
     this.page = undefined as unknown as Page;
-    context.route("**/*", (route) => {
+    context.route("**/*", async (route) => {
       const req = route.request();
       const url = req.url();
       if (/^(data|blob):/.test(url)) return route.continue();
       // Pages (and frames) only to listed sites; images, scripts and the like may come from a CDN,
       // but never from a private address.
-      const problem = req.isNavigationRequest()
+      let problem = req.isNavigationRequest()
         ? urlProblem(url, this.domains, this.o)
         : privateProblem(url, this.o);
+      // A name that looks public can resolve to a private address: check what it resolves to, for
+      // every request (each redirect and subresource too), not only the first navigation.
+      if (!problem && !this.o.allowPrivate && !(await hostIsPublic(hostOf(url))))
+        problem = {
+          kind: "private_network",
+          reason: "that address resolves to a private or local network",
+        };
       if (problem) {
         if (req.isNavigationRequest() && req.frame() === this.page?.mainFrame())
           this.refused.push(problem);

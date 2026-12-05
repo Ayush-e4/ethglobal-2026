@@ -4,6 +4,7 @@ import { type Answer, type Form, parseUsdc, type Service } from "@app/shared";
 import { Hono } from "hono";
 import { privateKeyToAccount } from "viem/accounts";
 import { ensNameOf } from "../ens";
+import { guard } from "../guard";
 import { agentIdentity } from "../identity";
 import { EscrowedLookups } from "../jobs/lookup-escrow";
 import { lookupRoutes } from "../jobs/lookup-routes";
@@ -53,6 +54,7 @@ async function startLookupAgent(
     ens: ensNameOf(config.name),
   });
   const app = new Hono();
+  guard(app);
   app.get("/health", (c) => c.json({ ok: true, agent: agent.address }));
   const escrow = config.registryId
     ? {

@@ -7,7 +7,7 @@ import { ensNameOf } from "../ens";
 import { agentIdentity } from "../identity";
 import { cardIssuer } from "../jobs/cards";
 import { keepListed } from "../listing";
-import { JsonStore } from "../store";
+import { JsonStore, quoteLimits } from "../store";
 import { hotelAgentApp } from "./app";
 import type { HotelAgentConfig } from "./config";
 import { HOTEL_FORM } from "./form";
@@ -24,7 +24,10 @@ export async function startHotelAgent(config: HotelAgentConfig) {
   const market = marketClient({ url: config.marketUrl, account: agent });
   const registry = new MandateClient(registryAddress());
   const lite = new LiteApiClient(config.liteApiKey);
-  const quotes = new JsonStore<StoredQuote>(`${config.dataDir}/${config.id}-quotes.json`);
+  const quotes = new JsonStore<StoredQuote>(
+    `${config.dataDir}/${config.id}-quotes.json`,
+    quoteLimits<StoredQuote>(),
+  );
   const jobs = new JsonStore<Job>(`${config.dataDir}/${config.id}-jobs.json`);
   const worker = hotelWorker({
     cards: cardIssuer(config.cardsUrl, agent),

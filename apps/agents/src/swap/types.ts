@@ -20,4 +20,5 @@ export interface SwapResult {
   status: "sent" | "success" | "reverted";
   amountOut?: string; // what the recipient received, smallest unit
   block?: string;
+  sentAt?: number; // unix seconds: when the swap was sent (its deadline runs from here)
 }

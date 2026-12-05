@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { isPrivateIp } from "./netguard";
 import type { BlockKind, PageElement, PageFacts } from "./types";
 
 /**
@@ -43,27 +44,7 @@ export function isPrivateHost(host: string): boolean {
     h.endsWith(".internal")
   )
     return true;
-  const v = isIP(h);
-  if (v === 6)
-    return (
-      h === "::1" ||
-      h.startsWith("fc") ||
-      h.startsWith("fd") ||
-      h.startsWith("fe80") ||
-      h.startsWith("::ffff:")
-    );
-  if (v === 4) {
-    const [a = 0, b = 0] = h.split(".").map(Number);
-    return (
-      a === 10 ||
-      a === 127 ||
-      a === 0 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 100 && b >= 64 && b <= 127)
-    );
-  }
+  if (isIP(h)) return isPrivateIp(h);
   return false;
 }
 

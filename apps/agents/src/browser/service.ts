@@ -6,7 +6,7 @@ import { agentIdentity } from "../identity";
 import type { PaidJob } from "../jobs/types";
 import { JobWorker } from "../jobs/worker";
 import { keepListed } from "../listing";
-import { JsonStore } from "../store";
+import { JsonStore, quoteLimits } from "../store";
 import { browseApp } from "./app";
 import { Approvals } from "./approvals";
 import { BROWSE_FORM, type BrowseConfig } from "./config";
@@ -23,7 +23,10 @@ export async function startBrowse(config: BrowseConfig) {
   const agent = privateKeyToAccount(config.key);
   const market = marketClient({ url: config.marketUrl, account: agent });
   const registry = new MandateClient(registryAddress());
-  const quotes = new JsonStore<BrowseQuote>(`${config.dataDir}/${config.id}-quotes.json`);
+  const quotes = new JsonStore<BrowseQuote>(
+    `${config.dataDir}/${config.id}-quotes.json`,
+    quoteLimits<BrowseQuote>(),
+  );
   const jobs = new JsonStore<PaidJob>(`${config.dataDir}/${config.id}-jobs.json`);
   const results = new JsonStore<BrowseResult>(`${config.dataDir}/${config.id}-results.json`);
   const logs = new StepLogs(`${config.dataDir}/${config.id}-steps`, config.shotMinutes);

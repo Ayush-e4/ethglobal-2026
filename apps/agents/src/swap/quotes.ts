@@ -56,7 +56,10 @@ export async function makeSwapQuote(
     return { ok: false, issues: ["recipient must be an Ethereum address (0x...)"] };
   const recipient = v.recipient.toLowerCase();
   if (
-    /^0x0{40}$/.test(recipient) ||
+    // 0x0, and everything below 0x1000: SwapRouter02 reads address(1) as "the sender" (the agent
+    // itself) and address(2) as "the router" (tokens left there are anyone's), and the rest are
+    // precompiles. Also the agent itself and the contracts it trades with.
+    BigInt(recipient) < BigInt(0x1000) ||
     recipient === d.agent.address.toLowerCase() ||
     NOT_RECIPIENTS.includes(recipient)
   )

@@ -5,6 +5,7 @@ import type { Hono } from "hono";
 import type { LocalAccount } from "viem";
 import { a2aCard } from "./a2a";
 import { a2aRoutes } from "./a2a-rpc/routes";
+import type { TaskRecord } from "./a2a-rpc/types";
 import { ensNameOf } from "./ens";
 import { JsonStore } from "./store";
 
@@ -69,7 +70,12 @@ export function agentIdentity(d: {
       app.get("/.well-known/agent-card.json", (c) => c.json(card(lookup)));
       // The A2A JSON-RPC endpoint, paid with the a2a-x402 extension. It calls the routes above.
       a2aRoutes(app, {
-        tasks: new JsonStore(`${d.dataDir}/${d.id}-a2a-tasks.json`),
+        tasks: new JsonStore<TaskRecord>(`${d.dataDir}/${d.id}-a2a-tasks.json`, {
+          // Unpaid or finished tasks go after a day; paid ones (an escrow) stay; never past 5000.
+          expired: (r) =>
+            !r.escrowId && Date.parse(r.task.status.timestamp) + 86_400_000 < Date.now(),
+          max: 5000,
+        }),
         form: d.form ?? { type: "object", properties: {}, required: [] },
         skill: d.skill ?? d.id,
         publicUrl: d.publicUrl,

@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { type Hex, type LocalAccount, recoverMessageAddress } from "viem";
 import { z } from "zod";
+import { guard } from "../guard";
 import { paidJobRoutes } from "../jobs/routes";
 import type { PaidJob } from "../jobs/types";
 import type { JobWorker } from "../jobs/worker";
@@ -37,6 +38,7 @@ export function browseApp(d: {
   allowPrivate?: boolean;
 }) {
   const app = new Hono();
+  guard(app);
   app.get("/health", (c) => c.json({ ok: true, agent: d.agent.address, driver: d.config.driver }));
 
   app.get("/quote", async (c) => {

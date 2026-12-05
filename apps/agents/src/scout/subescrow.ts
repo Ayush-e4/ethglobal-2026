@@ -122,8 +122,26 @@ export class SubEscrows {
       );
   }
 
-  /** One look at the escrow, and whatever it calls for. Removes it from `pending` once final. */
-  private async step(p: PendingSub): Promise<SubOutcome> {
+  private readonly inflight = new Map<string, Promise<SubOutcome>>();
+
+  /**
+   * One look at the escrow, and whatever it calls for, one at a time per escrow: `settle` and
+   * `sweep` may both come for the same one, and the loser's release or dispute would revert and
+   * drop an answer that was in fact released. The second caller waits for the first's outcome.
+   */
+  private step(p: PendingSub): Promise<SubOutcome> {
+    const key = p.escrowId.toLowerCase();
+    const running = this.inflight.get(key);
+    if (running) return running;
+    // Already settled and removed by a step that finished meanwhile: nothing left to do.
+    if (!this.d.pending.get(p.escrowId)) return Promise.resolve("pending");
+    const run = this.stepOnce(p).finally(() => this.inflight.delete(key));
+    this.inflight.set(key, run);
+    return run;
+  }
+
+  /** Removes it from `pending` once final. */
+  private async stepOnce(p: PendingSub): Promise<SubOutcome> {
     const e = await this.d.registry.getEscrow(p.escrowId);
     const now = this.d.now?.() ?? Math.floor(Date.now() / 1000);
     switch (e.state) {

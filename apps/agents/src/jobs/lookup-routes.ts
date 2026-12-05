@@ -85,7 +85,8 @@ export function lookupRoutes(
     if (!d.escrow || !sig || !heldPayment) return c.json({ answer });
     const { escrowId } = escrowIdFromHeader(sig);
     const r = await d.escrow.lookups.accept(escrowId, answer);
-    if (!r.ok) return c.json({ error: "payment_not_held" }, 402);
+    if (!r.ok)
+      return c.json({ error: "payment_not_held", reason: r.reason, refundTx: r.refundTx }, 402);
     return c.json({ answer, escrow: { id: escrowId, status: r.job.status } });
   });
 

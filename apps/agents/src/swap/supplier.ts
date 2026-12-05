@@ -1,5 +1,5 @@
 import { formatEther, formatUnits } from "viem";
-import type { Supplier } from "../jobs/types";
+import { StillPending, type Supplier } from "../jobs/types";
 import type { JsonStore } from "../store";
 import type { SwapChain } from "./chain";
 import { gasBudget } from "./quotes";
@@ -14,6 +14,9 @@ import { OUT_TOKENS, SEPOLIA } from "./uniswap";
  * worker refunds the fee; one that landed is delivered with its transaction hash, which is what
  * the escrow's delivery commits to (a keccak256 of it).
  */
+/** After the router deadline a late transaction reverts; this much more for clock and block lag. */
+const DEADLINE_MARGIN_SECONDS = 120;
+
 export function swapSupplier(d: {
   chain: SwapChain;
   results: JsonStore<SwapResult>;
@@ -55,13 +58,25 @@ export function swapSupplier(d: {
             `the swap was not sent: ${e instanceof Error ? e.message : e}`.slice(0, 280),
           );
         });
-        r = { hash, status: "sent" };
+        r = { hash, status: "sent", sentAt: d.now?.() ?? Math.floor(Date.now() / 1000) };
         d.results.set(id, r);
       }
       if (r.status === "reverted") throw new Error(`the swap reverted: ${r.hash}`);
       if (r.status === "sent") {
         const got = await d.chain.receipt(r.hash, token.address, quote.recipient);
+        if (got.status === "pending") {
+          // The transaction may still land. Only once its deadline (plus a margin) has passed can
+          // it no longer deliver tokens, and only then may the fee go back.
+          const now = d.now?.() ?? Math.floor(Date.now() / 1000);
+          const sentAt = r.sentAt ?? now;
+          if (r.sentAt === undefined) d.results.set(id, { ...r, sentAt });
+          if (now < sentAt + d.deadlineSeconds + DEADLINE_MARGIN_SECONDS)
+            throw new StillPending(`the swap ${r.hash} is not mined yet`);
+          d.results.set(id, { ...r, status: "reverted", sentAt });
+          throw new Error(`the swap ${r.hash} never landed before its deadline`);
+        }
         r = {
+          ...r,
           hash: r.hash,
           status: got.status,
           amountOut: got.amountOut.toString(),
@@ -79,7 +94,15 @@ export function swapSupplier(d: {
         result: `${said}. Transaction ${r.hash}: ${SEPOLIA.explorer}/tx/${r.hash}`,
       };
     },
-    // A swap on a blockchain can't be undone: a buyer's report refunds the fee only.
+    // A swap on a blockchain can't be undone, and the buyer keeps the tokens: once it landed (or
+    // may still land), a report does NOT refund the fee. Only a swap that never happened does.
     cancel: async () => undefined,
+    noRefundOnDispute(job) {
+      const r = d.results.get(job.escrowId);
+      if (!r || r.status === "reverted") return null;
+      return r.status === "success"
+        ? `the swap landed (${r.hash}) and can't be undone, so the fee stays in the disputed escrow`
+        : `the swap ${r.hash} was sent and may still land, so the fee is not refunded`;
+    },
   };
 }

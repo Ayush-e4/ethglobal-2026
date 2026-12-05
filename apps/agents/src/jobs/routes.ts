@@ -8,6 +8,7 @@ import type { Hex } from "viem";
 import { z } from "zod";
 import { escrowIdFromHeader } from "../escrow-id";
 import type { JsonStore } from "../store";
+import { termsProblem } from "./terms";
 import type { Guest, PaidJob, QuoteBase, WatchBase } from "./types";
 import type { JobWorker } from "./worker";
 
@@ -70,8 +71,8 @@ export function paidJobRoutes<Q extends QuoteBase, W extends WatchBase>(
         { error: "bad_request", message: "x-quote must name the quote being booked" },
         400,
       );
-    const problem = d.guestProblem?.(b.data.guest);
-    if (problem) return c.json({ error: "guest_details", message: problem }, 422);
+    const bad = d.guestProblem?.(b.data.guest);
+    if (bad) return c.json({ error: "guest_details", message: bad }, 422);
     await next();
   });
 
@@ -104,7 +105,17 @@ export function paidJobRoutes<Q extends QuoteBase, W extends WatchBase>(
       escrow.payee.toLowerCase() !== d.payee.toLowerCase() ||
       escrow.amount < BigInt(totalFor(b.quote))
     ) {
-      return c.json({ error: "payment_not_held" }, 402);
+      return c.json({ error: "payment_not_held", reason: "not held for this agent" }, 402);
+    }
+    // The buyer chose the timing inside what it signed: it must be what we offered.
+    const problem = termsProblem(escrow, d.config.terms);
+    if (problem) {
+      // The money is already in escrow for terms we won't work to: give it straight back.
+      const refundTx = await d.worker.refundRejected(escrowId);
+      return c.json(
+        { error: "payment_not_held", reason: problem, refunded: !!refundTx, refundTx },
+        402,
+      );
     }
     const job: PaidJob<W> = {
       escrowId,

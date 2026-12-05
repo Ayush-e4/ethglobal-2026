@@ -4,6 +4,7 @@ import type { LiteApiClient } from "@app/travel";
 import { Hono } from "hono";
 import type { LocalAccount } from "viem";
 import { z } from "zod";
+import { guard } from "../guard";
 import { paidJobRoutes } from "../jobs/routes";
 import type { JsonStore } from "../store";
 import type { HotelAgentConfig } from "./config";
@@ -30,6 +31,7 @@ export function hotelAgentApp(d: {
   watcher?: PriceWatcher | null;
 }) {
   const app = new Hono();
+  guard(app);
 
   app.get("/health", (c) => c.json({ ok: true, agent: d.agent.address }));
 

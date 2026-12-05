@@ -8,7 +8,7 @@ import { agentIdentity } from "../identity";
 import type { PaidJob } from "../jobs/types";
 import { JobWorker } from "../jobs/worker";
 import { keepListed } from "../listing";
-import { JsonStore } from "../store";
+import { JsonStore, quoteLimits } from "../store";
 import { scoutApp } from "./app";
 import { SCOUT_FORM, type ScoutConfig } from "./config";
 import { openAiLuna } from "./inference";
@@ -30,7 +30,10 @@ export async function startScout(config: ScoutConfig) {
   const market = marketClient({ url: config.marketUrl, account: agent });
   const registry = new MandateClient(registryAddress());
   const ids = new HederaIds(config.mirrorUrl);
-  const quotes = new JsonStore<ScoutQuote>(`${config.dataDir}/scout-quotes.json`);
+  const quotes = new JsonStore<ScoutQuote>(
+    `${config.dataDir}/scout-quotes.json`,
+    quoteLimits<ScoutQuote>(),
+  );
   const jobs = new JsonStore<PaidJob>(`${config.dataDir}/scout-jobs.json`);
   const ledger = new Ledger({
     store: new JsonStore<StoredLine>(`${config.dataDir}/scout-books.json`),

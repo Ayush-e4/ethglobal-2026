@@ -4,7 +4,7 @@ import { cancelBookingMessage } from "@app/shared";
 import { type Hex, keccak256, type LocalAccount, recoverMessageAddress, toHex } from "viem";
 import type { JsonStore } from "../store";
 import type { CardIssuer } from "./cards";
-import type { PaidJob, QuoteBase, Supplier, WatchBase } from "./types";
+import { type PaidJob, type QuoteBase, StillPending, type Supplier, type WatchBase } from "./types";
 
 /**
  * Does any agent's paid jobs: waits out each undo window, checks the money is still held (the
@@ -34,14 +34,19 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
     },
   ) {}
 
-  schedule(job: PaidJob<W>, attempt = 0): void {
+  schedule(job: PaidJob<W>, attempt = 0, pending = false): void {
     const wait =
-      attempt === 0
+      attempt === 0 && !pending
         ? Math.max(0, job.startsAt * 1000 - Date.now()) + 4000 // Hedera's clock can lag 2 s
-        : RETRY_MS * attempt;
+        : RETRY_MS * Math.max(attempt, 1);
     setTimeout(
       () =>
         void this.process(job.escrowId).catch((e) => {
+          // Sent but not known to have landed (see StillPending): check again, never give up.
+          if (e instanceof StillPending) {
+            console.error(`job ${job.escrowId}: ${e.message} (still pending, will re-check)`);
+            return this.schedule(job, attempt, true);
+          }
           // Hedera's RPC can fail for a moment: try again. Nothing is booked twice (the booking
           // id is kept) and a delivery that did land is picked up (see process).
           const again = attempt < MAX_RETRIES;
@@ -125,6 +130,7 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
           ...(b.result ? { result: b.result } : {}),
         });
       } catch (e) {
+        if (e instanceof StillPending) throw e; // it may still land: never refund yet
         return void (await this.refund(
           job,
           `booking failed: ${e instanceof Error ? e.message : e}`,
@@ -176,6 +182,13 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
     if (job.status === "refunded") return { outcome: "refunded" as const, cancelled: true };
     const escrow = await this.d.registry.getEscrow(escrowId as Hex);
     if (escrow.state !== "disputed") return { outcome: "not_disputed" as const };
+    // An irreversible delivery (a swap that landed): the buyer keeps it, so the fee stays put.
+    const keep = this.d.supplier.noRefundOnDispute?.(job);
+    if (keep) {
+      this.save(job, { note: `Reported, not refunded: ${keep}` });
+      console.error(`job ${escrowId}: dispute not refunded: ${keep}`);
+      return { outcome: "declined" as const, reason: keep };
+    }
     let cancelled = false;
     if (job.bookingId)
       cancelled = await this.d.supplier
@@ -231,6 +244,21 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
         : {}),
     });
     return { outcome: "cancelled" as const };
+  }
+
+  /**
+   * The escrow holds a payment on terms this agent did not offer (and will not work to): the
+   * payee refunds it at once, so the buyer is not left waiting out a window it chose. Null if
+   * the refund could not be sent (the buyer can still cancel or reclaim it).
+   */
+  async refundRejected(escrowId: Hex): Promise<Hex | null> {
+    return this.d.registry
+      .refund(this.d.agent, escrowId)
+      .then((r) => r.transactionHash as Hex)
+      .catch((e) => {
+        console.error(`refund of rejected ${escrowId}: ${e}`);
+        return null;
+      });
   }
 
   private async refund(job: PaidJob<W>, note: string): Promise<void> {

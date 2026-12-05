@@ -69,4 +69,15 @@ export interface Supplier<Q> {
     ctx?: { escrowId: Hex }, // the escrow paying for it: an agent that keeps books files costs under it
   ): Promise<{ bookingId: string; confirmation?: string; reference?: string; result?: string }>;
   cancel(bookingId: string): Promise<unknown>;
+  /**
+   * A delivery that can't be undone (a swap that landed) says here why a buyer's report must NOT
+   * refund the fee: the buyer keeps what they got, so the escrow stays disputed. Null: refund.
+   */
+  noRefundOnDispute?(job: { escrowId: Hex; bookingId?: string }): string | null;
 }
+
+/**
+ * Thrown by a supplier's `book` when the outcome isn't known yet (a sent transaction not mined):
+ * the worker tries again later and never refunds, because the work may still land.
+ */
+export class StillPending extends Error {}

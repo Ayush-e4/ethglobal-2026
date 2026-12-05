@@ -30,7 +30,9 @@ export interface SwapChain {
     hash: Hex,
     tokenOut: Address,
     recipient: Address,
-  ): Promise<{ status: "success" | "reverted"; amountOut: bigint; block: bigint }>;
+  ): Promise<
+    { status: "success" | "reverted"; amountOut: bigint; block: bigint } | { status: "pending" } // not mined yet (or the node isn't answering): it may still land
+  >;
 }
 
 export interface SwapOrder {
@@ -101,7 +103,8 @@ export function viemChain(account: LocalAccount, rpcUrls: string[]): SwapChain {
       return wallet.writeContract(request);
     },
     async receipt(hash, tokenOut, recipient) {
-      const r = await pub.waitForTransactionReceipt({ hash, timeout: 180_000 });
+      const r = await pub.waitForTransactionReceipt({ hash, timeout: 120_000 }).catch(() => null); // a timeout or a node error is "don't know", never "failed"
+      if (!r) return { status: "pending" as const };
       const got = parseEventLogs({ abi: transferAbi, logs: r.logs, eventName: "Transfer" })
         .filter((l) => l.address.toLowerCase() === tokenOut.toLowerCase())
         .filter((l) => l.args.to.toLowerCase() === recipient.toLowerCase())
