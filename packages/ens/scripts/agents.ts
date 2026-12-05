@@ -181,7 +181,11 @@ async function records(c: Chain, p: AgentProfile, resolver: Address) {
  */
 async function consentFor(p: AgentProfile, ens: ReturnType<typeof viemEnsReads>) {
   const none = { fresh: null as { expiresAt: bigint; signature: Hex } | null };
-  const key = process.env[`${p.displayName.toUpperCase().replace(/[^A-Z0-9]/g, "")}_PRIVATE_KEY`];
+  // "Uniswap Price": UNISWAP_PRICE_PRIVATE_KEY (as agents-setup writes it), or UNISWAPPRICE_…
+  const up = p.displayName.toUpperCase();
+  const key =
+    process.env[`${up.replace(/[^A-Z0-9]+/g, "_")}_PRIVATE_KEY`] ??
+    process.env[`${up.replace(/[^A-Z0-9]/g, "")}_PRIVATE_KEY`];
   if (!key) return none;
   const account = privateKeyToAccount(key as Hex);
   if (!isAddressEqual(account.address, p.address)) {
