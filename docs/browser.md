@@ -1,0 +1,151 @@
+# Browse: the browser agent
+
+Some jobs have no API and no MCP: check a status on a site, fill a long form, collect info across
+pages. **Browse** does them in a real browser, and it is an **agent on the market** like the
+others: it has a signed listing, an ERC-8004 identity and its own Hedera account, it is paid into
+escrow per job (like StayWise), and it can be hired by the brain and by Claude (over MCP) through
+the same `find_agents` / `get_quotes` / `hire` tools. Skill `browse`, fee **0.10 USDC** a job,
+port **8807**. Code: `apps/agents/src/browser`.
+
+## How a job goes
+
+1. **Quote** (`GET /quote`, free): the buyer's form in; one offer out, signed with Browse's key
+   (firm for 10 minutes): what it will do, which sites it may open, its limits. Refused here,
+   before any payment, if the address is not https, is private, or is not in the allowed sites.
+2. **Book** (`POST /book`, the fee over x402 into escrow, 60 s undo window): the shared paid-job
+   routes (`src/jobs`).
+3. **Work**: after the undo window the worker opens a fresh browser context and the runner loops:
+   snapshot the page, check the guardrails, ask the model, check the action, do it. Every step
+   is written to the job's log.
+4. **Deliver**: the worker marks the escrow delivered on Hedera with `keccak256` of
+   `browse-<first 32 hex of the result's sha256>` (so the delivery commits to the result), and posts
+   its signed delivery record. If the job had to **hand back** (login, payment, CAPTCHA, a "no", a
+   limit), it **refunds** the fee instead and says why on `GET /jobs/:id` (`note`). The browser is
+   never run twice for one job, even if the payout is retried (`browse-results.json`).
+
+## The form (the listing)
+
+| Field | Required | |
+|---|---|---|
+| `goal` | yes | What to do and what to report back (500 chars) |
+| `startUrl` | yes | The https address to open first |
+| `allowedDomains` | no | Comma-separated sites it may open (default: the start address's site; up to 8) |
+| `data` | no | Details to use in a form (a name, a date). Never a password or card number |
+| `allowSubmit` | no | `true` lets it submit forms / send messages the goal asks for. Default `false`: it asks first |
+
+The listing says `guest: []` (it needs nobody's details). The brain asks the user for the fields
+in chat and sets `allowSubmit` only if the user clearly allows submitting. Claude does the same
+through MCP: `find_agents` ("browse a website") → `agent_input` (the form) → `get_quotes` →
+`hire`. The result comes back as the hire's confirmation (the answer, up to 280 chars); the full
+record is `GET /jobs/:id/result`.
+
+**Demo task** (a public practice site with no bot wall): goal "Find the cheapest book in the
+Mystery category and tell me its title and price", start `https://books.toscrape.com/`. Another:
+"List the first five quotes and their authors" on `https://quotes.toscrape.com/`.
+
+## Two drivers (`BROWSER_DRIVER=dom|computer`, default `dom`)
+
+Both are asked the same way (`Driver.next(view)`) and both go through the same runner, so every
+guardrail applies to both. The only model is `gpt-6-luna` (one constant, `model.ts`), Responses
+API with `store: false` (nothing about the page is kept at OpenAI), reasoning effort low.
+
+- **`dom`**: no screenshots. Each step the model gets the goal, a one-line history, and a compact
+  snapshot (url, title, visible text, up to 120 numbered elements: role, name, value, link target,
+  "sends something", "secret field"). It answers with a function call: `click`, `type`, `select`,
+  `press`, `scroll`, `navigate`, `extract`, `done`, `handback`. Cheap, steady, stateless per step.
+- **`computer`**: OpenAI's built-in `computer` tool. The model sees a 1024x768 screenshot and asks
+  for clicks, typing, scrolling and key presses by coordinates; we answer each with the next
+  screenshot, replaying the items ourselves (stateless, encrypted reasoning included). Before a
+  click, the element under the point is looked up, so "press Send" is still recognised as
+  sending. A `pending_safety_checks` from the model is never acknowledged: the job is handed back.
+  **Not yet smoke-tested against gpt-6-luna**: leave it off in production until it has been.
+
+## Guardrails: in code, and where
+
+| Rule | Where it is enforced |
+|---|---|
+| Per-job site allow-list; redirects re-checked | `session.ts`: a context-wide request hook checks every navigation (each redirect hop, every frame) against `policy.urlProblem`; after each action the page's own address is checked again. A refused link is a soft "blocked" the model sees; three of them, or landing off-list, hands back |
+| Private and local addresses never opened (localhost, 10/8, 169.254 metadata, ...) | `policy.isPrivateHost`, in the same hook, for subresources too; and at the quote |
+| Hand back at CAPTCHA, login, payment | `policy.pageStop`, run on every page **before** the model sees it: reCAPTCHA/hCaptcha/Turnstile frames and "verify you are human" text; a visible password field or a login path; card fields or a checkout path. It never types credentials, card data or solves a CAPTCHA |
+| Never type secrets | `policy.typeProblem`: password, card, one-time-code fields, and any text that is a card number (Luhn). Applies to the `dom` `type` action and the `computer` `type` action (checked against the focused field) |
+| Ask before submitting or sending | `policy.needsApproval` + `runner.gate`: a button in a non-GET form, a send/post/order/delete-like button, or Enter in such a form. Unless the buyer set `allowSubmit`, the runner logs an `approval_request` and waits for the buyer's signed answer; no answer in `BROWSER_APPROVAL_SECONDS` (180) counts as no. Searches (GET forms) are not asked |
+| Page text is untrusted data | The page is fenced as `<page untrusted="true">` in the prompt, the standing rules say so, and no rule in code reads page text as an order. Step history is built by us, not copied from the page. Nothing the page says can raise the limits or widen the allow-list |
+| Caps per job | `runner.ts`: steps (`BROWSER_MAX_STEPS`, 25), wall time excluding time waiting for the buyer (`BROWSER_MAX_SECONDS`, 300), model tokens (`BROWSER_MAX_TOKENS`, 250k), and at most `BROWSER_CONCURRENCY` (2) browsers at once |
+| Fresh browser per job | `BrowserHost.session`: a new Chromium context (no cookies, no storage, downloads off, service workers blocked, no permissions), closed at the end |
+| Screenshots short-lived | `steps.ts`: small JPEGs in `.data/browse-steps/<job>/`, swept after `BROWSER_SHOT_MINUTES` (60); the step text stays |
+
+## Watching a job, answering its questions
+
+All keyed by the job's escrow id (32 random bytes: whoever holds it can watch; it is not listed).
+Through the web app: `/a/browse/jobs/<id>/...`.
+
+- `GET /jobs/:id/steps?after=<seq>` → `{events, done, waiting}`. Event types: `status`, `step`
+  (`label`, `url`, `shot` = a screenshot URL while it is kept), `extract`, `blocked`
+  (`kind`, `reason`), `approval_request`, `approval`, `result`, `error`. With
+  `Accept: text/event-stream` (or `?stream=1`) it is a live SSE stream (`id: <seq>`, resumes with
+  `Last-Event-ID`) that ends after `result`/`error`. These are the same shapes as the brain's
+  `run_events` (`step` ↔ `payload.label`), so a brain task that hired Browse can relay them into
+  its run.
+- `GET /jobs/:id/steps/:seq/shot` → the JPEG, or 404 once swept.
+- `GET /jobs/:id/result` → the result record (answer, findings, steps, tokens, `resultHash`).
+- `POST /jobs/:id/approvals/:approvalId` `{approve, signature}`: the signature is over
+  `approveStepMessage(escrowId, approvalId, approve)` (`@app/shared`) by the limit's owner or AI
+  key, as Hedera records them for this escrow (the same check as cancelling a booking), so
+  nobody else can approve, and a "yes" can't be replayed as a "no".
+
+## Deploy
+
+Chromium runs in the **backend container** (`deploy/Dockerfile.backend`): one more process in
+`start-backend.sh`, like the other agents, sharing the `agentdata` volume. A separate service
+would isolate memory and a Chromium crash, but needs its own image, keys, port and compose entry,
+and the agent holds payments and keys, so it must stay one process with its signing code. The
+runner already caps concurrency, and the container restarts if the process dies.
+
+- Installed with `npx playwright-core@1.65.1 install --with-deps --only-shell chromium` (version
+  pinned in `apps/agents/package.json` and the Dockerfile `ARG`; a test keeps them equal). The
+  headless **shell** only (no full Chrome), for the build machine's CPU (linux/arm64 on the
+  Oracle VM), before `COPY . .` so code changes keep the layer.
+- **Image size**: expect roughly +400-500 MB (the headless shell ~150-200 MB and its system
+  libraries and fonts ~250-300 MB). Not measured here (no Docker daemon in the build sandbox):
+  run `docker build -f deploy/Dockerfile.backend` on the VM and compare `docker images`.
+- **Memory**: a headless page is ~150-300 MB; with the default concurrency of 2, give the backend
+  container about 1 GB of headroom. Chromium runs with `--disable-dev-shm-usage` and `--no-sandbox`
+  when root (the container is the sandbox).
+- Env (`.env.example`): `BROWSE_PRIVATE_KEY`, `BROWSE_ACCOUNT_ID` (from `agents-setup`),
+  `BROWSER_DRIVER`, the caps, `OPENAI_API_KEY` (shared with the brain). Add the agent's address to
+  `HOUSE_AGENTS` once it has its key.
+
+## Smoke-testing the computer tool with the real model
+
+`pnpm test` never calls OpenAI (a real local Chromium and a fake model prove the loop and every
+guardrail). To check the computer tool with `gpt-6-luna` (costs a few cents; no chain, no
+payment):
+
+```bash
+BROWSER_DRIVER=computer HEADED=1 OPENAI_API_KEY=... pnpm --filter @app/agents browse-smoke \
+  "Find the cheapest book in the Mystery category and tell me its title and price" \
+  https://books.toscrape.com/
+```
+
+Expect `computer driver: DONE in N steps` with the right book. Watch for: a 400 from the API
+about the `computer` tool or `include` (Luna not supporting it in this form); the model clicking
+the wrong place (the 1024x768 screenshot is what it sees); the token count (every screenshot is
+replayed, so 25 steps can be large: the 250k cap will hand back). Run the same task with
+`BROWSER_DRIVER=dom` to compare steps and tokens. Switch production with `BROWSER_DRIVER=computer`
+only if it matches `dom` on a few tasks. Try a hand-back too: a start URL of a login page must
+stop with `login` without calling the model.
+
+## Risks and limits
+
+- **Capability URLs.** Steps, screenshots and results are open to anyone holding the escrow id
+  (as `GET /jobs/:id` already is). Screenshots are swept after an hour; the result persists.
+- **DNS rebinding / IP checks** are by hostname: a public name that resolves to a private address
+  is not caught by the hook. Run the container without access to the VM's private network.
+- **Bot walls**: many sites block headless Chromium; Browse hands back at a CAPTCHA, it never
+  tries to get around one.
+- **Approvals through the app**: the endpoint exists and is signature-checked; the web and
+  Telegram surfaces do not yet show "Browse asks: press Send?" and sign the answer. Until they do,
+  buyers pre-approve with `allowSubmit`, or the job times out and refunds.
+- **Prompt injection** is contained, not cured: a page can still make the model *ask* for a
+  click on the allowed sites. What it cannot do is leave them, type secrets, or send anything
+  without the buyer's yes (or `allowSubmit`).

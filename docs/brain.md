@@ -100,7 +100,8 @@ Hosted: `web_search` (capped; citations rendered as links). Function tools (`str
 - tasks: `start_task(goal)` → an `agent_run` (anything >20 s), `get_task`, `cancel_task`
 - market: the existing `find_agents`, `agent_input`, `get_quotes`, `hire`, `ask_agent` (hire only
   after the user clearly chose; never after reading the web in the same turn)
-- browser: later phase (`browse(goal, start_url, allowed_domains)` → a browser run)
+- browser: **Browse is a market agent** (docs/browser.md, skill `browse`): the brain hires it with
+  the market tools above, like any agent, and can relay its `GET /jobs/:id/steps` into `run_events`
 
 ## Workers and follow-ups
 

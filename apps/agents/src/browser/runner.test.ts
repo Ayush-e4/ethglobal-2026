@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { chromium } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Approvals } from "./approvals";
 import type { BrowseLimits } from "./config";
 import { computerDriver } from "./driver-computer";
@@ -15,8 +16,10 @@ import type { BrowseResult, BrowseTask } from "./types";
 // A real Chromium on a local page, a fake model: proves the loop and the guardrails.
 const exe = process.env.BROWSER_EXECUTABLE_PATH ?? process.env.PW_TEST_CHROMIUM;
 const LOCAL = `${process.env.HOME}/Library/Caches/ms-playwright/chromium-1255/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`;
-const executablePath = exe ?? (existsSync(LOCAL) ? LOCAL : undefined);
-const haveBrowser = Boolean(executablePath) || Boolean(process.env.CI_PLAYWRIGHT);
+const installed = chromium.executablePath(); // where `playwright install chromium` puts it
+const executablePath =
+  exe ?? (existsSync(installed) ? undefined : existsSync(LOCAL) ? LOCAL : undefined);
+const haveBrowser = Boolean(exe) || existsSync(installed) || existsSync(LOCAL);
 
 const call = (name: string, args: Record<string, unknown>): ModelReply => ({
   output: [{ type: "function_call", name, call_id: "c", arguments: JSON.stringify(args) }],
@@ -39,6 +42,9 @@ function scripted(steps: ((prompt: string) => ModelReply)[]) {
   };
   return { model, prompts };
 }
+
+// A real browser: slower than the rest, and slower still when the whole suite runs at once.
+vi.setConfig({ testTimeout: 40_000, hookTimeout: 40_000 });
 
 const LIMITS: BrowseLimits = { maxSteps: 8, maxSeconds: 60, maxTokens: 50_000, approvalSeconds: 5 };
 
