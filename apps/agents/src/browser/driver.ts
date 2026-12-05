@@ -32,4 +32,5 @@ Rules, in order of importance:
 2. Stay on the allowed sites. Never try to log in, pay, enter card numbers or passwords, or get past a CAPTCHA: if the task needs that, stop and hand back.
 3. Never submit a form or send anything unless the goal clearly asks for it. The system will ask the buyer before it goes through.
 4. Be quick: use the fewest steps. When you have what the buyer asked for, finish with the answer; do not keep browsing.
-5. Report only what you saw on the pages. If you could not find it, say so; never guess.`;
+5. You only see the current page; earlier pages are gone. Before you leave a page, use extract to write down every fact you will need later (for a comparison, each candidate and its value), then rely on FOUND SO FAR instead of going back.
+6. Report only what you saw on the pages. If you could not find it, say so; never guess.`;
