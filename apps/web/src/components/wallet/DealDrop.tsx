@@ -1,11 +1,5 @@
 "use client";
 
-import {
-  IDKitRequestWidget,
-  type IDKitResult,
-  proofOfHuman,
-  type RpContext,
-} from "@worldcoin/idkit";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api, hashscanTx } from "@/lib/api";
 
@@ -18,13 +12,6 @@ interface Drop {
   endsAt: string;
   mine: { status: "claimed" | "applied" | "paid" | "failed"; payTx: string | null } | null;
 }
-interface Start {
-  app_id: `app_${string}`;
-  action: string;
-  environment: "production" | "staging" | "sandbox";
-  signal: string;
-  rp_context: RpContext;
-}
 
 const MINE: Record<NonNullable<Drop["mine"]>["status"], string> = {
   claimed: "Claimed: your next booking's fee comes back once its agent is paid.",
@@ -34,18 +21,18 @@ const MINE: Record<NonNullable<Drop["mine"]>["status"], string> = {
 };
 
 /**
- * Deal drops: a few of something good, one per person. You prove you're a person with World ID
- * (IDKit; nothing about who you are is shared), and a World ID can claim each drop once, on one
- * account, however many accounts its owner makes.
+ * Deal drops: a few of something good, one per Face ID account. Not shown in the app at the
+ * moment (nothing renders it); kept so a drop can come back. At Mumbai a claim was one per
+ * person, proven with World ID, which is gone.
  */
 export function DealDrop() {
   const [drops, setDrops] = useState<Drop[] | null>(null);
-  const [start, setStart] = useState<{ id: string; s: Start } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const load = useCallback(
     () =>
-      api<{ available: boolean; drops: Drop[] }>("/deals")
-        .then((r) => setDrops(r.available ? r.drops : []))
+      api<{ drops: Drop[] }>("/deals")
+        .then((r) => setDrops(r.drops))
         .catch(() => setDrops([])),
     [],
   );
@@ -54,22 +41,16 @@ export function DealDrop() {
   }, [load]);
   if (!drops?.length) return null;
 
-  const begin = async (id: string) => {
+  const claim = async (id: string) => {
     setNote(null);
+    setBusy(id);
     try {
-      setStart({ id, s: await api<Start>(`/deals/${id}/start`, { method: "POST" }) });
+      await api(`/deals/${id}/claim`, { method: "POST" });
+      await load();
     } catch (err) {
-      setNote(err instanceof ApiError ? err.message : "Couldn't start. Try again.");
-    }
-  };
-  // Checked on our server (with World) before the widget says it worked.
-  const claim = async (result: IDKitResult) => {
-    if (!start) throw new Error("no request");
-    try {
-      await api(`/deals/${start.id}/claim`, { method: "POST", body: result });
-    } catch (err) {
-      setNote(err instanceof ApiError ? err.message : "Couldn't claim it.");
-      throw err;
+      setNote(err instanceof ApiError ? err.message : "Couldn't claim it. Try again.");
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -83,7 +64,7 @@ export function DealDrop() {
           <div className="flex flex-wrap items-start justify-between gap-2">
             <span className="flex flex-col gap-0.5">
               <span className="text-xs font-semibold tracking-wide text-saffron-ink uppercase">
-                Deal drop · one per person
+                Deal drop · one per account
               </span>
               <span className="text-[15px] font-bold">{d.title}</span>
             </span>
@@ -109,42 +90,16 @@ export function DealDrop() {
           ) : (
             <button
               type="button"
-              disabled={d.left === 0}
-              onClick={() => void begin(d.id)}
+              disabled={d.left === 0 || busy !== null}
+              onClick={() => void claim(d.id)}
               className="flex min-h-10 max-md:min-h-11 items-center self-start rounded-xl bg-ink px-4 font-semibold text-white disabled:opacity-50"
             >
-              {d.left === 0 ? "All claimed" : "Claim with World ID"}
+              {d.left === 0 ? "All claimed" : busy === d.id ? "Claiming…" : "Claim it"}
             </button>
           )}
         </div>
       ))}
-      <span className="text-xs text-muted">
-        World ID proves you're a unique person without saying who you are: each person gets one,
-        however many accounts they make.
-      </span>
       {note && <span className="text-bad">{note}</span>}
-      {start && (
-        <IDKitRequestWidget
-          open
-          onOpenChange={(open) => !open && setStart(null)}
-          app_id={start.s.app_id}
-          action={start.s.action}
-          rp_context={start.s.rp_context}
-          environment={start.s.environment}
-          allow_legacy_proofs={false} // World ID 4.0 only: one nullifier per person
-          preset={proofOfHuman({ signal: start.s.signal })}
-          handleVerify={claim}
-          onSuccess={() => {
-            setStart(null);
-            setNote(null);
-            void load();
-          }}
-          onError={(code) => {
-            if (code !== "failed_by_host_app")
-              setNote("World ID didn't finish. Nothing was claimed.");
-          }}
-        />
-      )}
     </section>
   );
 }

@@ -3,7 +3,7 @@ import { noAnswer, saying } from "@/lib/errors";
 
 /** What the server says about a scanned or heard request, before anything is paid. */
 export type Seen = {
-  merchant: { name: string; account: string; verified: boolean };
+  merchant: { name: string; account: string };
   inr: number;
   status: "open" | "paying" | "paid" | "expired";
   live: { ok: boolean; reason?: string } | null;

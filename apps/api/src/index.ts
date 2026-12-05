@@ -16,7 +16,6 @@ import { saveQuotes } from "./concierge/quote-store";
 import type { ToolDeps } from "./concierge/tools";
 import { loadConfig } from "./config";
 import { connectDb } from "./db/client";
-import { loadIdkitConfig } from "./deals/idkit";
 import { dealService } from "./deals/service";
 import { confirmations } from "./email/confirmations";
 import { resendEmail, resendTry } from "./email/resend";
@@ -99,9 +98,9 @@ const confirm = confirmations(
   config.appOrigin,
   accountEmail,
 );
-// Deal drops: one claim per person (World ID through IDKit), paying back a booking's fee.
+// Deal drops: one claim per Face ID account, paying back a booking's fee (not offered in the
+// app now; claims made earlier are still paid back).
 const deals = dealService(db, {
-  idkit: loadIdkitConfig(),
   wallets,
   chain: walletChain,
   chats: chatStore(db),

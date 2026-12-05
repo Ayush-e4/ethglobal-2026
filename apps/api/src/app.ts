@@ -52,7 +52,7 @@ export type AppOptions = {
   tools?: ToolDeps; // the concierge's tools, also offered to connected apps over MCP
   market?: { market: Market; reviews: AgentReviewService; erc8004?: Erc8004Market }; // agent pages, listing
   onAppConnected?: (userId: string, app: string) => Promise<unknown>; // the security email
-  deals?: DealService; // deal drops: one claim per person (World ID)
+  deals?: DealService; // deal drops: one claim per Face ID account (not offered in the app now)
   email?: { available: boolean; tryEmail: TryEmail; test: (to: string) => Email }; // account email
   replyReady?: ReplyReady; // a slow reply finished after its reader left: nudge them
   cards?: CardIssuerService; // the (mock) issuer of agents' one-time cards

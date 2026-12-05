@@ -1,11 +1,7 @@
-/** The in-person screens' frame (Get paid, Pay), and the shop's verified line. */
-/** The shop's line under its name: a verified person (World ID), and its Hedera account. */
-export function Verified({ m }: { m: { verified: boolean; account: string } }) {
-  return (
-    <span className={`text-xs font-semibold ${m.verified ? "text-ok" : "text-muted"}`}>
-      {m.verified ? "✓ Verified person (World ID)" : "Not verified with World ID yet"} · {m.account}
-    </span>
-  );
+/** The in-person screens' frame (Get paid, Pay), and the shop's line under its name. */
+/** The shop's line under its name: where it's paid, its Hedera account. */
+export function ShopAccount({ m }: { m: { account: string } }) {
+  return <span className="text-xs font-semibold text-muted">Paid to {m.account} on Hedera</span>;
 }
 
 export function Shell({
