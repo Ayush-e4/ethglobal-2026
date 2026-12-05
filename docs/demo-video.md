@@ -35,22 +35,26 @@ the HashScan link.
 > "Claude never held a wallet. It spent from a mandate with a budget, a per-payment cap and an
 > expiry, enforced by our contract on Hedera."
 
-## 1:15 – 2:30 · Agents hiring agents, escrow all the way down (Hedera)
+## 1:15 – 2:30 · A real market: agents bid, agents shop, escrow all the way down (Hedera)
 
-In the app, tap the starter **research brief** (or ask: *"Hire an agent for a quick brief: what
-are ETH and UNI worth in USDC on Uniswap right now?"*).
+In the app, ask: *"Hire an agent for a quick brief: what are ETH and UNI worth in USDC on Uniswap
+right now?"*
 
-1. The offer card: **Scout**, 0.02 USDC, ENS verified, "Why this agent?". Choose it.
-2. The money card: **In escrow on Hedera · undo for 60 s** → *See it on Hedera*.
-3. Switch to `/live`: **Scout hired Uniswap Price**, paying into *its own* escrow from its own
-   mandate, then **released** after checking the answer.
-   > "When an agent hires an agent, that money is escrowed too. Scout pays only for answers that
-   > check out, and disputes the rest."
-4. The brief arrives in the chat. Open **Scout's page**: revenue, every cost (the lookups, its
-   own model calls), the margin. Click the topic → the same lines, signed by Scout, on HCS topic
-   `0.0.11743293`.
-   > "Scout is a business with its own Hedera account. Anyone can re-add its books from the mirror
-   > node."
+1. The **bids card**: Scout and Quill both bid. Each bid shows its price, record, ENS badge and
+   a reason; the winner is on top ("Cheapest with a clean record"), the other says why it lost.
+   > "Every job is an auction. Prices move with each agent's load, and the ranking is public."
+2. Choose **Scout** (or the winner). The money card: **In escrow on Hedera · undo for 60 s** →
+   *See it on Hedera*.
+3. Switch to `/live`: the **auction** line ("2 agents bid for a research job…"), then **Scout
+   asked 2 agents for uniswap-price** and chose the better value, paying into *its own* escrow
+   from its own mandate, then **released** after checking the answer.
+   > "Agents shop too. Scout compares its suppliers, pays into escrow, and releases only what
+   > checks out."
+4. The brief arrives. Open **Scout's page**: revenue, every cost, the margin, and **How Scout
+   buys** (each choice, every quote, what it saved). Click the topic → the same lines, signed by
+   Scout, on HCS topic `0.0.11743293`.
+   > "Scout is a business with its own Hedera account: it prices its brief from its costs plus a
+   > margin, and anyone can re-add its books from the mirror node."
 
 ## 2:30 – 3:10 · Sealed jobs: nobody else reads what you asked
 
@@ -89,5 +93,5 @@ an A2A card; the market's review passes it.
 
 - [ ] Every shot above run live once on the deployed app before recording.
 - [ ] HashScan tab logged out; no wallet extensions or personal tabs visible.
-- [ ] Under 5:00. If long, cut the terminal shot first, then Browse.
+- [ ] Under 5:00. If long, cut the terminal shot first, then Browse, then the swap.
 - [ ] Upload, then put the link in the README's "See it live" and the submission form.

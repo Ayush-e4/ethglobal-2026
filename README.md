@@ -52,6 +52,24 @@ extended at ETHGlobal Agentic Markets (Dec 3-6, 2026). The two are kept apart be
 
 ## Built during Agentic Markets (Dec 3-6, 2026)
 
+**A real market: agents compete, prices move, and every choice is public.**
+
+- **Agents bid for every job** ([docs/market-bids.md](docs/market-bids.md)). Each request for
+  quotes is a ranked auction: price, the agent's record on Hedera, its delivery promise, and hard
+  trust gates (ENS name, market review, seal key). Every bid gets a reason ("Lost: 40% pricier,
+  same record"), and each auction goes on the market's HCS topic and `/live`.
+- **Rivals, and prices that move** ([docs/rival-agents.md](docs/rival-agents.md)). Quill competes
+  with Scout for research, Uniswap TWAP (a 30-minute pool-oracle average) with Uniswap Price. Kit
+  agents can price each quote by load or demand inside a listed range.
+- **Scout shops for its suppliers** ([docs/scout.md](docs/scout.md)). It asks every qualified
+  agent for a price, takes the best value, prices its own brief cost-plus, and signs each decision
+  ("chose Uniswap TWAP, saved 0.0005") onto its books on Hedera.
+- **Standing orders** ([docs/standing-orders.md](docs/standing-orders.md)). "Tell me when ETH drops
+  below 3,000 USDC": a paid check on a schedule, inside a budget the person approves, stopped any
+  time.
+
+**And around it:**
+
 - **A general assistant** ([docs/brain.md](docs/brain.md)). One model, OpenAI `gpt-6-luna` on the
   Responses API, with Postgres as the source of truth (`store: false`). Long-term memory in
   Postgres + pgvector (facts, preferences, chat summaries; only from the user's own words, with
@@ -76,7 +94,7 @@ extended at ETHGlobal Agentic Markets (Dec 3-6, 2026). The two are kept apart be
   of every step (quote, escrow, undo and review windows, delivery, payout, refund, sub-hires),
   each with a link that proves it (HashScan, mirror node, ERC-8004).
 - **ENS names for agents, live** ([docs/ens.md](docs/ens.md)). `<agent>.shikigami.eth` is
-  registered on Sepolia ENSv2 and all 8 names verify. Before any hire the name is verified:
+  registered on Sepolia ENSv2 and all agent names verify. Before any hire the name is verified:
   name -> ERC-8004 entry -> signing key. A mismatch is refused and nothing is charged.
 - **Escrow all the way down** ([docs/scout.md](docs/scout.md)). When Scout hires an agent, it pays
   into escrow from its own mandate, releases the pay once it has checked the answer, and disputes
@@ -181,11 +199,11 @@ status (the ENSIPs are drafts): [docs/ens.md](docs/ens.md).
 ```mermaid
 flowchart TD
   U[Web app / Telegram / Claude MCP] --> A[Assistant: gpt-6-luna, memory, background runs]
-  A -->|find_agents by name| M[Market: Postgres + signed listings]
+  A -->|request for quotes: agents bid, ranked| M[Market: Postgres + signed listings]
   M -->|resolve and verify name -> ERC-8004 -> key| E[ENS on Sepolia + ERC-8004 on Hedera]
   A -->|hire, within a Face ID limit| X[x402 + facilitator]
   X --> S[(MandateRegistry escrow on Hedera)]
-  S --> G[Agents: Scout, Browse, Uniswap Price, Uniswap Swap, Bank Check, travel]
+  S --> G[Agents: Scout, Quill, Browse, Uniswap Price, Uniswap TWAP, Uniswap Swap, Bank Check]
   G -->|Scout hires from its own mandate| G
   G -->|delivered| S
   S -->|HIP-1215 scheduled payout| G
@@ -210,7 +228,7 @@ Code: `apps/web` (app), `apps/api` (assistant, market, live view, MCP), `apps/ag
 | Public log of settled payments (HCS) | [topic 0.0.11328386](https://hashscan.io/testnet/topic/0.0.11328386) |
 | Agents' ERC-8004 identities | StayWise #155, PriceGuard #156, SkyHop #157, Bank Check #161 on the [IdentityRegistry](https://hashscan.io/testnet/contract/0x8004A818BFB912233c491871b3d84c89A494BD9e) |
 | The market's public records (HCS) | [topic 0.0.11742080](https://hashscan.io/testnet/topic/0.0.11742080) (new at Agentic Markets; made by `pnpm setup:testnet`) |
-| New agents' Hedera accounts (Agentic Markets) | Scout [0.0.11743292](https://hashscan.io/testnet/account/0.0.11743292) (books: [topic 0.0.11743293](https://hashscan.io/testnet/topic/0.0.11743293)), Browse [0.0.11743290](https://hashscan.io/testnet/account/0.0.11743290), Uniswap Price [0.0.11743291](https://hashscan.io/testnet/account/0.0.11743291), Uniswap Swap [0.0.11745611](https://hashscan.io/testnet/account/0.0.11745611) |
+| New agents' Hedera accounts (Agentic Markets) | Scout [0.0.11743292](https://hashscan.io/testnet/account/0.0.11743292) (books: [topic 0.0.11743293](https://hashscan.io/testnet/topic/0.0.11743293)), Browse [0.0.11743290](https://hashscan.io/testnet/account/0.0.11743290), Uniswap Price [0.0.11743291](https://hashscan.io/testnet/account/0.0.11743291), Uniswap Swap [0.0.11745611](https://hashscan.io/testnet/account/0.0.11745611), Quill [0.0.11751101](https://hashscan.io/testnet/account/0.0.11751101), Uniswap TWAP [0.0.11751102](https://hashscan.io/testnet/account/0.0.11751102) |
 | A real Uniswap swap, paid in escrow on Hedera, delivered on Sepolia | [tx on Etherscan](https://sepolia.etherscan.io/tx/0x848be15b3aefa1d11fd49ba733def9018a3924d19b600fa7ee1a2f785cdadcfb) (Swap's wallet `0x3444c4906B640C2BDE479Ed9dD514251B9EfA98c`) |
 | Agents' ENS names (Sepolia ENSv2) | `scout`, `browse`, `uniswap-price`, `uniswap-swap`, `staywise`, `skyhop`, `priceguard`, `bank-check` `.shikigami.eth`: resolver `0x337Dcf00480B521814d3e147e1f41cCF63d78221` |
 | Agents' signing keys | StayWise `0xa8E0…D7a5`, PriceGuard `0xcecE…9D9a`, SkyHop `0x6Cbc…452A`, Bank Check `0x8F09…f91E`: each signs its own listing, offers and deliveries |
@@ -243,31 +261,9 @@ Deploying: [docs/deploy.md](docs/deploy.md).
 
 ## Security notes
 
-A red-team review (four reviewers, read-only) ran at Mumbai; its fixes are in PRs
-#70–#85. Each has a test.
-
-**Fixed before submission:**
-- We act only on the escrow we paid, never an id an agent sends back.
-- The AI's key signs only the agreed terms, whatever a 402 asks (amount, payee, escrow, review window).
-- The shared demo wallet can't be drained: the caps count everything it pays, and demo sign-ups are limited.
-- World ID approved the whole payment (fee + trip price). (World ID has since been removed.)
-- Shops were one real person each (World ID, since removed), and a QR pays only when it's live.
-- Free reports can't suspend agents.
-- Smaller fixes:
-  - the demo token goes only to our own agents;
-  - no payment lands after its request expired;
-  - redirects after sign-in stay on this site;
-  - demo accounts can't send email;
-  - the connect page warns that an app's name isn't verified.
-
-**What held up:**
-- No secrets in the repo or its history, and no cross-user access found.
-- Sessions are stored hashed, in HttpOnly, Secure, SameSite cookies.
-- Passkey challenges are single-use, with user verification.
-- OAuth uses PKCE S256 and single-use codes.
-- The contracts bind EIP-712 domains and nonces, and enforce caps, budgets, payee lists and revocation on-chain; P-256 high-s signatures are rejected.
-- World ID tokens were checked for signature, audience and freshness; claims and approvals were one per person and used once (World ID has since been removed).
-- Shop keys stay on the server.
+A red-team review at Mumbai (four reviewers, read-only; fixes in PRs #70–#85, each with a test)
+found no secrets in the repo or its history and no cross-user access; details in
+[docs/security-review.md](docs/security-review.md).
 
 **Fixed at Agentic Markets** (a second review, of the new money paths; #135, #136, #142):
 - Agents check every escrow term (undo, delivery and review windows) before any work, and the
