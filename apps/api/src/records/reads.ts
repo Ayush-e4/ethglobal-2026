@@ -24,6 +24,7 @@ export function marketReads(db: Db) {
           agent: marketAgents,
           hcsSeq: marketListings.hcsSeq,
           hcsTx: marketListings.hcsTx,
+          payload: marketListings.payload, // as signed: the ENS name it claims is in it
         })
         .from(marketAgents)
         .innerJoin(marketListings, eq(marketListings.id, marketAgents.listingId))

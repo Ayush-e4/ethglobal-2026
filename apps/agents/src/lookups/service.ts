@@ -2,6 +2,7 @@ import { marketClient } from "@app/records";
 import { type Answer, type Form, parseUsdc, type Service } from "@app/shared";
 import { Hono } from "hono";
 import { privateKeyToAccount } from "viem/accounts";
+import { ensNameOf } from "../ens";
 import { agentIdentity } from "../identity";
 import { lookupRoutes } from "../jobs/lookup-routes";
 import { keepListed } from "../listing";
@@ -45,6 +46,7 @@ async function startLookupAgent(
     form: how.form,
     service: config.service,
     kind: "lookup",
+    ens: ensNameOf(config.name),
   });
   const app = new Hono();
   app.get("/health", (c) => c.json({ ok: true, agent: agent.address }));
@@ -54,7 +56,7 @@ async function startLookupAgent(
     facilitatorUrl: config.facilitatorUrl,
     ...how,
   });
-  const identity = agentIdentity({ ...config, agent });
+  const identity = agentIdentity({ ...config, agent, ens: ensNameOf(config.name) });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   identity.routes(app);
   return { app, agent };

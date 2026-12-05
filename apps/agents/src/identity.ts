@@ -14,6 +14,7 @@ export function agentIdentity(d: {
   name: string;
   description: string;
   publicUrl: string;
+  ens?: string; // its ENS name, if the fleet has one: the card says which name is the agent's
   dataDir: string;
   agent: LocalAccount;
   erc8004?: Pick<Erc8004Client, "register" | "setAgentURI" | "registeredId" | "tokenURI">;
@@ -33,6 +34,7 @@ export function agentIdentity(d: {
         description: d.description,
         endpoint: d.publicUrl,
         agentId: saved?.agentId,
+        ens: d.ens,
       }),
     routes(app: Hono) {
       app.get("/.well-known/agent-card.json", (c) => c.json(this.card()));

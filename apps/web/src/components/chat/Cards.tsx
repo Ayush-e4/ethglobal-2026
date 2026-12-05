@@ -2,6 +2,7 @@
 
 import type { Card } from "@app/shared";
 import { paidRating, shortAddress, usdc } from "@/lib/api";
+import { EnsName } from "../market/EnsName";
 import { AnswerCard } from "./AnswerCard";
 import { HireCard } from "./HireCard";
 import { LimitCard } from "./LimitCard";
@@ -78,6 +79,7 @@ function Agents({ card }: { card: Of<"agents"> }) {
             <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
               <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span className="text-sm font-semibold">{a.name}</span>
+                {a.ens && a.ensStatus && <EnsName name={a.ens} status={a.ensStatus} />}
                 {a.model && (
                   <span className="rounded-full bg-teal-soft px-2 py-px text-[11px] font-semibold text-teal">
                     {a.model}

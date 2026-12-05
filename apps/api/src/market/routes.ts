@@ -6,6 +6,7 @@ import { currentUser } from "../auth/current";
 import type { Market, MarketAgent } from "../concierge/market";
 import type { Db } from "../db/client";
 import { type AgentReview, agentReviews, marketAgents } from "../db/schema";
+import type { EnsBadge, EnsService } from "../ens/service";
 import type { RecordPublisher } from "../records/publisher";
 import type { MarketReads } from "../records/reads";
 import type { Erc8004Market } from "./identity";
@@ -26,7 +27,13 @@ const reviewView = (r: AgentReview | null, pub?: RecordPublisher) =>
     checkedAt: r.checkedAt.toISOString(),
     record: pub?.link(r.hcsSeq, r.hcsTx)?.hashscan ?? null, // on the market's HCS topic
   };
-const agentView = (a: MarketAgent, r: AgentReview | null, pub?: RecordPublisher) => ({
+const agentView = (
+  a: MarketAgent,
+  r: AgentReview | null,
+  pub?: RecordPublisher,
+  ens?: EnsBadge, // its ENS name, only if it could be checked
+) => ({
+  ens: ens ?? null,
   address: a.agent,
   name: a.name,
   skill: a.skill,
@@ -40,6 +47,17 @@ const agentView = (a: MarketAgent, r: AgentReview | null, pub?: RecordPublisher)
   guestFields: a.guestFields ?? [], // what it gets of a traveller, besides name, email, phone
   kind: a.kind, // books a job, or answers per lookup
   review: reviewView(r, pub),
+});
+
+type Named = NonNullable<Awaited<ReturnType<EnsService["profile"]>>>;
+/** What an agent page shows of its name: the checks behind the badge, and its records. */
+const ensView = (n: Named) => ({
+  name: n.agent.ens ?? null,
+  status: n.verification?.status ?? null,
+  reason: n.verification?.reason ?? null,
+  agentId: n.verification?.agentId ?? null,
+  checks: n.verification?.checks ?? [],
+  records: n.records,
 });
 
 /**
@@ -56,6 +74,7 @@ export function marketRoutes(
     erc8004?: Erc8004Market;
     pub?: RecordPublisher; // links to records on the market's public topic
     reads?: MarketReads; // the agent's listing as it signed it
+    ens?: EnsService; // ENS names: verified badges, records, lookups by name
   },
 ) {
   const app = new Hono();
@@ -65,14 +84,35 @@ export function marketRoutes(
   app.get("/market/agents", async (c) => {
     const [agents, reviews] = await Promise.all([d.market.all(), d.reviews.all()]);
     const by = new Map(reviews.map((r) => [r.agent, r]));
-    return c.json(agents.map((a) => agentView(a, by.get(a.agent.toLowerCase()) ?? null, d.pub)));
+    const names = (await d.ens?.badges(agents).catch(() => null)) ?? new Map<string, EnsBadge>();
+    return c.json(
+      agents.map((a) =>
+        agentView(
+          a,
+          by.get(a.agent.toLowerCase()) ?? null,
+          d.pub,
+          names.get(a.agent.toLowerCase()),
+        ),
+      ),
+    );
+  });
+
+  // An agent by its ENS name: the market's data plus what its name says, and whether the name
+  // is proven to be it (name → ERC-8004 → key). 404 if no listed agent has the name.
+  app.get("/market/ens/:name", async (c) => {
+    const found = await d.ens?.profile(c.req.param("name")).catch(() => null);
+    if (!found) return c.json({ error: "not_found" }, 404);
+    return c.json({ address: found.agent.agent, ...ensView(found) });
   });
 
   app.get("/market/agents/:address", async (c) => {
-    const address = c.req.param("address");
-    if (!isAddress(address)) return c.json({ error: "not_found" }, 404);
-    const a = await find(address);
+    // By address, or by ENS name (/agents/staywise.shikigami.eth).
+    const ref = c.req.param("address");
+    const a = isAddress(ref)
+      ? await find(ref)
+      : await (d.ens?.find(ref) ?? Promise.resolve(null)).catch(() => null);
     if (!a) return c.json({ error: "not_found" }, 404);
+    const address = a.agent;
     const r = await d.reviews.get(address);
     const erc8004 = (await d.erc8004?.view(a.agent, a.endpoint).catch(() => null)) ?? null;
     if (erc8004)
@@ -85,8 +125,10 @@ export function marketRoutes(
     const listed = a.listingOnTopic && d.pub?.link(a.listingOnTopic.seq, a.listingOnTopic.tx);
     const review = d.pub?.link(r?.hcsSeq, r?.hcsTx);
     const signed = await d.reads?.signedListing(a.agent).catch(() => null);
+    const named = a.ens ? await d.ens?.profile(a.agent).catch(() => null) : null;
     return c.json({
-      ...agentView(a, r, d.pub),
+      ...agentView(a, r, d.pub, named?.badge ?? undefined),
+      ensDetail: named ? ensView(named) : null,
       form: a.form ?? null,
       endpointHost: new URL(a.endpoint).host,
       erc8004,

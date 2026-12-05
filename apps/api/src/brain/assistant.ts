@@ -16,6 +16,7 @@ import { capState, recordUsage } from "./usage";
 
 const STATUS: Record<string, string> = {
   find_agents: "Looking at the market",
+  agent_profile: "Checking the agent's ENS name",
   agent_input: "Reading what the agents need",
   get_quotes: "Asking agents for firm prices",
   hire: "Paying the agent into escrow",

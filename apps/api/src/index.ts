@@ -1,3 +1,4 @@
+import { ensVerifier, sepoliaClient, viemEnsReads } from "@app/ens";
 import { Erc8004Client } from "@app/erc8004";
 import { serve } from "@hono/node-server";
 import { privateKeyToAccount } from "viem/accounts";
@@ -23,6 +24,7 @@ import { connectDb } from "./db/client";
 import { dealService } from "./deals/service";
 import { confirmations } from "./email/confirmations";
 import { resendEmail, resendTry } from "./email/resend";
+import { ensService } from "./ens/service";
 import { loadHiringConfig } from "./hiring/config";
 import { disputeRecords } from "./hiring/dispute-record";
 import { reportedNote } from "./hiring/disputes";
@@ -53,8 +55,9 @@ const pub = recordPublisher(hederaTopic());
 // ERC-8004 on Hedera: agents' identities, and each rating as feedback from our concierge (the
 // client that hires agents).
 const conciergeKey = process.env.CONCIERGE_PRIVATE_KEY as `0x${string}` | undefined;
+const erc8004Registry = new Erc8004Client();
 const erc8004 = erc8004Market({
-  registry: new Erc8004Client(),
+  registry: erc8004Registry,
   reporter: conciergeKey ? privateKeyToAccount(conciergeKey) : null,
 });
 // Ratings: one per delivered hire, from the account that paid for it.
@@ -66,6 +69,22 @@ const travellers = travellerService(db);
 const disputes = disputeRecords(db, pub);
 // The market, gated by our review of each agent (checked again hourly, and after a report).
 const { market, reviews, reads } = marketplace(db, pub, config.appOrigin);
+// ENS names for agents (Sepolia, via SEPOLIA_RPC_URL): an agent claims a name in its signed
+// listing and it's believed only if it resolves to the agent's key and its ERC-8004 entry. If
+// ENS can't be reached the market works as before, without badges. ENS_DISABLED=1 turns it off;
+// ENS_ENFORCE=off shows badges but never refuses a hire; ENS_STRICT=1 also refuses names that
+// couldn't be checked.
+const ensReads = viemEnsReads(sepoliaClient());
+const ens =
+  process.env.ENS_DISABLED === "1"
+    ? undefined
+    : ensService({
+        verifier: ensVerifier({ ens: ensReads, registry: erc8004Registry }),
+        reads: ensReads,
+        market,
+        enforce: process.env.ENS_ENFORCE !== "off",
+        strict: process.env.ENS_STRICT === "1",
+      });
 // Agents' signed listings and deliveries, and every payment's receipt. A new or changed listing
 // of one of ours (or one someone listed) is reviewed at once.
 const records = marketRecords(db, pub, {
@@ -73,6 +92,7 @@ const records = marketRecords(db, pub, {
 });
 const hiring = hiringService(db, loadHiringConfig(), (id) => wallets.get(id, false), {
   guest: travellers.gate(),
+  verifyAgent: ens ? (address) => ens.refusal(address) : undefined,
   async onDispute(hire, reason, outcome) {
     await disputes.onDispute(hire, reason, outcome);
     void reviews.onDispute(hire.quoteKey).catch(() => {});
@@ -129,6 +149,7 @@ const hiringLive = {
 // The market, quotes and hiring: the concierge's tools, also offered to connected apps (MCP).
 const tools: ToolDeps = {
   market,
+  ens,
   saveQuotes: (chatId, shown) => saveQuotes(db, chatId, shown),
   async hire(user, chatId, quoteKey) {
     const h = await hiring.hire(user, chatId, quoteKey);
@@ -190,7 +211,7 @@ const app = createApp({
   travellers,
   alerts,
   tools,
-  market: { market, reviews, erc8004, records, reads, ratings, pub },
+  market: { market, reviews, erc8004, records, reads, ratings, pub, ens },
   books: booksFromEnv() ?? undefined,
   cards,
   deals,

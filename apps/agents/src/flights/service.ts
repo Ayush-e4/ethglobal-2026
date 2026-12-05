@@ -3,6 +3,7 @@ import { marketClient } from "@app/records";
 import { parseUsdc } from "@app/shared";
 import { DuffelClient } from "@app/travel";
 import { privateKeyToAccount } from "viem/accounts";
+import { ensNameOf } from "../ens";
 import { agentIdentity } from "../identity";
 import { cardIssuer } from "../jobs/cards";
 import { JobWorker } from "../jobs/worker";
@@ -43,9 +44,10 @@ export async function startFlightAgent(config: FlightAgentConfig) {
     form: FLIGHT_FORM,
     service: config.service,
     guest: ["bornOn", "gender"], // an airline needs them; nobody else gets them
+    ens: ensNameOf(config.name),
   });
   worker.resume();
-  const identity = agentIdentity({ ...config, agent });
+  const identity = agentIdentity({ ...config, agent, ens: ensNameOf(config.name) });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   const app = flightAgentApp({ config, registry, duffel, agent, quotes, jobs, worker });
   identity.routes(app);

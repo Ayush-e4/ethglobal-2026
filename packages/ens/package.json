@@ -1,0 +1,27 @@
+{
+  "name": "@app/ens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./v2": "./src/v2/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "ens:status": "tsx --env-file-if-exists=../../.env scripts/status.ts",
+    "ens:register": "tsx --env-file-if-exists=../../.env scripts/register.ts",
+    "ens:agents": "tsx --env-file-if-exists=../../.env scripts/agents.ts"
+  },
+  "dependencies": {
+    "@app/erc8004": "workspace:*",
+    "@app/mandates": "workspace:*",
+    "viem": "2.57.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "tsx": "^4.23.15",
+    "vitest": "5.0.5"
+  }
+}

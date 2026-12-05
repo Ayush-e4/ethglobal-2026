@@ -3,6 +3,7 @@ import { marketClient } from "@app/records";
 import { parseUsdc } from "@app/shared";
 import { LiteApiClient } from "@app/travel";
 import { privateKeyToAccount } from "viem/accounts";
+import { ensNameOf } from "../ens";
 import { agentIdentity } from "../identity";
 import { cardIssuer } from "../jobs/cards";
 import { keepListed } from "../listing";
@@ -50,10 +51,11 @@ export async function startHotelAgent(config: HotelAgentConfig) {
     form: HOTEL_FORM,
     service: config.service,
     guest: [], // it books a room in someone's name: their name, email and phone, nothing more
+    ens: ensNameOf(config.name),
   });
   worker.resume();
   watcher?.start();
-  const identity = agentIdentity({ ...config, agent });
+  const identity = agentIdentity({ ...config, agent, ens: ensNameOf(config.name) });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   const app = hotelAgentApp({ config, registry, lite, agent, quotes, jobs, worker, watcher });
   identity.routes(app);

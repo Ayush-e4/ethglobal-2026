@@ -18,6 +18,7 @@
     "smoke": "tsx --env-file-if-exists=../../.env scripts/smoke/main.ts"
   },
   "dependencies": {
+    "@app/ens": "workspace:*",
     "@app/erc8004": "workspace:*",
     "@app/hedera": "workspace:*",
     "@app/mandates": "workspace:*",

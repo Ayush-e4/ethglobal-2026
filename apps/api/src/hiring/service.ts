@@ -46,6 +46,8 @@ export function hiringService(
     guest?: GuestGate; // who it's for, when the agent books in someone's name (asked first)
     onDispute?: DisputeHook; // a reported problem, for the public record
     onPaid?: (receipt: Receipt) => void; // every payment, for the public record (HCS)
+    // Before paying an agent: why not, in words (its ENS name isn't proven to be it), or null.
+    verifyAgent?: (agentAddress: string) => Promise<string | null>;
   } = {},
 ) {
   const registry = new MandateClient(cfg.registry);
@@ -79,6 +81,10 @@ export function hiringService(
         throw new HireError(
           "That quote has expired or isn't from this chat. Ask for fresh prices.",
         );
+      // The agent's ENS name must really be this agent (name → ERC-8004 → its key): nothing is
+      // paid to one whose name contradicts its identity.
+      const refused = await gates.verifyAgent?.(quote.agentAddress);
+      if (refused) throw new HireError(refused);
       // Demo accounts spend from the shared demo wallet, within daily caps. Passkey accounts
       // spend from their own Face ID wallet, through a limit they approved for this agent here.
       const demo = user.isDemo;
@@ -238,16 +244,25 @@ export function hiringService(
     list: (chatId: string) => db.select().from(hires).where(eq(hires.chatId, chatId)),
 
     /** Ask a lookup agent: its small fee is paid straight to it, the answer comes back (lookups.ts). */
-    ask: lookupAsker({
-      onPaid: gates.onPaid,
-      db,
-      registry,
-      ids,
-      concierge,
-      token,
-      demo: { owner: demoOwner, accountId: cfg.demoWallet.id, caps: cfg.caps },
-      ownWallet,
-    }),
+    ask: (
+      (asker) =>
+      async (...a: Parameters<typeof asker>) => {
+        const refused = await gates.verifyAgent?.(a[2].agent);
+        if (refused) throw new HireError(refused);
+        return asker(...a);
+      }
+    )(
+      lookupAsker({
+        onPaid: gates.onPaid,
+        db,
+        registry,
+        ids,
+        concierge,
+        token,
+        demo: { owner: demoOwner, accountId: cfg.demoWallet.id, caps: cfg.caps },
+        ownWallet,
+      }),
+    ),
 
     /** Paying a merchant in person, from a Live QR or a chirp (../inperson/pay.ts). */
     inPerson: inPersonPayer({

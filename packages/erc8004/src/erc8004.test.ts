@@ -23,6 +23,20 @@ describe("ERC-8004", () => {
     });
   });
 
+  it("names its ENS name in the card's services, when it has one", () => {
+    const card = agentCard({
+      name: "SkyHop",
+      description: "Flights",
+      endpoint: "https://s.example",
+      ens: "skyhop.shikigami.eth",
+    });
+    expect(card.services).toContainEqual({
+      name: "ENS",
+      endpoint: "skyhop.shikigami.eth",
+      version: "v1",
+    });
+  });
+
   it("reads the agentId from the registry's Registered event, and only from the registry", () => {
     const owner = "0x6Cbc10D2313bc8a1D161FA34D64F673f170F452A";
     const topics = encodeEventTopics({
