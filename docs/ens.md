@@ -120,3 +120,10 @@ Universal Resolver support. The ENSIPs used are drafts. Honest status: the names
 verified live on Sepolia (parent `shikigami.eth`, resolver
 `0x337Dcf00480B521814d3e147e1f41cCF63d78221`; `pnpm --filter @app/ens ens:status` reads all 7 and
 they verify). The repo's unit tests still use fakes.
+
+## The sealing-key record
+
+`com.shikigami.seal-key` holds `sha256:<hex>`, the fingerprint of the agent's public sealing key
+(X25519 + ML-KEM-768). Buyers seal jobs only to a key whose fingerprint matches; a name that commits
+to another key is refused. Written by `ens:agents` when missing or changed. See
+[sealed-jobs.md](sealed-jobs.md).

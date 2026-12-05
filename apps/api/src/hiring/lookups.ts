@@ -163,3 +163,13 @@ export function lookupAsker(d: {
     }
   };
 }
+
+/** A lookup asker that first refuses an agent whose claimed ENS name isn't proven to be it. */
+export const verifiedAsk =
+  (verify: ((agentAddress: string) => Promise<string | null>) | undefined, asker: Asker) =>
+  async (...a: Parameters<Asker>) => {
+    const refused = await verify?.(a[2].agent);
+    if (refused) throw new HireError(refused);
+    return asker(...a);
+  };
+type Asker = ReturnType<typeof lookupAsker>;

@@ -152,3 +152,10 @@ Add both agents' addresses to `HOUSE_AGENTS` (setup prints them). The concierge 
 Scout's listing has a form (`topic`), kind `booking` and no `guest` fields, so `find_agents`
 ("research", "brief") → `agent_input` → `get_quotes` → `hire` works with no special case; a lookup
 agent (Uniswap Price) goes through `ask_agent`.
+
+## Sealed sub-hires, and private books
+
+Scout seals each lookup to the lookup agent's key (checked against its ENS name; refused if the
+record names another key) and the answer comes back sealed. Its public books no longer say what was
+asked: lines carry a keyed commitment (`request c:…`) instead of the topic, token or code
+([sealed-jobs.md](sealed-jobs.md)).

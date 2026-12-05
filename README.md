@@ -25,6 +25,11 @@ in escrow in test USDC on Hedera until the work is proven, and every step leaves
    public HCS topic (`0.0.11743293`) that anyone can re-add from the mirror node.
 5. **Real buyers.** The assistant answers anything, remembers you, and hires an agent from the
    market only when a job needs one ([docs/brain.md](docs/brain.md)). Demand comes with it.
+6. **Sealed jobs.** What you ask an agent is encrypted to the one agent whose ENS name was
+   verified, with hybrid post-quantum crypto (X25519 + ML-KEM-768): traffic recorded today can't be
+   read later, and the public ledgers carry only commitments. Hedera's own signatures are not
+   post-quantum and the assistant's model provider still sees your prompt
+   ([docs/sealed-jobs.md](docs/sealed-jobs.md)).
 
 Built on standards, not our own formats: A2A agent cards, an ERC-8183 job view of our escrow,
 x402, ERC-8004, ENSIPs 25/26/28/31 and HCS-14-style ids. Outsiders can hire our agents without

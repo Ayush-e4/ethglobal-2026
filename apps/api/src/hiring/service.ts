@@ -8,7 +8,7 @@ import { type Hire, hires, type Limit, quotes, type User } from "../db/schema";
 import { inPersonPayer } from "../inperson/pay";
 import type { Receipt } from "../records/store";
 import { buyerKeys } from "../seal/buyer";
-import type { SealKey } from "../seal/keys";
+import { type SealedHire, type SealKey, sealedBooking, sealedFlag, sealFor } from "../seal/gate";
 import { type Guest, type GuestGate, guestFor } from "../travellers/service";
 import { browseApprovals } from "./approvals";
 import { cancelBooking } from "./cancel-booking";
@@ -24,7 +24,7 @@ import {
   liveLimit,
   NeedsLimit,
 } from "./limits";
-import { lookupAsker } from "./lookups";
+import { lookupAsker, verifiedAsk } from "./lookups";
 import { AgentRefused, PayError, payAgent, TEST_TRAVELLER } from "./pay";
 
 const USDC_TESTNET = "0.0.429274";
@@ -51,7 +51,6 @@ export function hiringService(
     onPaid?: (receipt: Receipt) => void; // every payment, for the public record (HCS)
     // Before paying an agent: why not, in words (its ENS name isn't proven to be it), or null.
     verifyAgent?: (agentAddress: string) => Promise<string | null>;
-    // The key to seal a job to, if the agent has one (ENS-verified when it can be): see seal/keys.ts.
     sealKey?: (agentAddress: string) => Promise<SealKey>;
   } = {},
 ) {
@@ -71,11 +70,7 @@ export function hiringService(
   return {
     registry,
 
-    async hire(
-      user: User,
-      chatId: string,
-      quoteKey: string,
-    ): Promise<Hire & { sealed?: "verified" | "unverified" }> {
+    async hire(user: User, chatId: string, quoteKey: string): Promise<SealedHire> {
       const [quote] = await db
         .select()
         .from(quotes)
@@ -95,15 +90,7 @@ export function hiringService(
       // paid to one whose name contradicts its identity.
       const refused = await gates.verifyAgent?.(quote.agentAddress);
       if (refused) throw new HireError(refused);
-      // An agent that publishes a sealing key gets the booking sealed to it. If its ENS name
-      // commits to a different key, nothing is sent and nothing is paid.
-      const seal = (await gates.sealKey?.(quote.agentAddress).catch(() => null)) ?? {
-        status: "none" as const,
-      };
-      if (seal.status === "mismatch")
-        throw new HireError(
-          `${quote.agentName}'s sealing key is not the one its ENS name commits to, so nothing was sent. Nothing was charged.`,
-        );
+      const seal = await sealFor(gates.sealKey, quote.agentName, quote.agentAddress);
       // Demo accounts spend from the shared demo wallet, within daily caps. Passkey accounts
       // spend from their own Face ID wallet, through a limit they approved for this agent here.
       const demo = user.isDemo;
@@ -194,7 +181,7 @@ export function hiringService(
           endpoint: quote.endpoint,
           quoteKey,
           guest: sent,
-          ...(seal.key ? { sealed: { agentKey: seal.key, replyKey: buyer.forHire(hire.id) } } : {}),
+          ...sealedBooking(seal, buyer.forHire(hire.id)),
           expect: { maxAmount: total, payee },
         });
         const changes = {
@@ -214,11 +201,7 @@ export function hiringService(
           amountUnits: total.toString(),
           hederaTx: paid.payTx,
         });
-        return {
-          ...hire,
-          ...changes,
-          ...(seal.key ? { sealed: seal.status === "verified" ? "verified" : "unverified" } : {}),
-        } as Hire & { sealed?: "verified" | "unverified" };
+        return { ...hire, ...changes, ...sealedFlag(seal) };
       } catch (err) {
         const note = err instanceof PayError ? `payment refused: ${err.message}` : "payment failed";
         console.error(`hire ${hire.id.slice(0, 8)}: ${note}: ${String(err).slice(0, 240)}`);
@@ -280,14 +263,8 @@ export function hiringService(
     list: (chatId: string) => db.select().from(hires).where(eq(hires.chatId, chatId)),
 
     /** Ask a lookup agent: its small fee is paid straight to it, the answer comes back (lookups.ts). */
-    ask: (
-      (asker) =>
-      async (...a: Parameters<typeof asker>) => {
-        const refused = await gates.verifyAgent?.(a[2].agent);
-        if (refused) throw new HireError(refused);
-        return asker(...a);
-      }
-    )(
+    ask: verifiedAsk(
+      gates.verifyAgent,
       lookupAsker({
         onPaid: gates.onPaid,
         db,
