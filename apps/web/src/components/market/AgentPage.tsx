@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { type AgentPageView, ApiError, api, paidRating, usdc } from "@/lib/api";
 import { friendly } from "@/lib/errors";
 import { LoadError, quietButton } from "../LoadError";
+import { EnsName } from "./EnsName";
+import { EnsSection } from "./EnsSection";
 import { operatorLine, ReviewBadge } from "./ReviewBadge";
 
 const CHECK_NAMES: Record<string, string> = {
@@ -68,6 +70,11 @@ export function AgentPage({ address }: { address: string }) {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex flex-col gap-0.5">
             <h1 className="text-[24px] font-bold tracking-tight">{a.name}</h1>
+            {a.ens && (
+              <span className="self-start">
+                <EnsName name={a.ens.name} status={a.ens.status} />
+              </span>
+            )}
             <span className="text-sm text-muted">
               {a.title ?? a.skill} · fee <span className="font-mono">{usdc(a.feeUnits)} USDC</span>,
               paid only when it's done
@@ -142,6 +149,8 @@ export function AgentPage({ address }: { address: string }) {
           only after the job and a review window, within limits each buyer approves with Face ID.
         </p>
       </section>
+
+      <EnsSection a={a} />
 
       <section className="flex flex-col gap-2 rounded-2xl border border-line bg-white p-5 text-sm sm:p-6">
         <h2 className="text-[17px] font-bold">On-chain identity (ERC-8004)</h2>

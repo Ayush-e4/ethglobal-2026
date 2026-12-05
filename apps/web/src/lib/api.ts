@@ -120,6 +120,8 @@ export interface MarketAgentView {
   rating: { average: number; count: number } | null;
   guestFields: ("bornOn" | "gender")[]; // what it gets of a traveller, besides name, email, phone
   review: AgentReviewView | null;
+  // Its ENS name, only when it could be checked now (no badge when ENS can't be reached).
+  ens: { name: string; status: "verified" | "mismatch" } | null;
 }
 
 /** GET /market/agents/:address: one agent's page. */
@@ -137,6 +139,19 @@ export type AgentPageView = MarketAgentView & {
     reporter: string | null; // who gave that feedback: our concierge
   } | null;
   links: { label: string; url: string }[];
+  /** What its ENS name says and the checks behind the badge (null: it has no name). */
+  ensDetail: {
+    name: string | null;
+    status: "verified" | "mismatch" | "unreachable" | null;
+    reason: string | null;
+    agentId: string | null;
+    checks: { id: string; ok: boolean | null; required: boolean; note: string }[];
+    records: {
+      text: Record<string, string>;
+      paidIn: { chainId: number; token: string | null }[] | null;
+      hasAccounts: boolean;
+    } | null;
+  } | null;
 };
 
 /** GET /wallet: a passkey account's Face ID wallet. Demo accounts have none. */

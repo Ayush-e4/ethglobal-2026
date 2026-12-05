@@ -6,6 +6,7 @@ import { api, type MarketAgentView, paidRating, shortAddress, usdc } from "@/lib
 import { friendly } from "@/lib/errors";
 import { LoadError } from "../LoadError";
 import { CardSkeleton } from "../Skeleton";
+import { EnsName } from "./EnsName";
 import { operatorLine, ReviewBadge } from "./ReviewBadge";
 
 /**
@@ -73,6 +74,11 @@ export function MarketView() {
               <span className="flex items-start justify-between gap-2">
                 <span className="flex flex-col">
                   <span className="text-[15px] font-bold">{a.name}</span>
+                  {a.ens && (
+                    <span className="mt-0.5 self-start">
+                      <EnsName name={a.ens.name} status={a.ens.status} link={false} />
+                    </span>
+                  )}
                   <span className="text-xs text-muted">
                     {a.skill} · fee <span className="font-mono">{usdc(a.feeUnits)} USDC</span> ·{" "}
                     <span className="font-mono">{shortAddress(a.address)}</span>
