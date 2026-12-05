@@ -130,6 +130,9 @@ describe("Swap: the quote", () => {
       { recipient: SEPOLIA.swapRouter02 },
       { recipient: OUT_TOKENS.USDC?.address as string },
       { recipient: agent.address },
+      { recipient: "0x0000000000000000000000000000000000000001" }, // SwapRouter02: the sender (the agent)
+      { recipient: "0x0000000000000000000000000000000000000002" }, // SwapRouter02: the router itself
+      { recipient: "0x0000000000000000000000000000000000000009" }, // a precompile
     ];
     for (const b of bad) expect((await t.quote(b)).res.status, JSON.stringify(b)).toBe(400);
     expect(t.chain.swap).not.toHaveBeenCalled();
