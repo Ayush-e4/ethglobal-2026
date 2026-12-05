@@ -36,7 +36,9 @@ export default function ClaudeDocs() {
           Claude opens Shikigami: sign in with your passkey and approve. The page says exactly what
           Claude can and can&apos;t do.
         </li>
-        <li>Ask Claude something like &ldquo;have an agent check this page for a price change&rdquo;.</li>
+        <li>
+          Ask Claude something like &ldquo;have an agent check this page for a price change&rdquo;.
+        </li>
       </ol>
       <p>
         You can see and disconnect connected apps in Settings; a disconnected app&apos;s access
