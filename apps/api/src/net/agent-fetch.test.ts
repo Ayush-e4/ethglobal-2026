@@ -140,4 +140,20 @@ describe("agentFetch against a real local server (development)", () => {
     expect(res.status).toBe(200);
     await expect(f(new Request("http://127.0.0.2:1/ok"))).rejects.toThrow(/own address/);
   });
+
+  it("takes a Request from another realm too (instanceof fails there)", async () => {
+    const f = agentFetcher({ allowLocal: true }, base);
+    const real = new Request(`${base}/ok`, { method: "POST", body: "x" });
+    // A look-alike, as a bundled fetch implementation would build it: not this realm's Request.
+    const foreign = {
+      url: real.url,
+      method: real.method,
+      headers: real.headers,
+      body: real.body,
+      signal: real.signal,
+      clone: () => real.clone(),
+    };
+    const res = await f(foreign as unknown as Request);
+    expect(res.status).toBe(200);
+  });
 });
