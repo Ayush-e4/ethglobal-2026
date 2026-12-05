@@ -8,6 +8,7 @@ import { FilesCard } from "./FilesCard";
 import { HireCard } from "./HireCard";
 import { LimitCard } from "./LimitCard";
 import { QuotesCard } from "./QuotesCard";
+import { ScreenshotsCard } from "./ScreenshotsCard";
 import { TravellerCard } from "./TravellerCard";
 
 /** What a card can do: send a reply as the user, and know whether it's the latest one. */
@@ -40,6 +41,8 @@ export function CardView({ card, ctx }: { card: AnyCard; ctx: CardCtx }) {
       return <Sources card={card} />;
     case "answer":
       return <AnswerCard card={card} />;
+    case "screenshots":
+      return <ScreenshotsCard card={card} />;
   }
 }
 
