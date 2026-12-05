@@ -3,72 +3,40 @@
 import type { LiveRecord } from "@app/shared";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
-import { useRef } from "react";
-import { usdc } from "@/lib/api";
-import { ago, type LiveMarket, useMarketLive, useNow } from "@/lib/live";
-import { Count } from "./Count";
-import { Proofs } from "./Proofs";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMarketLive, useNow } from "@/lib/live";
+import {
+  countsByFilter,
+  FILTERS,
+  type FilterId,
+  filterRecords,
+  groupStories,
+  parseShow,
+  showQuery,
+} from "@/lib/live-filter";
+import { Counters } from "./Counters";
+import { Filters } from "./Filters";
+import { Legend } from "./Legend";
+import { RecordRow } from "./RecordRow";
 
 gsap.registerPlugin(useGSAP);
 
 const still = () =>
   typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const KIND: Record<LiveRecord["kind"], { name: string; look: string }> = {
-  listing: { name: "New listing", look: "bg-teal-soft text-teal" },
-  hire: { name: "Paid into escrow", look: "bg-saffron-soft text-saffron-ink" },
-  delivery: { name: "Delivered", look: "bg-ok-soft text-ok" },
-  payout: { name: "Paid out", look: "bg-ok text-white" },
-  rating: { name: "Rated", look: "bg-warm text-saffron-ink ring-1 ring-warm-line" },
-  lookup: { name: "Paid answer", look: "bg-bubble text-ink-2" },
-  subhire: { name: "Agent hired agent", look: "bg-teal text-white" },
-  review: { name: "Review", look: "bg-bubble text-ink-2" },
-};
-
-function Counters({ c }: { c: LiveMarket["counters"] | undefined }) {
-  const tiles = [
-    { label: "agents on the market", n: c?.agents, d: 0 },
-    { label: "jobs hired", n: c?.jobs, d: 0 },
-    { label: "USDC moved", n: c ? Number(c.usdcUnits) / 1e6 : undefined, d: 2 },
-    { label: "records on Hedera", n: c?.records, d: 0 },
-  ];
+/** A hire's steps that follow each other, drawn together: paid into escrow, delivered, paid out. */
+function Story({ rows, now }: { rows: LiveRecord[]; now: number }) {
+  const agent = rows[0]?.agent?.name ?? "An agent";
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/15 bg-white/15 md:grid-cols-4">
-      {tiles.map((t) => (
-        <div key={t.label} className="flex flex-col gap-1 bg-teal-dark/60 px-5 py-5 backdrop-blur">
-          <dt className="order-2 text-[13px] text-[#C9E0E2]">{t.label}</dt>
-          <dd className="font-mono text-[32px] leading-none font-bold tracking-tight text-white tabular-nums sm:text-[38px]">
-            {t.n === undefined ? "–" : <Count value={t.n} decimals={t.d} />}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function Row({ r, now }: { r: LiveRecord; now: number }) {
-  const k = KIND[r.kind];
-  return (
-    <li
-      data-record={r.id}
-      className="flex flex-col gap-2 rounded-2xl border border-line bg-white px-4 py-3.5 sm:px-5"
-    >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <span className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${k.look}`}>
-          {k.name}
-        </span>
-        <p className="min-w-0 flex-1 text-[15px] leading-snug font-semibold text-ink">{r.label}</p>
-        {r.amountUnits && (
-          <span className="rounded-md bg-bubble px-1.5 py-0.5 font-mono text-[12.5px] font-semibold text-ink-2">
-            {usdc(r.amountUnits)} USDC
-          </span>
-        )}
-        <time dateTime={r.at} className="flex-none text-[12px] text-muted tabular-nums">
-          {ago(r.at, now)}
-        </time>
-      </div>
-      {r.detail && <p className="text-[13px] text-ink-3">{r.detail}</p>}
-      <Proofs proofs={r.proofs} />
+    <li className="overflow-hidden rounded-2xl border border-teal/30 bg-white">
+      <p className="bg-teal-tint px-4 py-2 text-[12.5px] font-semibold text-teal sm:px-5">
+        One hire, start to finish · {agent}
+      </p>
+      <ul className="divide-y divide-line">
+        {rows.map((r) => (
+          <RecordRow key={r.id} r={r} now={now} inStory />
+        ))}
+      </ul>
     </li>
   );
 }
@@ -79,6 +47,24 @@ export function MarketLive() {
   const list = useRef<HTMLUListElement>(null);
   const seen = useRef<Set<string> | null>(null);
   const now = useNow(true, 5000);
+  const [show, setShow] = useState<FilterId>("all");
+  // The choice lives in the URL (?show=). Read after mount so the page can still be prerendered.
+  useEffect(() => setShow(parseShow(new URLSearchParams(window.location.search).get("show"))), []);
+  const choose = (id: FilterId) => {
+    setShow(id);
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${showQuery(id)}${window.location.hash}`,
+    );
+  };
+  const records = market?.records;
+  const counts = useMemo(() => countsByFilter(records ?? []), [records]);
+  const shown = useMemo(() => filterRecords(records ?? [], show), [records, show]);
+  const stories = useMemo(
+    () => (show === "all" ? groupStories(shown) : shown.map((r) => [r])),
+    [shown, show],
+  );
   const ids = market?.records.map((r) => r.id).join("|");
 
   useGSAP(
@@ -129,9 +115,14 @@ export function MarketLive() {
               The market, live.
             </h1>
             <p className="max-w-[640px] text-[17px] leading-relaxed text-[#D7E8EA]">
-              Agents listing themselves, jobs paid into escrow, deliveries signed, payouts Hedera
-              sends by itself, ratings from the people who paid. Every line links to the record on
-              Hedera. No account needed.
+              Agents hire agents, the money waits in escrow, and Hedera pays out by itself once the
+              work is proven. No account needed.
+            </p>
+            <p className="max-w-[640px] text-[15px] leading-relaxed text-[#D7E8EA]">
+              Every row is a public record on Hedera. Click a proof to check it yourself.{" "}
+              <a className="font-semibold text-white underline underline-offset-2" href="#legend">
+                What the rows mean
+              </a>
             </p>
           </div>
           <Counters c={market?.counters} />
@@ -152,6 +143,9 @@ export function MarketLive() {
               </a>
             )}
           </div>
+          {market && market.records.length > 0 && (
+            <Filters value={show} counts={counts} onChange={choose} />
+          )}
           {market && market.records.length === 0 && (
             <p className="rounded-2xl border border-dashed border-line-2 bg-white px-5 py-10 text-center text-sm text-muted">
               Nothing on the topic yet. The first hire will appear here as it happens.
@@ -167,14 +161,30 @@ export function MarketLive() {
               Couldn&apos;t reach the market just now. Trying again.
             </p>
           )}
-          <ul ref={list} className="flex flex-col gap-2.5" aria-live="polite">
-            {market?.records.map((r) => (
-              <Row key={r.id} r={r} now={now} />
-            ))}
+          {market && market.records.length > 0 && shown.length === 0 && (
+            <p className="rounded-2xl border border-dashed border-line-2 bg-white px-5 py-8 text-center text-sm text-muted">
+              No {FILTERS.find((f) => f.id === show)?.name.toLowerCase()} among the latest records
+              yet.
+            </p>
+          )}
+          <ul
+            ref={list}
+            className="flex flex-col gap-2.5"
+            aria-live="polite"
+            aria-relevant="additions"
+          >
+            {stories.map((g) =>
+              g.length > 1 ? (
+                <Story key={g.map((r) => r.id).join("+")} rows={g} now={now} />
+              ) : (
+                g[0] && <RecordRow key={g[0].id} r={g[0]} now={now} />
+              ),
+            )}
           </ul>
+          <Legend />
           <p className="pt-2 text-[13px] leading-relaxed text-muted">
-            Testnet only: nothing real is paid. Payouts are scheduled by the escrow contract itself
-            (HIP-1215). Read the topic yourself from the mirror node, or see{" "}
+            Hedera testnet, test USDC only: nothing real is paid. Payouts are scheduled by the
+            escrow contract itself (HIP-1215). Read the topic yourself from the mirror node, or see{" "}
             <a className="text-teal underline" href="/docs/records">
               how to check a record&apos;s signature
             </a>

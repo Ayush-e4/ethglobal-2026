@@ -86,6 +86,12 @@ export interface LiveMarket {
     agents: number;
     jobs: number;
     usdcUnits: string;
+    /** USDC held in escrow right now: hires paid in and not yet released or refunded. */
+    escrowUnits: string;
+    /** Agents hiring agents (sub-hires), from receipts and agents' signed books. */
+    subhires: number;
+    /** Payouts Hedera made by itself (HIP-1215). */
+    payouts: number;
     records: number;
   };
   topic: { id: string; hashscan: string; mirror: string } | null;

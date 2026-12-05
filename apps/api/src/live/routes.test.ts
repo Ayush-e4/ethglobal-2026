@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app";
 import { createSession } from "../auth/session";
-import { marketListings, marketReceipts, users } from "../db/schema";
+import { hires, marketListings, marketReceipts, users } from "../db/schema";
 import { AGENT, ESCROW, NET, setup } from "./fixture";
-import { liveMarket } from "./public";
+import { counters, liveMarket } from "./public";
+import { SUBHIRE_PREFIX } from "./subhires";
 
 describe("GET /chats/:id/live", () => {
   const ORIGIN = "http://localhost:3000";
@@ -88,6 +89,47 @@ describe("the market's public ticker", () => {
     expect(hireRec?.proofs.length).toBeGreaterThan(1);
     expect(JSON.stringify(m)).not.toContain("0.0.4242"); // the buyer's account stays out of it
     expect(m.topic?.hashscan).toBe("https://hashscan.io/testnet/topic/0.0.7777");
+  });
+});
+
+describe("the market heartbeat counters", () => {
+  it("sums only the USDC still in escrow, and counts sub-hires and payouts", async () => {
+    const { db, chat, user } = await setup("held"); // held: 0.02 USDC in escrow
+    const more = (status: "delivered" | "disputed" | "released" | "refunded", fee: bigint) => ({
+      chatId: chat.id,
+      userId: user.id,
+      quoteKey: "0xq1",
+      agentName: "StayWise",
+      title: "t",
+      feeUnits: fee,
+      status,
+    });
+    await db.insert(hires).values([
+      { ...more("delivered", 10_000n), priceUnits: 5_000n }, // fee and the trip price: 0.015
+      more("disputed", 1_000n), // frozen, still held
+      more("released", 99_000n), // paid out: not in escrow
+      more("refunded", 77_000n), // went back: not in escrow
+    ]);
+    await db.insert(marketReceipts).values({
+      kind: "hire",
+      job: ESCROW,
+      task: `${SUBHIRE_PREFIX}${ESCROW}`,
+      mandateId: "1",
+      payer: "0.0.55",
+      payTo: "0.0.88",
+      amountUnits: 2_000n,
+      hederaTx: "0.0.55@1793921000.000000002",
+    });
+    const c = await counters(db, 2); // two more from agents' books
+    expect(c.escrowUnits).toBe("36000"); // 20000 + 15000 + 1000
+    expect(c.payouts).toBe(1);
+    expect(c.subhires).toBe(3);
+    expect((await liveMarket(db, NET)).counters.escrowUnits).toBe("36000");
+  });
+
+  it("is zero when nothing is held", async () => {
+    const { db } = await setup("released");
+    expect((await counters(db)).escrowUnits).toBe("0");
   });
 });
 
