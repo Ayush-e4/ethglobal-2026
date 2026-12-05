@@ -183,3 +183,31 @@ describe("sendMessage", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("the code interpreter's files card (not in the shared schema yet)", () => {
+  it("reads it, keeping only files on this app's own route", () => {
+    const card = {
+      type: "files",
+      files: [
+        { name: "chart.png", url: "/api/code-files/c1/chart.png", mediaType: "image/png" },
+        { name: "evil", url: "https://example.com/x.png" },
+        { url: "/api/code-files/c1/data%20set.csv" },
+      ],
+    };
+    expect(parseBlock(`data: ${JSON.stringify({ type: "card", card })}`)).toEqual({
+      type: "card",
+      card: {
+        type: "files",
+        files: [
+          { name: "chart.png", url: "/api/code-files/c1/chart.png", mediaType: "image/png" },
+          { name: "data set.csv", url: "/api/code-files/c1/data%20set.csv" },
+        ],
+      },
+    });
+  });
+
+  it("skips one with no usable file", () => {
+    const card = { type: "files", files: [{ name: "x", url: "javascript:alert(1)" }] };
+    expect(parseBlock(`data: ${JSON.stringify({ type: "card", card })}`)).toBeNull();
+  });
+});

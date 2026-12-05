@@ -1,8 +1,10 @@
 "use client";
 
 import type { Card } from "@app/shared";
+import type { AnyCard } from "@/lib/files-card";
 import { AgentsCard } from "./AgentsCard";
 import { AnswerCard } from "./AnswerCard";
+import { FilesCard } from "./FilesCard";
 import { HireCard } from "./HireCard";
 import { LimitCard } from "./LimitCard";
 import { QuotesCard } from "./QuotesCard";
@@ -18,8 +20,10 @@ export interface CardCtx {
 
 type Of<T extends Card["type"]> = Extract<Card, { type: T }>;
 
-export function CardView({ card, ctx }: { card: Card; ctx: CardCtx }) {
+export function CardView({ card, ctx }: { card: AnyCard; ctx: CardCtx }) {
   switch (card.type) {
+    case "files":
+      return <FilesCard card={card} />;
     case "agents":
       return <AgentsCard card={card} />;
     case "options":

@@ -1,10 +1,17 @@
 import { type ConciergeEvent, ConciergeEventSchema } from "@app/shared";
 import type { ChatFile, MemoryEvent, RunChatEvent } from "./brain";
 import { ApiError, noAnswer, SIGNED_OUT_EVENT, saying } from "./errors";
+import { type FilesCard, toFilesCard } from "./files-card";
 import type { Photo } from "./photos";
 
-/** Everything a reply can stream: the shared events, plus the brain's `memory` and `run`. */
-export type StreamEvent = ConciergeEvent | MemoryEvent | RunChatEvent;
+/** A card the shared schema doesn't know yet (the code interpreter's files). */
+export interface FilesCardEvent {
+  type: "card";
+  card: FilesCard;
+}
+
+/** Everything a reply can stream: the shared events, the brain's `memory` and `run`, files. */
+export type StreamEvent = ConciergeEvent | MemoryEvent | RunChatEvent | FilesCardEvent;
 
 /** One SSE message: the event, and its place in the turn's log (`id: <seq>`), when it has one. */
 export interface Frame {
@@ -15,10 +22,14 @@ export interface Frame {
 const MEMORY_OPS = ["add", "update", "supersede", "delete", "restore"];
 const RUN_STATUSES = ["queued", "running", "awaiting_approval", "succeeded", "failed", "cancelled"];
 
-/** The brain's own events, checked by hand (the shared schema doesn't know them yet). */
-function brainEvent(e: unknown): MemoryEvent | RunChatEvent | null {
+/** Events the shared schema doesn't know (yet), checked by hand. */
+function brainEvent(e: unknown): MemoryEvent | RunChatEvent | FilesCardEvent | null {
   if (!e || typeof e !== "object") return null;
   const o = e as Record<string, unknown>;
+  if (o.type === "card") {
+    const card = toFilesCard(o.card);
+    return card ? { type: "card", card } : null;
+  }
   const str = (v: unknown) => (typeof v === "string" ? v : null);
   if (o.type === "memory" && MEMORY_OPS.includes(String(o.op)) && str(o.id) && str(o.content))
     return o as unknown as MemoryEvent;
