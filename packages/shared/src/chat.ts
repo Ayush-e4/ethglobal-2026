@@ -172,6 +172,30 @@ export const FilesCardSchema = z.object({
   expiresAt: z.string().optional(), // ISO: about when the links stop working
 });
 
+/**
+ * What a browsing agent saw (docs/browser.md): a few of its steps' screenshots, each read through
+ * the owner-only API proxy (`/api/chats/:id/hires/:hireId/shots/:n`, `n` the step), with the
+ * step's short label. The agent keeps them for a while (an hour by default); then the link is 410.
+ */
+export const ScreenshotsCardSchema = z.object({
+  type: z.literal("screenshots"),
+  hireId: z.string(),
+  agentName: z.string(),
+  items: z
+    .array(
+      z.object({
+        n: z.number().int().positive(),
+        url: z
+          .string()
+          .regex(/^\/api\/chats\/[0-9a-f-]{36}\/hires\/[0-9a-f-]{36}\/shots\/\d{1,6}$/),
+        caption: z.string().max(120),
+        at: z.string(), // ISO: when it was taken
+      }),
+    )
+    .min(1)
+    .max(4),
+});
+
 export const CardSchema = z.discriminatedUnion("type", [
   AgentsCardSchema,
   OptionsCardSchema,
@@ -183,6 +207,7 @@ export const CardSchema = z.discriminatedUnion("type", [
   PhotosCardSchema,
   AnswerCardSchema,
   FilesCardSchema,
+  ScreenshotsCardSchema,
 ]);
 export type Card = z.infer<typeof CardSchema>;
 

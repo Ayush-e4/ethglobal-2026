@@ -43,5 +43,7 @@ export function cardNote(card: Card): string {
       return `[files made by running code, shown as download links that expire about 20 minutes after the code last ran: ${card.files.map((f) => f.name).join(", ")}]`;
     case "photos":
       return `[the user sent ${card.thumbs.length} photo${card.thumbs.length === 1 ? "" : "s"} with this message: what your reply said about them is what you know of them now]`;
+    case "screenshots":
+      return `[${card.agentName}'s screenshots of the pages it worked on, shown to the user (you can't see them): ${card.items.map((i) => i.caption).join("; ")}]`;
   }
 }
