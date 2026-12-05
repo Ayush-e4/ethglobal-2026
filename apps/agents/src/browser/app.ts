@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import type { MandateClient } from "@app/mandates";
 import { approveStepMessage } from "@app/shared";
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { streamSSE } from "hono/streaming";
 import { type Hex, type LocalAccount, recoverMessageAddress } from "viem";
 import { z } from "zod";
 import { guard } from "../guard";
+import { publicStatus, readAllowed } from "../jobs/read-token";
 import { paidJobRoutes } from "../jobs/routes";
 import type { PaidJob } from "../jobs/types";
 import type { JobWorker } from "../jobs/worker";
@@ -23,7 +24,8 @@ const Id = /^0x[0-9a-fA-F]{64}$/;
  * Browse's API. GET /quote is free; the paid routes (book, follow, cancel, report) are every
  * agent's. On top: the buyer watches the job (GET /jobs/:id/steps, JSON or a live stream, and
  * each step's small screenshot), reads its result, and answers its questions (POST
- * /jobs/:id/approvals/:approvalId, signed by the buyer, as for cancelling).
+ * /jobs/:id/approvals/:approvalId, signed by the buyer, as for cancelling). The watching and the
+ * result are private to the buyer: they need the read token /book returned (see docs/browser.md).
  */
 export function browseApp(d: {
   config: BrowseConfig;
@@ -52,7 +54,26 @@ export function browseApp(d: {
     return c.json({ offers: [toOffer(made.quote, d.config.limits)] });
   });
 
-  paidJobRoutes(app, { ...d, payee: d.agent.address, what: "Do the browsing task." });
+  const readGate: MiddlewareHandler = async (c, next) => {
+    const job = d.jobs.get(c.req.param("id") ?? "");
+    if (!job) return c.json({ error: "not_found" }, 404);
+    if (!readAllowed(job, c.req.header("authorization")))
+      return c.json({ error: "read_token_required", ...publicStatus(job) }, 401);
+    await next();
+  };
+
+  paidJobRoutes(app, {
+    ...d,
+    payee: d.agent.address,
+    what: "Do the browsing task.",
+    privateReads: true,
+  });
+
+  // What Browse saw and found is the buyer's: its steps, screenshots and answer need the read
+  // token /book returned. Anyone else gets how the job stands, never a page, a picture or the answer.
+  app.use("/jobs/:id/steps", readGate);
+  app.use("/jobs/:id/steps/*", readGate);
+  app.use("/jobs/:id/result", readGate);
 
   // Watch it: the steps so far (JSON), or, asked for a stream, each one as it happens (SSE).
   app.get("/jobs/:id/steps", (c) => {
