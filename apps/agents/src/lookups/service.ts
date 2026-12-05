@@ -1,4 +1,4 @@
-import { arkivReader, ListingSchema, SafeArkivWriter } from "@app/arkiv";
+import { marketClient } from "@app/records";
 import { parseUsdc } from "@app/shared";
 import { Hono } from "hono";
 import { privateKeyToAccount } from "viem/accounts";
@@ -7,31 +7,21 @@ import { lookupRoutes } from "../jobs/lookup-routes";
 import { keepListed } from "../listing";
 import { BANKCHECK_FORM, ifscAnswer, type loadBankCheckConfig } from "./bankcheck";
 
-/** Wires Bank Check up: listed on Arkiv as a lookup agent, its ERC-8004 identity, GET /answer. */
+/** Wires Bank Check up: listed on the market as a lookup agent, its ERC-8004 identity, GET /answer. */
 export async function startBankCheck(config: ReturnType<typeof loadBankCheckConfig>) {
   const agent = privateKeyToAccount(config.key);
-  const arkiv = new SafeArkivWriter(config.key);
-  const listing = ListingSchema.parse({
-    agent: agent.address,
+  void keepListed(marketClient({ url: config.marketUrl, account: agent }), {
+    name: config.name,
     skill: config.skill,
     title: config.title,
+    description: config.description,
+    endpoint: config.publicUrl,
+    hederaAccount: config.accountId,
     feeUnits: parseUsdc(config.feeUsd.replace("$", "")).toString(),
-    input: BANKCHECK_FORM,
+    form: BANKCHECK_FORM,
     service: config.service,
     kind: "lookup",
   });
-  await keepListed(
-    { arkiv, reader: arkivReader() },
-    {
-      agent: agent.address,
-      name: config.name,
-      skill: config.skill,
-      description: config.description,
-      endpoint: config.publicUrl,
-      hederaAccount: config.accountId,
-    },
-    listing,
-  );
   const app = new Hono();
   app.get("/health", (c) => c.json({ ok: true, agent: agent.address }));
   lookupRoutes(app, {

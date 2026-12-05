@@ -6,7 +6,7 @@ import { z } from "zod";
  */
 const units = z.string().regex(/^\d+$/); // USDC base units (6 decimals)
 
-/** Agents from the market (Arkiv) that can do what the user asked. */
+/** Agents from the market that can do what the user asked. */
 export const AgentsCardSchema = z.object({
   type: z.literal("agents"),
   skill: z.string(),
@@ -17,12 +17,12 @@ export const AgentsCardSchema = z.object({
       title: z.string(),
       description: z.string(),
       priceUnits: units,
-      agent: z.string(), // EVM address that signs its Arkiv records
+      agent: z.string(), // EVM address: the key that signs its listing, offers and deliveries
       endpoint: z.string(),
       model: z.string().optional(), // how it does the job, e.g. "Book and keep watching"
-      delivered: z.number().optional(), // jobs it completed recently (its Arkiv records)
-      disputes: z.number().optional(), // of those, how many a buyer reported (on Arkiv, by us)
-      rating: z.object({ average: z.number(), count: z.number().int() }).optional(), // verified people
+      delivered: z.number().optional(), // paid jobs it delivered (its own signed records)
+      disputes: z.number().optional(), // of those, how many a buyer reported (on the public record)
+      rating: z.object({ average: z.number(), count: z.number().int() }).optional(), // from paid hires
       kind: z.enum(["booking", "lookup"]).optional(), // a lookup's fee is per lookup
     }),
   ),
@@ -45,7 +45,7 @@ export const QuotesCardSchema = z.object({
   reason: z.string(), // why the first one is the default pick
   quotes: z.array(
     z.object({
-      key: z.string(), // the quote's Arkiv entity
+      key: z.string(), // the agent's quote id (the offer it signed)
       title: z.string(),
       note: z.string(),
       feeUnits: units, // the agent's fee

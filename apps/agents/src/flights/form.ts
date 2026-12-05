@@ -1,6 +1,6 @@
 import type { Form } from "@app/shared";
 
-/** What the flight agent needs to quote a flight. Published in its Arkiv listing; checked on /quote. */
+/** What the flight agent needs to quote a flight. Published in its signed listing; checked on /quote. */
 export const FLIGHT_FORM: Form = {
   type: "object",
   properties: {

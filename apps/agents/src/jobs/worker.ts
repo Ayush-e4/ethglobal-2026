@@ -1,5 +1,5 @@
-import { recordDelivery, type SafeArkivWriter } from "@app/arkiv";
 import type { MandateClient } from "@app/mandates";
+import type { DeliveryRecord, MarketClient } from "@app/records";
 import { cancelBookingMessage } from "@app/shared";
 import { type Hex, keccak256, type LocalAccount, recoverMessageAddress, toHex } from "viem";
 import type { JsonStore } from "../store";
@@ -9,8 +9,8 @@ import type { PaidJob, QuoteBase, Supplier, WatchBase } from "./types";
 /**
  * Does any agent's paid jobs: waits out each undo window, checks the money is still held (the
  * buyer may have cancelled), books it with the supplier (a hotel, an airline), then marks it
- * delivered on-chain (the registry schedules the payout) and on Arkiv. If the booking fails, it
- * refunds. Jobs live in a file, so a restart picks them up again; a booking whose outcome is
+ * delivered on-chain (the registry schedules the payout) and tells the market, signed with its
+ * key (its record of how it did). If the booking fails, it refunds. Jobs live in a file, so a restart picks them up again; a booking whose outcome is
  * unknown is flagged, never booked twice.
  */
 const RETRY_MS = 20_000; // then 40 s, 60 s…
@@ -23,7 +23,7 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
       agent: LocalAccount;
       supplier: Supplier<Q>;
       cards?: CardIssuer; // pays the hotel or airline with a one-time card, from the escrowed price
-      arkiv: SafeArkivWriter;
+      market: Pick<MarketClient, "delivery">; // where its signed deliveries go
       jobs: JsonStore<PaidJob<W>>;
       quotes: JsonStore<Q>;
       watchFor?: (quote: Q) => W | undefined; // what a watching agent keeps doing afterwards
@@ -135,7 +135,7 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
     await this.delivered(job, bookingId, r.transactionHash);
   }
 
-  /** Delivered on Hedera: the job says so, a watching agent starts watching, Arkiv records it. */
+  /** Delivered on Hedera: the job says so, a watching agent starts watching, the market hears. */
   private async delivered(job: PaidJob<W>, bookingId: string, tx: Hex | null) {
     const quote = this.d.quotes.get(job.quoteKey);
     const watch = quote && this.d.watchFor?.(quote);
@@ -144,13 +144,14 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
       ...(tx ? { deliveredTx: tx } : {}),
       ...(watch ? { watch } : {}), // a watching agent's work goes on
     });
-    await recordDelivery(this.d.arkiv, {
-      task: job.task,
-      agent: this.d.arkiv.address,
-      quote: job.quoteKey,
-      status: "delivered",
-      resultHash: keccak256(toHex(bookingId)),
-    }).catch((e) => console.error(`arkiv delivery for ${job.escrowId}: ${e}`));
+    this.tellMarket(job, { status: "delivered", resultHash: keccak256(toHex(bookingId)) });
+  }
+
+  /** Its own signed record of the job, for the market (best effort: never holds the job up). */
+  private tellMarket(job: PaidJob<W>, r: Pick<DeliveryRecord, "status" | "resultHash">) {
+    void this.d.market
+      .delivery({ job: job.escrowId, task: job.task, quote: job.quoteKey, ...r })
+      .catch((e) => console.error(`market ${r.status} record for ${job.escrowId}: ${e}`));
   }
 
   /**
@@ -235,11 +236,6 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
       note,
       ...(job.card ? { card: { ...job.card, status: "voided" as const } } : {}),
     });
-    await recordDelivery(this.d.arkiv, {
-      task: job.task,
-      agent: this.d.arkiv.address,
-      quote: job.quoteKey,
-      status: "refunded",
-    }).catch((e) => console.error(`arkiv refund record for ${job.escrowId}: ${e}`));
+    this.tellMarket(job, { status: "refunded" });
   }
 }

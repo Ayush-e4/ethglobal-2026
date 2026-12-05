@@ -1,6 +1,6 @@
 import type { Form } from "@app/shared";
 
-/** What a hotel agent needs to quote a stay (agents with a skill share its form). Published in its Arkiv listing; checked on /quote. */
+/** What a hotel agent needs to quote a stay (agents with a skill share its form). Published in its signed listing; checked on /quote. */
 export const HOTEL_FORM: Form = {
   type: "object",
   properties: {

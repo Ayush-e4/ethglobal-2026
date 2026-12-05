@@ -40,6 +40,7 @@ export function loadBankCheckConfig(env: Record<string, string | undefined> = pr
       BANKCHECK_PORT: z.coerce.number().default(BANKCHECK.port),
       BANKCHECK_URL: z.url().optional(),
       FACILITATOR_URL: z.url().default("http://localhost:8790"),
+      MARKET_URL: z.url().default("http://localhost:8787"), // Shikigami's API: where it lists itself
     })
     .parse(env);
   return {
@@ -50,6 +51,7 @@ export function loadBankCheckConfig(env: Record<string, string | undefined> = pr
     port: e.BANKCHECK_PORT,
     publicUrl: e.BANKCHECK_URL ?? `http://localhost:${e.BANKCHECK_PORT}`,
     facilitatorUrl: e.FACILITATOR_URL,
+    marketUrl: e.MARKET_URL,
     dataDir: resolve(import.meta.dirname, "../../.data"),
   };
 }

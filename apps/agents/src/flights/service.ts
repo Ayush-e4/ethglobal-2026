@@ -1,6 +1,5 @@
-import { arkivReader, ListingSchema, SafeArkivWriter } from "@app/arkiv";
-
 import { MandateClient, registryAddress } from "@app/mandates";
+import { marketClient } from "@app/records";
 import { parseUsdc } from "@app/shared";
 import { DuffelClient } from "@app/travel";
 import { privateKeyToAccount } from "viem/accounts";
@@ -15,10 +14,10 @@ import { FLIGHT_FORM } from "./form";
 import { flightSupplier } from "./supplier";
 import type { FlightJob, FlightQuote } from "./types";
 
-/** Wires SkyHop up: listed on Arkiv (again only when its listing changed), jobs resumed. */
+/** Wires SkyHop up: its signed listing sent to the market (in the background), jobs resumed. */
 export async function startFlightAgent(config: FlightAgentConfig) {
   const agent = privateKeyToAccount(config.key);
-  const arkiv = new SafeArkivWriter(config.key);
+  const market = marketClient({ url: config.marketUrl, account: agent });
   const registry = new MandateClient(registryAddress());
   const duffel = new DuffelClient(config.duffelToken);
   const quotes = new JsonStore<FlightQuote>(`${config.dataDir}/${config.id}-quotes.json`);
@@ -26,39 +25,29 @@ export async function startFlightAgent(config: FlightAgentConfig) {
   const worker = new JobWorker<FlightQuote>({
     registry,
     agent,
-    arkiv,
+    market,
     jobs,
     quotes,
     supplier: flightSupplier(duffel),
     cards: cardIssuer(config.cardsUrl, agent),
   });
 
-  const reader = arkivReader();
-  const listing = ListingSchema.parse({
-    agent: agent.address,
+  void keepListed(market, {
+    name: config.name,
     skill: "flights",
     title: config.title,
+    description: config.description,
+    endpoint: config.publicUrl,
+    hederaAccount: config.accountId,
     feeUnits: parseUsdc(config.feeUsd.replace("$", "")).toString(),
-    input: FLIGHT_FORM,
+    form: FLIGHT_FORM,
     service: config.service,
     guest: ["bornOn", "gender"], // an airline needs them; nobody else gets them
   });
-  await keepListed(
-    { arkiv, reader },
-    {
-      agent: agent.address,
-      name: config.name,
-      skill: "flights",
-      description: config.description,
-      endpoint: config.publicUrl,
-      hederaAccount: config.accountId,
-    },
-    listing,
-  );
   worker.resume();
   const identity = agentIdentity({ ...config, agent });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
-  const app = flightAgentApp({ config, registry, duffel, arkiv, quotes, jobs, worker });
+  const app = flightAgentApp({ config, registry, duffel, agent, quotes, jobs, worker });
   identity.routes(app);
   return { app, agent };
 }

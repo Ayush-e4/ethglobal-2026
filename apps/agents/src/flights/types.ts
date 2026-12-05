@@ -2,9 +2,10 @@ import type { FlightLeg } from "@app/travel";
 import type { Hex } from "viem";
 import type { PaidJob } from "../jobs/types";
 
-/** A flight offered: the Duffel offer it's built on, and its Arkiv record. */
+/** A flight offered: the Duffel offer it's built on, and the agent's signature on its terms. */
 export interface FlightQuote {
-  key: Hex; // the Arkiv quote entity
+  key: Hex; // our id for it (random)
+  sig?: Hex; // our key's signature on the offer's terms, for this task (@app/records)
   task: string;
   offerId: string;
   airline: string;

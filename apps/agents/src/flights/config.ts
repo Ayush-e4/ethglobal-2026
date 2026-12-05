@@ -20,7 +20,7 @@ export const SKYHOP = {
 
 export type FlightAgentConfig = ReturnType<typeof loadFlightAgentConfig>;
 
-/** SkyHop's settings: its own key (Hedera account alias + Arkiv writer), Duffel test mode. */
+/** SkyHop's settings: its own key (Hedera account alias, signs its market records), Duffel test mode. */
 export function loadFlightAgentConfig(env: Record<string, string | undefined> = process.env) {
   const setup = "run pnpm --filter @app/agents agents-setup";
   const parsed = z
@@ -35,6 +35,7 @@ export function loadFlightAgentConfig(env: Record<string, string | undefined> = 
       MANDATE_REGISTRY_ID: z.string().regex(/^0\.0\.\d+$/),
       FACILITATOR_URL: z.url().default("http://localhost:8790"),
       CARDS_URL: z.url().default("http://localhost:8787"), // Shikigami's (mock) card issuer
+      MARKET_URL: z.url().default("http://localhost:8787"), // Shikigami's API: where it lists itself
     })
     .safeParse(env);
   if (!parsed.success) {
@@ -51,6 +52,7 @@ export function loadFlightAgentConfig(env: Record<string, string | undefined> = 
     registryId: e.MANDATE_REGISTRY_ID,
     facilitatorUrl: e.FACILITATOR_URL,
     cardsUrl: e.CARDS_URL,
+    marketUrl: e.MARKET_URL,
     port: e.SKYHOP_PORT,
     publicUrl: e.SKYHOP_URL ?? `http://localhost:${e.SKYHOP_PORT}`,
     dataDir: resolve(import.meta.dirname, "../../.data"),

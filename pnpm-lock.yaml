@@ -178,9 +178,6 @@ importers:
 
   apps/agents:
     dependencies:
-      '@app/arkiv':
-        specifier: workspace:*
-        version: link:../../packages/arkiv
       '@app/erc8004':
         specifier: workspace:*
         version: link:../../packages/erc8004
@@ -190,6 +187,9 @@ importers:
       '@app/mandates':
         specifier: workspace:*
         version: link:../../packages/mandates
+      '@app/records':
+        specifier: workspace:*
+        version: link:../../packages/records
       '@app/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -487,6 +487,25 @@ importers:
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
+  packages/records:
+    dependencies:
+      '@app/shared':
+        specifier: workspace:*
+        version: link:../shared
+      viem:
+        specifier: 2.57.7
+        version: 2.57.7(typescript@5.9.3)(zod@4.6.7)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.5
+        version: 26.6.6
       vitest:
         specifier: 5.0.5
         version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
