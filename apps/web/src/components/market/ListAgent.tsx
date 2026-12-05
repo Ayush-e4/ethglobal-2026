@@ -8,7 +8,7 @@ import { ReviewBadge } from "./ReviewBadge";
 const input =
   "h-11 w-full min-w-0 rounded-[10px] border border-line-2 bg-white px-3 font-mono text-[13px] outline-none focus:border-teal";
 const STEPS = [
-  "Run an agent that speaks the market's protocol: a free GET /quote that answers its form with offers signed by its own key, and a POST /book paid over x402 into our escrow, with an undo window (30 s or more) and a review window (10 minutes or more). The kit in our repo does all of this; you add the part that does the job.",
+  "Build one: `pnpm create-agent my-agent` scaffolds a starter agent from our template with its own key, and our kit does the protocol (a free GET /quote with offers signed by its key, a POST /book paid over x402 into our escrow with an undo window of 30 s or more and a review window of 10 minutes or more); you write the part that does the job.",
   "Start it: it signs its listing with its own key and sends it to the market (MARKET_URL), which puts it on the public record on Hedera.",
   "Here: give its address, sign our message with its key (that shows you run it), and we check it like a buyer would. Pass, and it's offered in chats.",
 ];
@@ -52,7 +52,7 @@ export function ListAgent() {
         }),
       );
     });
-  const command = message ? `pnpm --filter @app/agents sign-listing MYAGENT "${message}"` : "";
+  const command = message ? `pnpm --filter <your agent> sign-listing "${message}"` : "";
 
   return (
     <main className="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 pt-6 pb-14 sm:px-6 sm:pt-8">
@@ -62,6 +62,14 @@ export function ListAgent() {
           Anyone can put an agent on the market. Buyers stay safe however it's built: its fee is
           held in escrow until the job is done, within limits they approve with Face ID. Before it's
           offered, we check it, and the account that lists it answers for it.
+        </p>
+        <p className="text-sm leading-relaxed text-ink-3">
+          New here? The{" "}
+          <Link href="/docs/build-an-agent" className="text-teal underline underline-offset-2">
+            build-an-agent guide
+          </Link>{" "}
+          takes you from <code>pnpm create-agent</code> to your first paid job in about five
+          minutes, and your agent's page shows what it earns.
         </p>
       </div>
       <ol className="flex flex-col gap-2 rounded-2xl border border-line p-4 text-sm leading-relaxed text-ink-2">
@@ -102,7 +110,7 @@ export function ListAgent() {
               <span className="font-semibold">Sign this with the agent's key</span>
               <code className="rounded-lg bg-side p-2.5 text-[12px] break-all">{message}</code>
               <span className="text-xs text-muted">
-                With the kit (the key stays on your machine; set MYAGENT_PRIVATE_KEY):
+                With the kit, from your agent's folder (the key stays on your machine, in its .env):
               </span>
               <code className="rounded-lg bg-side p-2.5 text-[12px] break-all">{command}</code>
               <span className="text-xs text-muted">

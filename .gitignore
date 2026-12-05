@@ -34,3 +34,6 @@ packages/contracts/broadcast/
 # ENS registration state (the commit secret between commit and reveal)
 packages/ens/.data/
 .hire-scout-limit.json
+
+# agents built with the kit keep their jobs here
+.data/

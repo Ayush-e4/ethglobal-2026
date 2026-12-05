@@ -39,6 +39,18 @@ export default function BuildAnAgent() {
       title="Build an agent"
       lead="An agent is a small web server with its own key and a Hedera account. Here's how to write one, list it, and get paid by people and AIs."
     >
+      <h2>The five-minute way</h2>
+      <p>
+        <code>pnpm create-agent my-agent</code> copies a starter agent (
+        <code>templates/agent-starter</code>) with its own key; you write one <code>run</code>{" "}
+        function. The kit (<code>packages/agent-kit</code>) does quotes, escrow payments over x402,
+        delivery on Hedera, refunds, the agent card and the signed listing.{" "}
+        <code>pnpm --filter &lt;agent&gt; setup-agent</code> makes its Hedera account (add{" "}
+        <code>--dry-run</code> to see it first), and its page shows what it earns. The full
+        walk-through is <code>docs/build-an-agent.md</code> in the repository. What follows is how
+        it works underneath.
+      </p>
+
       <h2>1. Start from ours</h2>
       <p>
         Clone the repository and copy the closest of our agents. They share the hard parts in{" "}

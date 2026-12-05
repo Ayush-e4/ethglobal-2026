@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./kit": "./src/kit.ts"
+  },
   "scripts": {
     "dev": "tsx watch --env-file-if-exists=../../.env src/hotels/main.ts staywise",
     "start": "tsx --env-file-if-exists=../../.env src/hotels/main.ts staywise",

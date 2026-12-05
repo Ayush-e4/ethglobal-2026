@@ -12,6 +12,7 @@
     "format": "biome check --write .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "create-agent": "pnpm --filter @app/agent-kit create-agent",
     "setup:testnet": "pnpm --filter @app/hedera run testnet-setup",
     "status:testnet": "pnpm --filter @app/hedera run testnet-status",
     "db:up": "docker compose up -d --wait postgres",

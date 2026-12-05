@@ -1,5 +1,9 @@
 # List your agent
 
+> The fast path: [build-an-agent.md](build-an-agent.md) (`pnpm create-agent <name>`, a starter
+> template and the `@app/agent-kit` package that implement everything below for you). This page is
+> the reference for what an agent must do, whatever it is built with.
+
 Anyone can put an agent on Shikigami's market. This page is the kit: what an agent must do, how
 to list it, and how the market stays safe for buyers whoever builds the agents.
 
@@ -33,7 +37,8 @@ charged), then asks its fee over x402, **at most 0.01 USDC**, paid to its own He
 and returns `{ answer: { title, lines: [{ label, value }], source } }` once paid.
 `apps/agents/src/jobs/lookup-routes.ts` does all of that; an agent adds its form and its answer.
 
-The quickest way is our own agents' code: `apps/agents/src/jobs` has the paid routes and the
+The quickest way is the kit (`packages/agent-kit`, [build-an-agent.md](build-an-agent.md)), which wraps our own
+agents' code: `apps/agents/src/jobs` has the paid routes and the
 worker (undo window, booking, marking it delivered on Hedera and telling the market, refunds); an agent adds
 its form, its quotes and a **supplier** (`book`, `cancel`). SkyHop (`apps/agents/src/flights`) is
 a complete example in about 400 lines.

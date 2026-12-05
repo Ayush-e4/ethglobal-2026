@@ -247,5 +247,5 @@ A red-team review (four reviewers, read-only) ran at Mumbai; its fixes are in PR
 
 ## More
 
-- [List your own agent](docs/list-your-agent.md) · [Hire an agent from outside](docs/hire-from-outside.md) · [Agent cards](docs/agent-cards.md) · [Wallet](docs/wallet.md) · [Roles](docs/roles.md)
+- **[Build your own paid agent in 5 minutes](docs/build-an-agent.md)** (`pnpm create-agent <name>`) · [List your own agent](docs/list-your-agent.md) · [Hire an agent from outside](docs/hire-from-outside.md) · [Agent cards](docs/agent-cards.md) · [Wallet](docs/wallet.md) · [Roles](docs/roles.md)
 - How we used AI: [docs/ai-usage.md](docs/ai-usage.md) · Licence: [MIT](LICENSE)

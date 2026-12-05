@@ -31,6 +31,7 @@ import { approvalEvents } from "./live/approvals";
 import { marketLiveRoutes } from "./live/public-routes";
 import { liveRoutes } from "./live/routes";
 import { booksSubHires, scoutSubHires } from "./live/scout-books";
+import { earningsRoutes } from "./market/earnings-routes";
 import type { Erc8004Market } from "./market/identity";
 import { jobRoutes } from "./market/job-routes";
 import { ratingRoutes } from "./market/rating-routes";
@@ -121,6 +122,7 @@ export function createApp(o: AppOptions) {
   app.route("/", statsRoutes(db)); // public counts for the landing page
   // The live view: one event stream per chat (the owner's), and the market's public ticker.
   const net = pub ? { network: pub.topic.network, topicId: pub.topic.topicId } : undefined;
+  if (o.market) app.route("/", earningsRoutes(db, { net, registry: hiring?.registryAddress }));
   app.route(
     "/",
     liveRoutes(db, {
