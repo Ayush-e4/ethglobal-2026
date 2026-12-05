@@ -69,3 +69,21 @@ export const erc8004Proof = (agentId: string): LiveProof => ({
   label: `ERC-8004 identity #${agentId}`,
   url: hashscanToken(agentId),
 });
+
+/** One line of an agent's own books on its HCS topic: where it is on HashScan, and the raw message. */
+export function booksProofs(
+  n: Net,
+  topicId: string,
+  seq: number,
+  timestamp: string,
+  what = "Scout's books",
+): LiveProof[] {
+  return [
+    { kind: "topic", label: `${what} #${seq}`, url: `${hashscan(n)}/transaction/${timestamp}` },
+    {
+      kind: "mirror",
+      label: "Raw message",
+      url: `${mirror(n)}/api/v1/topics/${topicId}/messages/${seq}`,
+    },
+  ];
+}

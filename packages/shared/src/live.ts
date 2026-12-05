@@ -38,6 +38,7 @@ export type LiveKind =
   | "rating" // the person rated the agent
   | "lookup" // a paid question to a lookup agent
   | "subhire" // an agent hired another agent
+  | "approval" // an agent asked for the person's OK before an irreversible step
   | "run"; // a background task moved on
 
 /** done: happened. now: happening (a window open). next: still to come. bad: went wrong. */

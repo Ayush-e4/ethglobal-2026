@@ -30,6 +30,7 @@ const RANK: LiveKind[] = [
   "undo_window",
   "undone",
   "subhire",
+  "approval",
   "delivered",
   "review_window",
   "payout_scheduled",

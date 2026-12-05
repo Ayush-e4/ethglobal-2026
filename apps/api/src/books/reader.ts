@@ -88,20 +88,34 @@ export function booksReader(d: {
   }
 
   let last: Awaited<ReturnType<typeof load>> | null = null;
+  /** The newest read, kept briefly; if the mirror node is down, the last good one stands. */
+  async function fresh() {
+    if (!cache || Date.now() - cache.at > (d.ttlMs ?? 15_000)) {
+      try {
+        last = await load();
+        cache = { at: last.at, byAgent: last.byAgent };
+      } catch (e) {
+        if (!cache) throw e; // nothing to show: say so; otherwise the last good read stands
+      }
+    }
+    return cache;
+  }
+  const withTotals = (r: BooksRead): BooksRead => ({
+    ...r,
+    messages: last?.all ?? r.messages,
+    rejected: last?.rejected ?? 0,
+  });
   return {
     topicId: d.topicId,
     /** The agent's books, or null if nothing of its is on the topic. Cached briefly. */
     async read(agent: string): Promise<BooksRead | null> {
-      if (!cache || Date.now() - cache.at > (d.ttlMs ?? 15_000)) {
-        try {
-          last = await load();
-          cache = { at: last.at, byAgent: last.byAgent };
-        } catch (e) {
-          if (!cache) throw e; // nothing to show: say so; otherwise the last good read stands
-        }
-      }
-      const r = cache?.byAgent.get(agent.toLowerCase());
-      return r ? { ...r, messages: last?.all ?? r.messages, rejected: last?.rejected ?? 0 } : null;
+      const r = (await fresh())?.byAgent.get(agent.toLowerCase());
+      return r ? withTotals(r) : null;
+    },
+    /** Every agent that keeps books on this topic, by lowercase address. */
+    async all(): Promise<Map<string, BooksRead>> {
+      const byAgent = (await fresh())?.byAgent ?? new Map<string, BooksRead>();
+      return new Map([...byAgent].map(([a, r]) => [a, withTotals(r)]));
     },
   };
 }

@@ -22,12 +22,15 @@ import { dealRoutes } from "./deals/routes";
 import type { DealService } from "./deals/service";
 import type { Email, TryEmail } from "./email/resend";
 import type { EnsService } from "./ens/service";
+import { approvalRoutes } from "./hiring/approval-routes";
 import { limitRoutes } from "./hiring/limit-routes";
 import { hireRoutes } from "./hiring/routes";
 import type { HiringService } from "./hiring/service";
 import { inPersonRoutes } from "./inperson/routes";
+import { approvalEvents } from "./live/approvals";
 import { marketLiveRoutes } from "./live/public-routes";
 import { liveRoutes } from "./live/routes";
+import { booksSubHires, scoutSubHires } from "./live/scout-books";
 import type { Erc8004Market } from "./market/identity";
 import { ratingRoutes } from "./market/rating-routes";
 import type { HireRatings } from "./market/ratings";
@@ -102,6 +105,7 @@ export function createApp(o: AppOptions) {
   app.route("/", chatRoutes(db, concierge, o.replyReady, o.replyReadyAfterMs, o.mirrorReply));
   if (o.brain) app.route("/", brainRoutes(db, o.brain));
   if (hiring) app.route("/", hireRoutes(db, hiring, o.demoToken));
+  if (hiring?.approvals) app.route("/", approvalRoutes(db, hiring.approvals));
   if (hiring) app.route("/", tripRoutes(db, hiring, o.market?.pub));
   if (o.market) app.route("/", marketRoutes(db, o.market));
   if (o.books) app.route("/", booksRoutes(o.books));
@@ -111,8 +115,24 @@ export function createApp(o: AppOptions) {
   app.route("/", statsRoutes(db)); // public counts for the landing page
   // The live view: one event stream per chat (the owner's), and the market's public ticker.
   const net = pub ? { network: pub.topic.network, topicId: pub.topic.topicId } : undefined;
-  app.route("/", liveRoutes(db, { net, registry: hiring?.registryAddress }));
-  app.route("/", marketLiveRoutes(db, net, { registry: hiring?.registryAddress }));
+  app.route(
+    "/",
+    liveRoutes(db, {
+      net,
+      registry: hiring?.registryAddress,
+      extra: [
+        ...(hiring?.approvals ? [approvalEvents(hiring.approvals)] : []),
+        ...(o.books ? [scoutSubHires(o.books.reader)] : []), // sub-hires, from the agent's own books
+      ],
+    }),
+  );
+  app.route(
+    "/",
+    marketLiveRoutes(db, net, {
+      registry: hiring?.registryAddress,
+      extra: o.books ? [booksSubHires(o.books.reader)] : [],
+    }),
+  );
   if (o.deals) app.route("/", dealRoutes(db, o.deals));
   if (o.cards) app.route("/", o.cards.routes);
   if (o.email) app.route("/", emailRoutes(db, o.email));
