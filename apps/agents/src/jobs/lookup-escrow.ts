@@ -1,4 +1,5 @@
 import type { MandateClient } from "@app/mandates";
+import type { MarketClient } from "@app/records";
 import { answerHash } from "@app/x402";
 import type { Hex, LocalAccount } from "viem";
 import type { JsonStore } from "../store";
@@ -24,6 +25,9 @@ export interface EscrowedLookup {
   note?: string;
 }
 
+/** A lookup has no quote (its fee is in its listing): the zero hash stands in for it. */
+export const LOOKUP_QUOTE: Hex = `0x${"00".repeat(32)}`;
+
 const RETRY_MS = 3_000; // then 6 s, 9 s…
 const MAX_RETRIES = 8;
 
@@ -41,6 +45,10 @@ export class EscrowedLookups {
       agent: LocalAccount; // the escrow's payee: only it can mark delivered or refund
       jobs: JsonStore<EscrowedLookup>;
       feeUnits: bigint;
+      // Where its signed delivery records go, and the task they name (its skill). Without one,
+      // nothing is filed: the answer and the Hedera delivery do not depend on it.
+      market?: Pick<MarketClient, "delivery">;
+      task?: string;
       retryMs?: number;
     },
   ) {}
@@ -101,6 +109,20 @@ export class EscrowedLookups {
     if (escrow.state !== "held") return void this.save(escrowId, { status: "delivered" });
     const r = await this.d.registry.markDelivered(this.d.agent, escrowId, job.answerHash);
     this.save(escrowId, { status: "delivered", deliveredTx: r.transactionHash });
+    this.tellMarket(escrowId, job.answerHash);
+  }
+
+  /**
+   * Its own signed record of the delivery, as a booking agent files one, so a lookup agent's
+   * record is made of verifiable deliveries too (the market checks the escrow on Hedera: paid to
+   * us, marked delivered with this hash). Best effort: never holds the answer up.
+   */
+  private tellMarket(escrowId: Hex, resultHash: Hex) {
+    const { market, task } = this.d;
+    if (!market || !task) return;
+    void market
+      .delivery({ job: escrowId, task, quote: LOOKUP_QUOTE, status: "delivered", resultHash })
+      .catch((e) => console.error(`market delivery record for ${escrowId}: ${e}`));
   }
 
   /**

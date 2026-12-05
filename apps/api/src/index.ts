@@ -91,6 +91,7 @@ const ens =
 // of one of ours (or one someone listed) is reviewed at once.
 const records = marketRecords(db, pub, {
   onListed: (agent) => void reviews.onListed(agent).catch(() => {}),
+  escrowOf: (id) => hiring.registry.getEscrow(id), // a lookup agent's delivery is checked on Hedera
 });
 const hiring = hiringService(db, loadHiringConfig(), (id) => wallets.get(id, false), {
   guest: travellers.gate(),
