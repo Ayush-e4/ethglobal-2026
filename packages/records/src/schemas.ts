@@ -34,6 +34,9 @@ export const ListingRecordSchema = z.object({
     .array(z.enum(["bornOn", "gender"]))
     .max(2)
     .optional(),
+  // The ENS name it claims (e.g. staywise.shikigami.eth). Only a claim: the market trusts it only
+  // once the name resolves back to this agent's key and its ERC-8004 entry (ENSIP-25, @app/ens).
+  ens: z.string().min(3).max(253).optional(),
   issuedAt: z.number().int().positive(), // unix seconds: an older listing can't replace a newer one
 });
 

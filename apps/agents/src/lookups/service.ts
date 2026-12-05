@@ -2,6 +2,7 @@ import { marketClient } from "@app/records";
 import { parseUsdc } from "@app/shared";
 import { Hono } from "hono";
 import { privateKeyToAccount } from "viem/accounts";
+import { ensNameOf } from "../ens";
 import { agentIdentity } from "../identity";
 import { lookupRoutes } from "../jobs/lookup-routes";
 import { keepListed } from "../listing";
@@ -21,6 +22,7 @@ export async function startBankCheck(config: ReturnType<typeof loadBankCheckConf
     form: BANKCHECK_FORM,
     service: config.service,
     kind: "lookup",
+    ens: ensNameOf(config.name),
   });
   const app = new Hono();
   app.get("/health", (c) => c.json({ ok: true, agent: agent.address }));
@@ -32,7 +34,7 @@ export async function startBankCheck(config: ReturnType<typeof loadBankCheckConf
     what: "Look up an IFSC code.",
     answer: (v) => ifscAnswer(String(v.ifsc)),
   });
-  const identity = agentIdentity({ ...config, agent });
+  const identity = agentIdentity({ ...config, agent, ens: ensNameOf(config.name) });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
   identity.routes(app);
   return { app, agent };

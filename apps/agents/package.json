@@ -16,6 +16,7 @@
     "bankcheck": "tsx --env-file-if-exists=../../.env src/lookups/main.ts"
   },
   "dependencies": {
+    "@app/ens": "workspace:*",
     "@app/erc8004": "workspace:*",
     "@app/hedera": "workspace:*",
     "@app/mandates": "workspace:*",
