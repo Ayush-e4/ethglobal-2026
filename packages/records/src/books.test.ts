@@ -80,6 +80,20 @@ describe("books", () => {
     expect(b.costUnits).toBe("0");
   });
 
+  it("a refunded sub-hire is a credit: it reverses the cost, so the margin stays honest", () => {
+    const b = summarize([
+      line("rev-1", "revenue", "20000", "hire"),
+      line("cost-1", "cost", "2000", "agent"),
+      line("cost-2", "cost", "1000", "agent"),
+      { ...line("credit-1", "cost", "2000", "agent"), kind: "credit" as const },
+      { ...line("credit-1", "cost", "2000", "agent"), kind: "credit" as const }, // replayed
+    ]);
+    expect(b.costUnits).toBe("1000");
+    expect(b.marginUnits).toBe("19000");
+    expect(b.costByCategory.agent).toBe("1000");
+    expect(b.jobs[0]?.costUnits).toBe("1000");
+  });
+
   it("has no margin percent before any revenue", () => {
     expect(summarize([line("c", "cost", "5", "agent")]).marginPercent).toBeNull();
   });

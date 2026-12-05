@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 
 interface Line {
   id: string;
-  kind: "revenue" | "cost" | "decision";
+  kind: "revenue" | "cost" | "decision" | "credit";
   category: string;
   job: string | null;
   at: number;
@@ -119,9 +119,9 @@ export function Books({ address }: { address: string }) {
               </span>
               {l.kind !== "decision" && (
                 <span
-                  className={`shrink-0 font-mono ${l.kind === "revenue" ? "text-ok" : "text-ink-2"}`}
+                  className={`shrink-0 font-mono ${l.kind === "cost" ? "text-ink-2" : "text-ok"}`}
                 >
-                  {l.kind === "revenue" ? "+" : "−"}
+                  {l.kind === "cost" ? "−" : "+"}
                   {usd(l.amountUnits)}
                 </span>
               )}

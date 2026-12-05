@@ -51,10 +51,14 @@ export function booksView(
     .filter((p) => !p.builder)
     .reduce((n, p) => n + BigInt(p.units), BigInt(0));
   // The reconciliation: the headline totals must equal the sum over every line and every job.
+  // Credits (a refunded sub-hire) take away from costs.
   const sum = (kind: "revenue" | "cost") =>
     money
-      .filter((l) => l.record.kind === kind)
-      .reduce((n, l) => n + BigInt(l.record.amountUnits), BigInt(0));
+      .filter((l) => l.record.kind === kind || (kind === "cost" && l.record.kind === "credit"))
+      .reduce(
+        (n, l) => n + BigInt(l.record.kind === "credit" ? -1 : 1) * BigInt(l.record.amountUnits),
+        BigInt(0),
+      );
   const byJob = totals.jobs.reduce(
     (n, j) => ({ rev: n.rev + BigInt(j.revenueUnits), cost: n.cost + BigInt(j.costUnits) }),
     { rev: BigInt(0), cost: BigInt(0) },
@@ -83,6 +87,7 @@ export function booksView(
       kind: l.record.kind,
       category: l.record.category,
       job: l.record.job ?? null,
+      escrow: l.record.escrow ?? null,
       at: l.record.at,
       amountUnits: l.record.amountUnits,
       description: l.record.description,
