@@ -1,7 +1,7 @@
 import { NETWORKS } from "@app/hedera";
 import type { LiveMarket, LiveRecord } from "@app/shared";
 import { formatUsdc } from "@app/shared";
-import { count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { count, desc, eq, inArray, isNotNull, like, sql } from "drizzle-orm";
 import type { Db } from "../db/client";
 import {
   agentReviews,
@@ -153,7 +153,7 @@ export async function recentRecords(
       id: `payout:${h.id}`,
       at: (h.reviewUntil ?? h.updatedAt).toISOString(),
       kind: "payout",
-      label: `Hedera paid ${h.agentName} ${formatUsdc(total)} USDC by itself`,
+      label: `Hedera paid ${h.agentName} ${formatUsdc(total)} USDC by itself after the review window`,
       detail: "Scheduled by the escrow contract (HIP-1215): no server involved",
       amountUnits: total.toString(),
       agent: { name: h.agentName, address },
@@ -166,10 +166,17 @@ export async function recentRecords(
   return [...out, ...more].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, LIMIT);
 }
 
-/** The headline numbers: agents, jobs, USDC moved, records on Hedera. */
-export async function counters(db: Db): Promise<LiveMarket["counters"]> {
+/** Hires whose USDC sits in escrow right now: paid in, not yet released or refunded. */
+const IN_ESCROW = ["held", "delivered", "disputed"] as const;
+
+/**
+ * The headline numbers: agents, jobs, USDC moved and held in escrow, sub-hires, payouts Hedera
+ * made itself, records on Hedera. `books` is how many agent-to-agent payments the agents' own
+ * signed books add (they are read from Hedera, not the database).
+ */
+export async function counters(db: Db, books = 0): Promise<LiveMarket["counters"]> {
   const n = async (q: Promise<{ n: number }[]>) => (await q)[0]?.n ?? 0;
-  const [agents, jobs, moved, listings, receipts, deliveries, ratings, disputes, reviews] =
+  const [agents, jobs, moved, held, subs, payouts, listings, receipts, deliveries, ratings, ds, rv] =
     await Promise.all([
       n(db.select({ n: count() }).from(agentReviews).where(eq(agentReviews.status, "approved"))),
       n(
@@ -181,6 +188,19 @@ export async function counters(db: Db): Promise<LiveMarket["counters"]> {
       db
         .select({ v: sql<string>`coalesce(sum(${marketReceipts.amountUnits}), 0)::text` })
         .from(marketReceipts),
+      db
+        .select({
+          v: sql<string>`coalesce(sum(${hires.feeUnits} + coalesce(${hires.priceUnits}, 0)), 0)::text`,
+        })
+        .from(hires)
+        .where(inArray(hires.status, [...IN_ESCROW])),
+      n(
+        db
+          .select({ n: count() })
+          .from(marketReceipts)
+          .where(like(marketReceipts.task, `${SUBHIRE_PREFIX}%`)),
+      ),
+      n(db.select({ n: count() }).from(hires).where(eq(hires.status, "released"))),
       n(db.select({ n: count() }).from(marketListings).where(isNotNull(marketListings.hcsSeq))),
       n(db.select({ n: count() }).from(marketReceipts).where(isNotNull(marketReceipts.hcsSeq))),
       n(db.select({ n: count() }).from(marketDeliveries).where(isNotNull(marketDeliveries.hcsSeq))),
@@ -192,7 +212,10 @@ export async function counters(db: Db): Promise<LiveMarket["counters"]> {
     agents,
     jobs,
     usdcUnits: moved[0]?.v ?? "0",
-    records: listings + receipts + deliveries + ratings + disputes + reviews,
+    escrowUnits: held[0]?.v ?? "0",
+    subhires: subs + books,
+    payouts,
+    records: listings + receipts + deliveries + ratings + ds + rv,
   };
 }
 
@@ -213,6 +236,14 @@ export async function liveMarket(
   extra: RecordSource[] = [],
   registry?: string,
 ): Promise<LiveMarket> {
-  const [c, records] = await Promise.all([counters(db), recentRecords(db, net, extra, registry)]);
+  // The extra sources are read once: the records they add are also counted (agent-to-agent hires).
+  const added = (
+    await Promise.all(extra.map((s) => s(db, net).catch(() => [] as LiveRecord[])))
+  ).flat();
+  const books = added.filter((r) => r.kind === "subhire").length;
+  const [c, records] = await Promise.all([
+    counters(db, books),
+    recentRecords(db, net, [async () => added], registry),
+  ]);
   return { counters: c, topic: topicOf(net), records, now: new Date().toISOString() };
 }
