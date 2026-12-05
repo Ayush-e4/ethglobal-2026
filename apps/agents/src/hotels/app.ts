@@ -6,6 +6,8 @@ import type { LocalAccount } from "viem";
 import { z } from "zod";
 import { guard } from "../guard";
 import { paidJobRoutes } from "../jobs/routes";
+import { inputOf, sealedHttp } from "../sealed-http";
+import type { AgentSealing } from "../sealing";
 import type { JsonStore } from "../store";
 import type { HotelAgentConfig } from "./config";
 import { HOTEL_FORM } from "./form";
@@ -29,16 +31,18 @@ export function hotelAgentApp(d: {
   jobs: JsonStore<Job>;
   worker: HotelWorker;
   watcher?: PriceWatcher | null;
+  sealing?: AgentSealing;
 }) {
   const app = new Hono();
   guard(app);
+  sealedHttp(app, d.sealing);
 
   app.get("/health", (c) => c.json({ ok: true, agent: d.agent.address }));
 
   // The market's protocol: the form from our listing in, offers (each signed with our key) out.
   app.get("/quote", async (c) => {
     const task = Task.safeParse(c.req.query("task"));
-    const filled = checkForm(HOTEL_FORM, c.req.query(), { coerce: true });
+    const filled = checkForm(HOTEL_FORM, inputOf(c), { coerce: true });
     if (!task.success || !filled.ok)
       return c.json({ error: "bad_request", issues: filled.ok ? ["task"] : filled.problems }, 400);
     const v = filled.values as {

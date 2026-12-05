@@ -11,11 +11,15 @@ export interface AgentRecord {
   disputes: number; // problems buyers reported
   rating: { average: number; count: number } | null; // paying buyers' ratings
   erc8004: { agentId: string } | null; // its on-chain identity
+  sealKey?: string; // its public sealing key, from its signed listing
+  ens?: string; // the ENS name it claims, from the same listing
 }
 
 export interface Verdict {
   ok: boolean;
   reason: string; // plain words: goes on the books
+  /** The key to seal this agent's input to, and how far it is vouched for (sealed-hire.ts). */
+  seal?: { key: string; address: string; status: "verified" | "unverified" };
 }
 
 export type Verifier = (r: AgentRecord) => Verdict | Promise<Verdict>;
@@ -72,6 +76,7 @@ export async function marketRecord(
     disputes?: number;
     rating?: { average?: number; count?: number } | null;
     erc8004?: { agentId?: string } | null;
+    signedListing?: { record?: { sealKey?: string; ens?: string } } | null;
   } | null;
   if (!j) return null;
   return {
@@ -84,5 +89,7 @@ export async function marketRecord(
         ? { average: j.rating.average, count: j.rating.count ?? 0 }
         : null,
     erc8004: j.erc8004?.agentId ? { agentId: String(j.erc8004.agentId) } : null,
+    ...(j.signedListing?.record?.sealKey ? { sealKey: j.signedListing.record.sealKey } : {}),
+    ...(j.signedListing?.record?.ens ? { ens: j.signedListing.record.ens } : {}),
   };
 }

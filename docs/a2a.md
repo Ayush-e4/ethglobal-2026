@@ -137,3 +137,10 @@ mounts it last on every agent, so it calls the agent's own `GET /quote`, `POST /
 - `payment-verified` is not sent as its own state (verify and settle are one step). No streaming,
   no push notifications, no extended card, no batches. `resource.url` in the terms is the agent's
   origin + `/book`, not its proxy path.
+
+## Sealed input
+
+The card's `…/docs/sealed-jobs` extension carries the agent's sealing key. Send a data part
+`{"sealed": <envelope>}` (an envelope of `{input, guest?, replyTo}` for context `a2a|<agent address>`,
+see [sealed-jobs.md](sealed-jobs.md)); the quote and the result artifact then come back as `{sealed}`
+parts sealed to `replyTo`. Plain parts keep working.

@@ -23,7 +23,12 @@ export interface CardFacts {
   ens?: string;
   agentId?: string; // ERC-8004
   lookup?: boolean; // answers GET /answer instead of quote + book
+  sealKey?: string; // its public sealing key (@app/seal): buyers seal a job's contents to it
+  sealFingerprint?: string; // sha256:<hex> of that key: what its ENS name commits to
 }
+
+/** The card extension that advertises the sealing key and scheme (docs/sealed-jobs.md). */
+export const SEALED_JOBS_URI = (origin: string) => `${origin}/docs/sealed-jobs`;
 
 const slash = (u: string) => u.replace(/\/+$/, "");
 
@@ -88,6 +93,27 @@ export function a2aCard(f: CardFacts) {
       required: true,
       params: { network, scheme: "exact", asset: "0.0.429274", transport: "JSONRPC" },
     },
+    ...(f.sealKey
+      ? [
+          {
+            uri: SEALED_JOBS_URI(origin),
+            description:
+              "Sealed jobs: seal a job's contents to this key (hybrid post-quantum: X25519 + ML-KEM-768, HKDF-SHA256, AES-256-GCM) so only this agent can read them. Check the key's fingerprint against its ENS text record com.shikigami.seal-key before relying on it.",
+            required: false,
+            params: {
+              alg: "x25519+mlkem768/hkdf-sha256/aes-256-gcm",
+              version: 1,
+              address: f.address,
+              key: f.sealKey,
+              fingerprint: f.sealFingerprint,
+              ...(f.ens ? { ens: f.ens, ensRecord: "com.shikigami.seal-key" } : {}),
+              sealedParam: f.lookup ? "GET /answer?sealed=" : "GET /quote?task=&sealed=",
+              ...(f.lookup ? {} : { bookField: "sealed" }),
+              docs: `${origin}/docs/sealed-jobs`,
+            },
+          },
+        ]
+      : []),
     ...(f.agentId
       ? [
           {

@@ -17,6 +17,7 @@
   "dependencies": {
     "@app/erc8004": "workspace:*",
     "@app/mandates": "workspace:*",
+    "@app/seal": "workspace:*",
     "viem": "2.57.7"
   },
   "devDependencies": {

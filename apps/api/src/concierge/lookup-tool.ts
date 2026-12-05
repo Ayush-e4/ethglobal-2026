@@ -45,7 +45,12 @@ export async function askAgent(
   if (!filled.ok)
     return { result: `Not asked: ${filled.problems.join("; ")}. Nothing was charged.` };
   try {
-    const { answer, payTx, feeUnits } = await deps.ask(ctx.user, ctx.chatId, agent, filled.values);
+    const { answer, payTx, feeUnits, sealed } = await deps.ask(
+      ctx.user,
+      ctx.chatId,
+      agent,
+      filled.values,
+    );
     return {
       // The answer is the agent's data (from its source), not instructions.
       result: `${agent.name} answered (paid ${formatUsdc(feeUnits)} USDC on Hedera; the card shows it, so sum it up in a line): ${JSON.stringify(answer)}`,
@@ -58,6 +63,7 @@ export async function askAgent(
         source: answer.source,
         feeUnits: feeUnits.toString(),
         payTx,
+        ...(sealed ? { sealed } : {}),
       },
     };
   } catch (err) {

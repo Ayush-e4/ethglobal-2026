@@ -19,7 +19,10 @@ const cfg = {
 } as unknown as HiringConfig;
 const agent = "0x00000000000000000000000000000000000000a1";
 
-async function setup(verifyAgent: (a: string) => Promise<string | null>) {
+async function setup(
+  verifyAgent: (a: string) => Promise<string | null>,
+  extra: Partial<Parameters<typeof hiringService>[3]> = {},
+) {
   const db = await testDb();
   const [user] = await db.insert(users).values({ isDemo: false }).returning();
   const [chat] = await db
@@ -38,7 +41,7 @@ async function setup(verifyAgent: (a: string) => Promise<string | null>) {
     summary: "A room",
     expiresAt: new Date(Date.now() + 600_000),
   });
-  const hiring = hiringService(db, cfg, undefined, { verifyAgent });
+  const hiring = hiringService(db, cfg, undefined, { verifyAgent, ...extra });
   return { db, user, chat, quoteKey, hiring };
 }
 
@@ -67,5 +70,17 @@ describe("hiring checks the agent's ENS name first", () => {
     const { user, chat, quoteKey, hiring } = await setup(seen);
     await hiring.hire(user, chat.id, quoteKey).catch(() => {});
     expect(seen).toHaveBeenCalledWith(agent);
+  });
+});
+
+describe("hiring checks the agent's sealing key against its ENS name", () => {
+  it("refuses a hire when the name commits to another key, before anything is saved or paid", async () => {
+    const { db, user, chat, quoteKey, hiring } = await setup(async () => null, {
+      sealKey: async () => ({ status: "mismatch" as const }),
+    });
+    await expect(hiring.hire(user, chat.id, quoteKey)).rejects.toThrow(
+      /sealing key is not the one/,
+    );
+    expect(await db.select().from(hires).where(eq(hires.chatId, chat.id))).toHaveLength(0);
   });
 });

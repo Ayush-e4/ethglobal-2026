@@ -1,4 +1,5 @@
 import type { MandateClient } from "@app/mandates";
+import { openBookReply, type SealKeypair, sealedBook } from "@app/seal";
 import {
   AgentRefused,
   type HederaIds,
@@ -53,6 +54,8 @@ export async function payAgent(d: {
   endpoint: string;
   quoteKey: string;
   guest: Guest; // only to this agent
+  /** Seals the booking to the agent's key; the job's result comes back sealed to `replyKey`. */
+  sealed?: { agentKey: string; replyKey: SealKeypair };
   expect: { maxAmount: bigint; payee: `0x${string}` }; // the quote's fee + price, to its agent
 }) {
   let signed: SignedPayment | undefined;
@@ -78,7 +81,20 @@ export async function payAgent(d: {
     method: "POST",
     // The agent prices the payment from this quote: its fee plus the trip price.
     headers: { "Content-Type": "application/json", "x-quote": d.quoteKey },
-    body: JSON.stringify({ quote: d.quoteKey, guest: d.guest }),
+    body: JSON.stringify(
+      d.sealed
+        ? {
+            quote: d.quoteKey,
+            sealed: sealedBook({
+              agent: d.expect.payee,
+              agentKey: d.sealed.agentKey,
+              quote: d.quoteKey,
+              guest: d.guest,
+              replyKey: d.sealed.replyKey,
+            }),
+          }
+        : { quote: d.quoteKey, guest: d.guest },
+    ),
     signal: AbortSignal.timeout(120_000),
   });
   const settled = res.headers.get("PAYMENT-RESPONSE");
@@ -87,6 +103,7 @@ export async function payAgent(d: {
   if (res.status === 422 && typeof json?.message === "string")
     throw new AgentRefused(json.message.slice(0, 300));
   const body = Accepted.safeParse(json);
+  const sealedToken = (json as { sealed?: unknown } | null)?.sealed;
   if (res.status !== 202 || !body.success || !payment?.success) {
     const why =
       payment && !payment.success
@@ -97,7 +114,7 @@ export async function payAgent(d: {
   return {
     ...trustedJob(d.endpoint, signed, body.data),
     // The capability to read this one job (Browse's steps and answer): kept as given, sent back only to it.
-    jobToken: body.data.readToken ?? null,
+    jobToken: body.data.readToken ?? readSealedToken(d, signed, sealedToken),
     payTx: payment.transaction,
     signed,
   };
@@ -127,4 +144,24 @@ export function trustedJob(
     startsAt: said.startsAt,
     jobUrl: new URL(`jobs/${escrowId}`, base).toString(),
   };
+}
+
+/** The read token an agent sent sealed (Browse), opened with this hire's key; null if none. */
+function readSealedToken(
+  d: { sealed?: { replyKey: SealKeypair }; expect: { payee: string } },
+  signed: SignedPayment | undefined,
+  envelope: unknown,
+): string | null {
+  if (!d.sealed || !envelope || !signed?.escrowId) return null;
+  try {
+    const t = openBookReply<{ readToken?: string }>(
+      d.sealed.replyKey,
+      d.expect.payee,
+      signed.escrowId,
+      envelope,
+    ).readToken;
+    return typeof t === "string" && /^[0-9a-f]{64}$/.test(t) ? t : null;
+  } catch {
+    return null;
+  }
 }

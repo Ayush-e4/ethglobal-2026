@@ -25,6 +25,7 @@ export {
   textRecords,
 } from "./profile";
 export { type EnsReads, sepoliaClient, viemEnsReads } from "./reader";
+export { sealKeyCheck } from "./seal-key";
 export {
   assertHirable,
   type Check,

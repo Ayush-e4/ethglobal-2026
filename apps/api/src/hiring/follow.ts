@@ -6,6 +6,7 @@ import type { ChatStore } from "../chats/store";
 import type { Db } from "../db/client";
 import { type Hire, hires } from "../db/schema";
 import { agentFetch } from "../net/agent-fetch";
+import type { Delivered } from "../seal/buyer";
 import { jobAuth } from "./job-token";
 
 const Rebook = z.object({
@@ -24,6 +25,7 @@ const Job = z.object({
   confirmation: z.string().optional(),
   reference: z.string().optional(), // what the guest quotes, when it isn't the booking id
   result: z.string().max(1500).optional(), // a research agent's deliverable: its brief, as text
+  sealed: z.unknown().optional(), // the same, sealed to this hire's key (docs/sealed-jobs.md)
   note: z.string().optional(),
   // A watching agent's watch over the room's price, after delivery.
   watch: z
@@ -70,6 +72,8 @@ export function hireFollower(
     onDisputeSettled?: (hire: Hire) => Promise<unknown>; // the agent refunded after a report
     onRefunded?: (hire: Hire, why: "not_booked" | "report") => Promise<unknown>; // the guest's email
     onReleased?: (hire: Hire) => Promise<unknown>; // the agent was paid (a deal pays its fee back)
+    // Opens what a sealed job delivered (its brief, reference); null if it can't be opened.
+    openSealed?: (hire: Hire, sealed: unknown) => Promise<Delivered | null>;
   } = {},
 ) {
   const { onChange } = hooks;
@@ -109,6 +113,9 @@ export function hireFollower(
       const job = Job.safeParse(res?.ok ? await res.json() : null);
       // Delivered when Hedera says so (the agent marked our escrow delivered), not on its word.
       if (job.success && job.data.status === "delivered" && escrow.deliveredAt > 0n) {
+        // A sealed job's brief, reference and confirmation come as one envelope: open it first.
+        if (job.data.sealed && hooks.openSealed)
+          Object.assign(job.data, (await hooks.openSealed(hire, job.data.sealed)) ?? {});
         const w = job.data.watch;
         const ref = job.data.reference ?? job.data.bookingId;
         const reviewEnds = Number(escrow.deliveredAt) + escrow.reviewSeconds;

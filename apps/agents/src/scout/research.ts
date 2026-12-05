@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { inferenceCostUnits } from "@app/records";
+import { sealedGet } from "@app/seal";
 import { type Answer, checkForm, type Form } from "@app/shared";
+import type { SealedLookup } from "@app/x402";
 import type { Address, Hex } from "viem";
 import { z } from "zod";
 import { BANKCHECK_FORM } from "../lookups/bankcheck";
@@ -89,6 +91,7 @@ export class Researcher {
         h: Hire,
         input: Record<string, unknown>,
         job: Hex,
+        sealed?: SealedLookup, // set: send the input sealed to the agent's key
       ) => Promise<{
         answer: Answer;
         payTx: string;
@@ -97,6 +100,8 @@ export class Researcher {
         answerHash?: Hex;
       }>;
       /** Settles a held lookup: release it, dispute it or leave it (subescrow.ts). */
+      /** A commitment to what was asked, for the public books (never the content itself). */
+      commit?: (domain: string, data: unknown) => string;
       settle?: (s: {
         escrowId: Hex;
         job: Hex;
@@ -139,7 +144,7 @@ export class Researcher {
     );
     const found: string[] = [];
     let bought = 0;
-    const decided = new Set<string>();
+    const decided = new Map<string, Verdict>();
     for (const step of plan.slice(0, MAX_LOOKUPS)) {
       const hire = this.d.hires.find((h) => h.skill === step.skill);
       const form = FORMS[step.skill];
@@ -147,19 +152,31 @@ export class Researcher {
       const { skill: _s, ...fields } = step;
       const filled = checkForm(form, fields);
       if (!filled.ok) continue;
-      if (!decided.has(hire.skill)) {
-        decided.add(hire.skill);
-        if (!(await this.decide(hire, job))) continue;
-      }
+      if (!decided.has(hire.skill)) decided.set(hire.skill, await this.decide(hire, job));
+      const verdict = decided.get(hire.skill);
+      if (!verdict?.ok) continue;
+      // Sealed to the agent's key when it publishes one: the books, the relays and the logs never
+      // see what was asked.
+      const sealed = verdict.seal
+        ? sealedGet({
+            purpose: "answer",
+            agent: verdict.seal.address,
+            agentKey: verdict.seal.key,
+            input: filled.values,
+          })
+        : undefined;
       try {
-        const r = await this.d.pay(hire, filled.values, job);
+        const r = sealed
+          ? await this.d.pay(hire, filled.values, job, sealed)
+          : await this.d.pay(hire, filled.values, job);
         await this.d.ledger.add({
           id: `agent-${short(job)}-${rid()}`,
           kind: "cost",
           category: "agent",
           job,
           amountUnits: hire.feeUnits.toString(),
-          description: `${r.escrowId ? "Paid into escrow:" : "Paid"} ${hire.name} for a lookup (${Object.values(filled.values).join(" ")})`,
+          // What was asked stays private: the line carries a commitment, not the question.
+          description: `${r.escrowId ? "Paid into escrow:" : "Paid"} ${hire.name} for a lookup (request ${this.d.commit?.("lookup", { skill: hire.skill, ...filled.values }) ?? "not shown"})`,
           counterparty: { account: hire.accountId, address: r.payee, name: hire.name },
           tx: r.payTx,
           ...(r.escrowId ? { escrow: r.escrowId } : {}),
@@ -213,7 +230,7 @@ export class Researcher {
   }
 
   /** Hire or skip, and say why on the books. */
-  private async decide(h: Hire, job: Hex): Promise<boolean> {
+  private async decide(h: Hire, job: Hex): Promise<Verdict> {
     const v = await this.d
       .verify(h)
       .catch(
@@ -228,6 +245,6 @@ export class Researcher {
       description: `${v.ok ? "Hired" : "Skipped"} ${h.name}: ${v.reason}`.slice(0, 200),
       counterparty: { account: h.accountId, name: h.name },
     });
-    return v.ok;
+    return v;
   }
 }

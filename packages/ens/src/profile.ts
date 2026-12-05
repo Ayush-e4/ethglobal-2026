@@ -18,6 +18,9 @@ export const SHIKIGAMI_KEYS = {
   hedera: "com.shikigami.hedera-account",
   card: "com.shikigami.agent-card",
   fee: "com.shikigami.fee",
+  // The fingerprint of the agent's public sealing key (@app/seal): `sha256:<hex>`. Buyers seal a
+  // job to the key in the agent's card or listing only if it hashes to this (docs/sealed-jobs.md).
+  seal: "com.shikigami.seal-key",
 } as const;
 
 /** What the market and the agent's own identity say about it: everything a record is made of. */
@@ -36,6 +39,7 @@ export interface AgentProfile {
   mcpUrl?: string; // the market's MCP connector, where Claude can look it up by name
   agentId?: string; // its ERC-8004 id on Hedera
   usdcTokenId: string; // the HTS token it is paid in
+  sealFingerprint?: string; // its sealing key's fingerprint (from its signed listing)
 }
 
 /** The agent-context record: one place that says what it is and every way to reach it. */
@@ -74,6 +78,7 @@ export function textRecords(p: AgentProfile): Record<string, string> {
     [SHIKIGAMI_KEYS.card]: `${p.endpoint.replace(/\/$/, "")}/.well-known/agent-card.json`,
   };
   if (p.mcpUrl) t["agent-endpoint[mcp]"] = p.mcpUrl;
+  if (p.sealFingerprint) t[SHIKIGAMI_KEYS.seal] = p.sealFingerprint;
   if (p.hederaAccount) t[SHIKIGAMI_KEYS.hedera] = p.hederaAccount;
   if (p.agentId)
     // ENSIP-25: the owner of this name says it is entry `agentId` of the ERC-8004 registry.

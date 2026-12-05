@@ -1,8 +1,10 @@
 import type { Form } from "@app/shared";
 import { formatUsdc } from "@app/shared";
 import type { Hono } from "hono";
+import type { AgentSealing } from "../sealing";
 import { call, errorCode, type Reply, receiptOf, signatureHeader, termsOf } from "./payment";
 import { data, setStatus, text } from "./protocol";
+import { sealedPart } from "./sealed";
 import { type Part, type PaymentStatus, type TaskRecord, X402 } from "./types";
 
 export interface Ctx {
@@ -12,6 +14,7 @@ export interface Ctx {
   skill: string;
   publicUrl: string;
   network: string; // "testnet"
+  sealing?: AgentSealing;
 }
 
 export const HASHSCAN = (c: Ctx) => `https://hashscan.io/${c.network}`;
@@ -80,7 +83,11 @@ async function startBooking(c: Ctx, rec: TaskRecord): Promise<TaskRecord> {
   const key = String(offer.key);
   const book = await call(c.app, c.origin, "POST", "/book", {
     headers: { "x-quote": key },
-    body: { quote: key, guest: rec.guest ?? PLACEHOLDER },
+    body: {
+      quote: key,
+      guest: rec.guest ?? PLACEHOLDER,
+      ...(rec.replyTo ? { replyTo: rec.replyTo } : {}),
+    },
   });
   const terms = termsOf(book);
   if (book.status === 422)
@@ -97,10 +104,15 @@ async function startBooking(c: Ctx, rec: TaskRecord): Promise<TaskRecord> {
         text(`Could not ask for payment: ${book.status} ${String(book.json?.error ?? "")}`),
       ]),
     );
-  return askPayment({ ...rec, quoteKey: key }, terms, [
-    text(String(offer.summary ?? offer.title ?? "Quote ready.")),
-    data({ offer }),
-  ]);
+  // A sealed request gets its offer sealed too: the summary names what was asked.
+  const hidden = sealedPart(c.sealing, rec.replyTo, rec.task.id, { offer });
+  return askPayment(
+    { ...rec, quoteKey: key },
+    terms,
+    hidden
+      ? [text("Quote ready (sealed to your key)."), hidden]
+      : [text(String(offer.summary ?? offer.title ?? "Quote ready.")), data({ offer })],
+  );
 }
 
 async function startLookup(c: Ctx, rec: TaskRecord): Promise<TaskRecord> {
@@ -174,7 +186,12 @@ export async function submit(c: Ctx, rec: TaskRecord, payload: unknown): Promise
           {
             artifactId: "answer",
             name: "answer",
-            parts: [data({ answer: r.json?.answer, ...(escrow ? { escrow } : {}) })],
+            parts: [
+              sealedPart(c.sealing, rec.replyTo, rec.task.id, {
+                answer: r.json?.answer,
+                ...(escrow ? { escrow } : {}),
+              }) ?? data({ answer: r.json?.answer, ...(escrow ? { escrow } : {}) }),
+            ],
             metadata: {
               payTx: receipt.transaction,
               hashscan: `${HASHSCAN(c)}/transaction/${receipt.transaction}`,
@@ -186,7 +203,11 @@ export async function submit(c: Ctx, rec: TaskRecord, payload: unknown): Promise
   }
   const r = await call(c.app, c.origin, "POST", "/book", {
     headers: { "x-quote": rec.quoteKey ?? "", "PAYMENT-SIGNATURE": sig },
-    body: { quote: rec.quoteKey, guest: rec.guest ?? PLACEHOLDER },
+    body: {
+      quote: rec.quoteKey,
+      guest: rec.guest ?? PLACEHOLDER,
+      ...(rec.replyTo ? { replyTo: rec.replyTo } : {}),
+    },
   });
   const receipt = receiptOf(r);
   const escrowId = String(r.json?.escrowId ?? "");

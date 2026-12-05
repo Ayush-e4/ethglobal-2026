@@ -1,4 +1,5 @@
 import { cleanName } from "@app/ens";
+import { fingerprint } from "@app/seal";
 import { z } from "zod";
 import type { EnsBadge } from "../ens/service";
 import type { MarketAgent } from "./market";
@@ -42,6 +43,7 @@ export async function agentProfile(deps: ToolDeps, input: unknown): Promise<Tool
   if (!found)
     return { result: `No agent on the market has the name or address "${p.data.agent}".` };
   const { agent: a, verification: v, records } = found;
+  const sealing = a.sealKey ? await deps.ens.sealing(a).catch(() => null) : null;
   return {
     // Everything below the agent's own words is data (from ENS records anyone with the name can set).
     result: JSON.stringify({
@@ -55,6 +57,10 @@ export async function agentProfile(deps: ToolDeps, input: unknown): Promise<Tool
       address: a.agent,
       ens: a.ens ?? null,
       ensStatus: v ? v.status : "no ENS name",
+      // Jobs are sealed (post-quantum) to this key; "verified" when its ENS name commits to it.
+      sealing: a.sealKey
+        ? { fingerprint: fingerprint(a.sealKey), status: sealing?.status ?? "unverified" }
+        : null,
       ensChecks: v?.checks.map(
         (c) =>
           `${c.ok === true ? "ok" : c.ok === false ? (c.required ? "FAILED" : "not set (optional)") : "unknown"}: ${c.note}`,

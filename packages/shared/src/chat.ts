@@ -73,6 +73,9 @@ export const QuotesCardSchema = z.object({
       agentRating: z.object({ average: z.number(), count: z.number().int() }).optional(), // its agent's, by verified people
       agentEns: z.string().optional(), // its agent's ENS name
       agentEnsStatus: z.enum(["verified", "mismatch"]).optional(), // does that name resolve to the agent?
+      // Asked sealed (post-quantum, to the agent's key): "verified" when its ENS name commits to
+      // that key, "unverified" when only its listing does.
+      sealed: z.enum(["verified", "unverified"]).optional(),
     }),
   ),
 });
@@ -88,6 +91,7 @@ export const HireCardSchema = z.object({
   feeUnits: units,
   undoUntil: z.string(), // ISO
   payTx: z.string(), // the Hedera transaction that holds the fee
+  sealed: z.enum(["verified", "unverified"]).optional(), // booked sealed to the agent's key
 });
 
 /**
@@ -146,6 +150,7 @@ export const AnswerCardSchema = z.object({
   source: z.string(),
   feeUnits: units,
   payTx: z.string(),
+  sealed: z.enum(["verified", "unverified"]).optional(), // asked sealed to the agent's key
 });
 
 export const CardSchema = z.discriminatedUnion("type", [

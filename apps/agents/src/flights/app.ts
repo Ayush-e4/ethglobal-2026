@@ -7,6 +7,8 @@ import { z } from "zod";
 import { guard } from "../guard";
 import { paidJobRoutes } from "../jobs/routes";
 import type { JobWorker } from "../jobs/worker";
+import { inputOf, sealedHttp } from "../sealed-http";
+import type { AgentSealing } from "../sealing";
 import type { JsonStore } from "../store";
 import type { FlightAgentConfig } from "./config";
 import { FLIGHT_FORM } from "./form";
@@ -26,15 +28,17 @@ export function flightAgentApp(d: {
   quotes: JsonStore<FlightQuote>;
   jobs: JsonStore<FlightJob>;
   worker: JobWorker<FlightQuote>;
+  sealing?: AgentSealing;
 }) {
   const app = new Hono();
   guard(app);
+  sealedHttp(app, d.sealing);
   const inrRate = inrRates();
   app.get("/health", (c) => c.json({ ok: true, agent: d.agent.address }));
 
   app.get("/quote", async (c) => {
     const task = Task.safeParse(c.req.query("task"));
-    const filled = checkForm(FLIGHT_FORM, c.req.query(), { coerce: true });
+    const filled = checkForm(FLIGHT_FORM, inputOf(c), { coerce: true });
     if (!task.success || !filled.ok)
       return c.json({ error: "bad_request", issues: filled.ok ? ["task"] : filled.problems }, 400);
     const v = filled.values as { from: string; to: string; date: string; returnDate?: string };

@@ -7,6 +7,7 @@ import { a2aCard } from "./a2a";
 import { a2aRoutes } from "./a2a-rpc/routes";
 import type { TaskRecord } from "./a2a-rpc/types";
 import { ensNameOf } from "./ens";
+import type { AgentSealing } from "./sealing";
 import { JsonStore } from "./store";
 
 /**
@@ -32,6 +33,7 @@ export function agentIdentity(d: {
   network?: string;
   dataDir: string;
   agent: LocalAccount;
+  sealing?: AgentSealing; // its sealing key: the card publishes it (docs/sealed-jobs.md)
   erc8004?: Pick<Erc8004Client, "register" | "setAgentURI" | "registeredId" | "tokenURI">;
   log?: (line: string) => void;
 }) {
@@ -59,6 +61,9 @@ export function agentIdentity(d: {
       ens,
       agentId: saved?.agentId,
       lookup,
+      ...(d.sealing
+        ? { sealKey: d.sealing.publicKey, sealFingerprint: d.sealing.fingerprint }
+        : {}),
     }),
   });
 
@@ -66,7 +71,7 @@ export function agentIdentity(d: {
     card: () => card(),
     routes(app: Hono) {
       // A lookup agent (it serves GET /answer) is paid per answer, not quoted and booked.
-      const lookup = app.routes.some((r) => r.path === "/answer");
+      const lookup = app.routes.some((r) => r.method === "GET" && r.path === "/answer");
       app.get("/.well-known/agent-card.json", (c) => c.json(card(lookup)));
       // The A2A JSON-RPC endpoint, paid with the a2a-x402 extension. It calls the routes above.
       // Without the agent's form it would strip every field of the input: then no A2A at all.
@@ -85,6 +90,7 @@ export function agentIdentity(d: {
         skill: d.skill ?? d.id,
         publicUrl: d.publicUrl,
         network: d.network,
+        sealing: d.sealing,
       });
     },
     async ensure() {

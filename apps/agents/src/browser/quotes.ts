@@ -21,7 +21,7 @@ export async function makeBrowseQuote(
     config: Pick<BrowseConfig, "feeUsd" | "limits">;
     allowPrivate?: boolean;
   },
-  input: { task: string; query: Record<string, string | undefined> },
+  input: { task: string; query: Record<string, unknown> },
 ): Promise<{ ok: true; quote: BrowseQuote } | { ok: false; issues: string[] }> {
   const filled = checkForm(BROWSE_FORM, input.query, { coerce: true });
   if (!filled.ok) return { ok: false, issues: filled.problems };

@@ -22,6 +22,7 @@ export async function refresh(c: Ctx, rec: TaskRecord): Promise<TaskRecord> {
   const job = r.json as {
     status?: string;
     result?: string;
+    sealed?: unknown; // what the job delivered, sealed to the buyer's key
     confirmation?: string;
     reference?: string;
     bookingId?: string;
@@ -67,9 +68,10 @@ export async function refresh(c: Ctx, rec: TaskRecord): Promise<TaskRecord> {
           artifactId: "result",
           name: "result",
           parts: [
-            text(body || "Done."),
+            text(job.sealed ? "Delivered; the result is sealed to your key." : body || "Done."),
             data({
               escrowId: rec.escrowId,
+              ...(job.sealed ? { sealed: job.sealed } : {}),
               ...(job.bookingId ? { bookingId: job.bookingId } : {}),
               ...(job.confirmation ? { confirmation: job.confirmation } : {}),
               ...(job.reference ? { reference: job.reference } : {}),

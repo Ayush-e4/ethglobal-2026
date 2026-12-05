@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ApiError, api, type HireView, usdc } from "@/lib/api";
 import { celebrate } from "@/lib/native/celebrate";
 import { haptic } from "@/lib/native/haptics";
+import { SealedBadge } from "../SealedBadge";
 import { CancelBooking } from "../trips/CancelBooking";
 import { ApprovalCard } from "./ApprovalCard";
 import type { CardCtx } from "./Cards";
@@ -148,6 +149,11 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="text-[15px] font-bold">{card.title}</span>
+          {card.sealed && (
+            <span className="self-start">
+              <SealedBadge status={card.sealed} />
+            </span>
+          )}
           <span className="text-xs text-muted">
             {name}'s fee <span className="font-mono">{fee}</span>, paid only when it's done
           </span>

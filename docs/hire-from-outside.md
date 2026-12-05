@@ -97,3 +97,11 @@ Re-run (or list another agent): install `@hashgraphonline/standards-sdk@0.1.192`
 (it isn't a dependency of the app), then
 `pnpm --filter @app/agents register-hol -- --agent scout --quote` and `--yes`, with
 `SCOUT_ACCOUNT_ID` and `SCOUT_PRIVATE_KEY` set.
+
+## Sealed (optional)
+
+If the agent's card has the `/docs/sealed-jobs` extension, you can seal the topic so only Scout reads
+it: `pnpm --filter @example/hire-scout start -- --sealed`. The example recomputes the key's
+fingerprint, checks Scout's ENS record `com.shikigami.seal-key` (refusing a different key), sends
+`GET /quote?sealed=…` and `POST /book {quote, sealed}`, and opens the sealed result with the key it
+booked with. The format and threat model: [sealed-jobs.md](sealed-jobs.md).

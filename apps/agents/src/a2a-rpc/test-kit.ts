@@ -8,6 +8,8 @@ import { Hono } from "hono";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { vi } from "vitest";
 import { paidJobRoutes } from "../jobs/routes";
+import { inputOf, sealedHttp } from "../sealed-http";
+import type { AgentSealing } from "../sealing";
 import { a2aRoutes } from "./routes";
 import type { Task, TaskRecord } from "./types";
 
@@ -70,6 +72,7 @@ export function bookingAgent(
   facilitatorUrl: string,
   tasks = mem<TaskRecord>(),
   escrowOver: Record<string, unknown> = {}, // what the escrow on-chain says, over the offered terms
+  sealing?: AgentSealing, // set: the agent takes sealed quotes and bookings (sealed-http.ts)
 ) {
   const jobs = mem<never>();
   const quotes = mem<never>();
@@ -94,10 +97,11 @@ export function bookingAgent(
     },
   };
   const app = new Hono();
+  sealedHttp(app, sealing);
   app.get("/quote", (c) => {
-    if (!c.req.query("topic"))
-      return c.json({ error: "bad_request", issues: ["topic is required"] }, 400);
-    if (c.req.query("topic") === "nothing") return c.json({ offers: [], reason: "Not my topic." });
+    const q = inputOf(c);
+    if (!q.topic) return c.json({ error: "bad_request", issues: ["topic is required"] }, 400);
+    if (q.topic === "nothing") return c.json({ offers: [], reason: "Not my topic." });
     quotes.set(QUOTE, { key: QUOTE, task: "research", expiresAtMs: Date.now() + 60_000 } as never);
     return c.json({ offers: [{ key: QUOTE, feeUnits: "20000", summary: "A short brief" }] });
   });
@@ -116,7 +120,7 @@ export function bookingAgent(
     worker: worker as never,
     what: "Write the brief.",
   });
-  a2aRoutes(app, { tasks, form: FORM, skill: "research", publicUrl: PUBLIC });
+  a2aRoutes(app, { tasks, form: FORM, skill: "research", publicUrl: PUBLIC, sealing });
   return { app, jobs, worker, tasks };
 }
 

@@ -2,6 +2,7 @@ import type { MandateClient } from "@app/mandates";
 import type { DeliveryRecord, MarketClient } from "@app/records";
 import { cancelBookingMessage } from "@app/shared";
 import { type Hex, keccak256, type LocalAccount, recoverMessageAddress, toHex } from "viem";
+import { sealResult } from "../sealing";
 import type { JsonStore } from "../store";
 import type { CardIssuer } from "./cards";
 import { type PaidJob, type QuoteBase, StillPending, type Supplier, type WatchBase } from "./types";
@@ -123,12 +124,21 @@ export class JobWorker<Q extends QuoteBase, W extends WatchBase = WatchBase> {
       }
       try {
         const b = await this.d.supplier.book(quote, job.guest, escrowId.slice(0, 18), { escrowId });
-        job = this.save(job, {
-          bookingId: b.bookingId,
+        const fields = {
           confirmation: b.confirmation,
           ...(b.reference ? { reference: b.reference } : {}),
           ...(b.result ? { result: b.result } : {}),
-        });
+        };
+        // A buyer that gave a sealing key gets what was delivered sealed to it, and nothing in the clear.
+        job = this.save(
+          job,
+          job.replyTo
+            ? {
+                bookingId: b.bookingId,
+                sealed: sealResult(this.d.agent.address, escrowId, job.replyTo, fields),
+              }
+            : { bookingId: b.bookingId, ...fields },
+        );
       } catch (e) {
         if (e instanceof StillPending) throw e; // it may still land: never refund yet
         return void (await this.refund(

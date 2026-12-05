@@ -7,6 +7,7 @@ import { ensNameOf } from "../ens";
 import { agentIdentity } from "../identity";
 import { cardIssuer } from "../jobs/cards";
 import { keepListed } from "../listing";
+import { agentSealing } from "../sealing";
 import { JsonStore, quoteLimits } from "../store";
 import { hotelAgentApp } from "./app";
 import type { HotelAgentConfig } from "./config";
@@ -21,6 +22,7 @@ import { hotelWorker } from "./worker";
  */
 export async function startHotelAgent(config: HotelAgentConfig) {
   const agent = privateKeyToAccount(config.key);
+  const sealing = agentSealing(config.key, agent.address);
   const market = marketClient({ url: config.marketUrl, account: agent });
   const registry = new MandateClient(registryAddress());
   const lite = new LiteApiClient(config.liteApiKey);
@@ -45,6 +47,7 @@ export async function startHotelAgent(config: HotelAgentConfig) {
 
   const listed = keepListed(market, {
     name: config.name,
+    sealKey: sealing.publicKey,
     skill: "hotels",
     title: config.title,
     description: config.description,
@@ -61,11 +64,22 @@ export async function startHotelAgent(config: HotelAgentConfig) {
   const identity = agentIdentity({
     ...config,
     agent,
+    sealing,
     ens: ensNameOf(config.name),
     form: HOTEL_FORM,
   });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
-  const app = hotelAgentApp({ config, registry, lite, agent, quotes, jobs, worker, watcher });
+  const app = hotelAgentApp({
+    config,
+    registry,
+    lite,
+    agent,
+    quotes,
+    jobs,
+    worker,
+    watcher,
+    sealing,
+  });
   identity.routes(app);
   return {
     app,

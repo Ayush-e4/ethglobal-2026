@@ -8,6 +8,7 @@ import { agentIdentity } from "../identity";
 import { cardIssuer } from "../jobs/cards";
 import { JobWorker } from "../jobs/worker";
 import { keepListed } from "../listing";
+import { agentSealing } from "../sealing";
 import { JsonStore, quoteLimits } from "../store";
 import { flightAgentApp } from "./app";
 import type { FlightAgentConfig } from "./config";
@@ -18,6 +19,7 @@ import type { FlightJob, FlightQuote } from "./types";
 /** Wires SkyHop up: its signed listing sent to the market (in the background), jobs resumed. */
 export async function startFlightAgent(config: FlightAgentConfig) {
   const agent = privateKeyToAccount(config.key);
+  const sealing = agentSealing(config.key, agent.address);
   const market = marketClient({ url: config.marketUrl, account: agent });
   const registry = new MandateClient(registryAddress());
   const duffel = new DuffelClient(config.duffelToken);
@@ -38,6 +40,7 @@ export async function startFlightAgent(config: FlightAgentConfig) {
 
   void keepListed(market, {
     name: config.name,
+    sealKey: sealing.publicKey,
     skill: "flights",
     title: config.title,
     description: config.description,
@@ -53,11 +56,21 @@ export async function startFlightAgent(config: FlightAgentConfig) {
   const identity = agentIdentity({
     ...config,
     agent,
+    sealing,
     ens: ensNameOf(config.name),
     form: FLIGHT_FORM,
   });
   void identity.ensure(); // ERC-8004 on Hedera: once, in the background
-  const app = flightAgentApp({ config, registry, duffel, agent, quotes, jobs, worker });
+  const app = flightAgentApp({
+    config,
+    registry,
+    duffel,
+    agent,
+    quotes,
+    jobs,
+    worker,
+    sealing,
+  });
   identity.routes(app);
   return { app, agent };
 }

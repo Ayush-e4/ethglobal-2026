@@ -54,7 +54,7 @@ export class EscrowedLookups {
   ) {}
 
   /** The payment settled into escrow for us: check it is what was offered, then deliver. */
-  async accept(escrowId: Hex, answer: unknown) {
+  async accept(escrowId: Hex, answer: unknown, salt?: string) {
     const escrow = await this.d.registry.getEscrow(escrowId);
     if (
       escrow.state !== "held" ||
@@ -71,7 +71,7 @@ export class EscrowedLookups {
       const r = await this.d.registry.refund(this.d.agent, escrowId).catch(() => null);
       return { ok: false as const, reason: problem, refundTx: r?.transactionHash };
     }
-    const job: EscrowedLookup = { escrowId, status: "held", answerHash: answerHash(answer) };
+    const job: EscrowedLookup = { escrowId, status: "held", answerHash: answerHash(answer, salt) };
     this.d.jobs.set(escrowId, job);
     this.schedule(escrowId, 0);
     return { ok: true as const, job };

@@ -157,7 +157,10 @@ export class SubEscrows {
           (e.resultHash.toLowerCase() === p.answerHash.toLowerCase()
             ? null
             : "the agent delivered a different answer than the one it sent");
-        return bad ? this.dispute(p, bad) : this.release(p);
+        // The books say it did not match, never what was asked.
+        return bad
+          ? this.dispute(p, p.problem ? "it did not match the request" : bad)
+          : this.release(p);
       }
       case "released":
         await this.decide(p, "paid", `${p.hire.name} was paid: Hedera released the fee`);

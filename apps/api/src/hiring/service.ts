@@ -7,6 +7,8 @@ import type { Db } from "../db/client";
 import { type Hire, hires, type Limit, quotes, type User } from "../db/schema";
 import { inPersonPayer } from "../inperson/pay";
 import type { Receipt } from "../records/store";
+import { buyerKeys } from "../seal/buyer";
+import { type SealedHire, type SealKey, sealedBooking, sealedFlag, sealFor } from "../seal/gate";
 import { type Guest, type GuestGate, guestFor } from "../travellers/service";
 import { browseApprovals } from "./approvals";
 import { cancelBooking } from "./cancel-booking";
@@ -22,7 +24,7 @@ import {
   liveLimit,
   NeedsLimit,
 } from "./limits";
-import { lookupAsker } from "./lookups";
+import { lookupAsker, verifiedAsk } from "./lookups";
 import { AgentRefused, PayError, payAgent, TEST_TRAVELLER } from "./pay";
 
 const USDC_TESTNET = "0.0.429274";
@@ -49,11 +51,13 @@ export function hiringService(
     onPaid?: (receipt: Receipt) => void; // every payment, for the public record (HCS)
     // Before paying an agent: why not, in words (its ENS name isn't proven to be it), or null.
     verifyAgent?: (agentAddress: string) => Promise<string | null>;
+    sealKey?: (agentAddress: string) => Promise<SealKey>;
   } = {},
 ) {
   const registry = new MandateClient(cfg.registry);
   const ids = new HederaIds(cfg.mirrorUrl);
   const concierge = privateKeyToAccount(cfg.conciergeKey);
+  const buyer = buyerKeys(cfg.conciergeKey);
   const demoOwner = privateKeyToAccount(`0x${cfg.demoWallet.key}`);
   const token = tokenIdToEvmAddress(process.env.USDC_TOKEN_ID || USDC_TESTNET);
   const save = async (id: string, changes: Partial<Hire>) => {
@@ -66,7 +70,7 @@ export function hiringService(
   return {
     registry,
 
-    async hire(user: User, chatId: string, quoteKey: string): Promise<Hire> {
+    async hire(user: User, chatId: string, quoteKey: string): Promise<SealedHire> {
       const [quote] = await db
         .select()
         .from(quotes)
@@ -86,6 +90,7 @@ export function hiringService(
       // paid to one whose name contradicts its identity.
       const refused = await gates.verifyAgent?.(quote.agentAddress);
       if (refused) throw new HireError(refused);
+      const seal = await sealFor(gates.sealKey, quote.agentName, quote.agentAddress);
       // Demo accounts spend from the shared demo wallet, within daily caps. Passkey accounts
       // spend from their own Face ID wallet, through a limit they approved for this agent here.
       const demo = user.isDemo;
@@ -176,6 +181,7 @@ export function hiringService(
           endpoint: quote.endpoint,
           quoteKey,
           guest: sent,
+          ...sealedBooking(seal, buyer.forHire(hire.id)),
           expect: { maxAmount: total, payee },
         });
         const changes = {
@@ -195,7 +201,7 @@ export function hiringService(
           amountUnits: total.toString(),
           hederaTx: paid.payTx,
         });
-        return { ...hire, ...changes };
+        return { ...hire, ...changes, ...sealedFlag(seal) };
       } catch (err) {
         const note = err instanceof PayError ? `payment refused: ${err.message}` : "payment failed";
         console.error(`hire ${hire.id.slice(0, 8)}: ${note}: ${String(err).slice(0, 240)}`);
@@ -257,14 +263,8 @@ export function hiringService(
     list: (chatId: string) => db.select().from(hires).where(eq(hires.chatId, chatId)),
 
     /** Ask a lookup agent: its small fee is paid straight to it, the answer comes back (lookups.ts). */
-    ask: (
-      (asker) =>
-      async (...a: Parameters<typeof asker>) => {
-        const refused = await gates.verifyAgent?.(a[2].agent);
-        if (refused) throw new HireError(refused);
-        return asker(...a);
-      }
-    )(
+    ask: verifiedAsk(
+      gates.verifyAgent,
       lookupAsker({
         onPaid: gates.onPaid,
         db,
@@ -274,6 +274,7 @@ export function hiringService(
         token,
         demo: { owner: demoOwner, accountId: cfg.demoWallet.id, caps: cfg.caps },
         ownWallet,
+        sealKey: gates.sealKey,
       }),
     ),
 

@@ -14,7 +14,18 @@ export class AgentRefused extends PayError {}
  * What a lookup agent puts on-chain when it marks an escrowed lookup delivered, and what the
  * buyer recomputes from the answer it received: keccak256 of the answer's JSON text.
  */
-export const answerHash = (answer: unknown): Hex => keccak256(toHex(JSON.stringify(answer)));
+export const answerHash = (answer: unknown, salt?: string): Hex =>
+  keccak256(toHex(salt ? `${JSON.stringify(answer)}|${salt}` : JSON.stringify(answer)));
+
+/**
+ * A sealed lookup (docs/sealed-jobs.md): `param` is the request's `sealed` query parameter (the
+ * input, sealed to the agent) and `open` reads its sealed reply. A sealed reply carries a `salt`
+ * the agent mixed into the delivery hash, so the public hash can't confirm a guessed answer.
+ */
+export interface SealedLookup {
+  param: string;
+  open(body: unknown): unknown;
+}
 
 /**
  * A lookup: the buyer's key pays the agent's fee straight to it (no escrow: the answer is the
@@ -36,6 +47,7 @@ export async function payForAnswer(d: {
   input: Record<string, unknown>;
   expect: { maxAmount: bigint; payee: `0x${string}` }; // its listed fee, to it
   escrow?: { minReviewSeconds?: number; onSigned?: (p: SignedPayment) => void };
+  sealed?: SealedLookup; // send the input sealed (`input` is then not put in the URL)
   fetchImpl?: typeof fetch;
 }) {
   const scheme = new MandateClientScheme({
@@ -61,12 +73,21 @@ export async function payForAnswer(d: {
   ).register(NETWORK, scheme);
   const pay = wrapFetchWithPayment(d.fetchImpl ?? fetch, client);
   const url = new URL("answer", d.endpoint.endsWith("/") ? d.endpoint : `${d.endpoint}/`);
-  for (const [k, v] of Object.entries(d.input)) url.searchParams.set(k, String(v));
+  if (d.sealed) url.searchParams.set("sealed", d.sealed.param);
+  else for (const [k, v] of Object.entries(d.input)) url.searchParams.set(k, String(v));
   const res = await pay(url, { signal: AbortSignal.timeout(60_000) });
-  const json = (await res.json().catch(() => null)) as {
+  let json = (await res.json().catch(() => null)) as {
     answer?: unknown;
+    salt?: string;
     message?: string;
   } | null;
+  if (d.sealed && res.status === 200) {
+    try {
+      json = d.sealed.open(json) as typeof json;
+    } catch {
+      throw new PayError("the agent's reply could not be opened");
+    }
+  }
   if (res.status === 404)
     throw new AgentRefused(json?.message ?? "Nothing found: nothing was charged.");
   const settled = res.headers.get("PAYMENT-RESPONSE");
@@ -80,6 +101,6 @@ export async function payForAnswer(d: {
     answer: answer.data,
     payTx: payment.transaction,
     /** keccak256 of the answer exactly as it came, to compare with what the agent delivers. */
-    answerHash: answerHash(json?.answer),
+    answerHash: answerHash(json?.answer, json?.salt),
   };
 }

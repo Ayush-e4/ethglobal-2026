@@ -23,6 +23,7 @@
     "@app/hedera": "workspace:*",
     "@app/mandates": "workspace:*",
     "@app/records": "workspace:*",
+    "@app/seal": "workspace:*",
     "@app/shared": "workspace:*",
     "@app/x402": "workspace:*",
     "@hono/node-server": "^2.1.5",

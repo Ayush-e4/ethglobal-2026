@@ -1,4 +1,6 @@
+import { sealedGet } from "@app/seal";
 import { formatUsdc } from "@app/shared";
+import type { SealInfo } from "./sealed";
 
 export interface Offer {
   key: string;
@@ -14,11 +16,25 @@ export async function getQuote(
   query: Record<string, string>,
   maxUnits: bigint,
   fetchImpl: typeof fetch = fetch,
+  seal?: SealInfo, // set: the form goes sealed to the agent (its task stays in the clear)
 ): Promise<Offer> {
   const url = new URL(quoteUrl);
-  for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+  const { task, ...form } = query;
+  const call = seal
+    ? sealedGet({
+        purpose: "quote",
+        agent: seal.address,
+        agentKey: seal.key,
+        task: task ?? "",
+        input: form,
+      })
+    : null;
+  if (task) url.searchParams.set("task", task);
+  if (call) url.searchParams.set("sealed", call.param);
+  else for (const [k, v] of Object.entries(form)) url.searchParams.set(k, v);
   const res = await fetchImpl(url, { signal: AbortSignal.timeout(30_000) });
-  const json = (await res.json().catch(() => null)) as {
+  const raw = await res.json().catch(() => null);
+  const json = (call && res.ok ? call.open(raw) : raw) as {
     offers?: Offer[];
     reason?: string;
     error?: string;

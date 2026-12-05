@@ -37,6 +37,8 @@ import { marketplace } from "./market/setup";
 import { recordPublisher } from "./records/publisher";
 import { marketRecords } from "./records/store";
 import { hederaTopic } from "./records/topic";
+import { buyerKeys, resultOpener } from "./seal/buyer";
+import { listingSealKey, type SealKeys } from "./seal/keys";
 import { travellerService } from "./travellers/service";
 import { hederaWalletChain } from "./wallet/chain";
 import { loadWalletConfig } from "./wallet/config";
@@ -70,7 +72,9 @@ const travellers = travellerService(db);
 // Reported problems, on the agent's public record: the market counts them per agent.
 const disputes = disputeRecords(db, pub);
 // The market, gated by our review of each agent (checked again hourly, and after a report).
-const { market, reviews, reads } = marketplace(db, pub, config.appOrigin);
+// A job is sealed to the agent's key (docs/sealed-jobs.md): ENS-verified when ENS can confirm it.
+const sealKeys: SealKeys = (a) => (ens ? ens.sealing(a) : listingSealKey(a));
+const { market, reviews, reads } = marketplace(db, pub, config.appOrigin, sealKeys);
 // ENS names for agents (Sepolia, via SEPOLIA_RPC_URL): an agent claims a name in its signed
 // listing and it's believed only if it resolves to the agent's key and its ERC-8004 entry. If
 // ENS can't be reached the market works as before, without badges. ENS_DISABLED=1 turns it off;
@@ -96,6 +100,10 @@ const records = marketRecords(db, pub, {
 const hiring = hiringService(db, loadHiringConfig(), (id) => wallets.get(id, false), {
   guest: travellers.gate(),
   verifyAgent: ens ? (address) => ens.refusal(address) : undefined,
+  async sealKey(address) {
+    const a = (await market.all()).find((x) => x.agent.toLowerCase() === address.toLowerCase());
+    return a ? sealKeys(a) : { status: "none" };
+  },
   async onDispute(hire, reason, outcome) {
     await disputes.onDispute(hire, reason, outcome);
     void reviews.onDispute(hire.quoteKey).catch(() => {});
@@ -279,6 +287,8 @@ await hireFollower(
       await deals.onReleased(h);
     },
     onDisputeSettled: disputes.onSettled,
+    // What a sealed job delivered: opened with the hire's own key (seal/buyer.ts).
+    ...(conciergeKey ? { openSealed: resultOpener(db, buyerKeys(conciergeKey)) } : {}),
   },
 ).start();
 serve({ fetch: app.fetch, port: config.port }, () =>

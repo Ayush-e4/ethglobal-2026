@@ -165,7 +165,7 @@ describe("Scout settles a lookup it paid into escrow", () => {
       category: "agent",
     });
     expect(lines().find((l) => l.description.startsWith("Disputed"))?.description).toMatch(
-      /doesn't mention UNI/,
+      /did not match the request/,
     );
     // the cost is reversed: the books net to nothing for this lookup
     expect(ledger.totals().costUnits).toBe("0");

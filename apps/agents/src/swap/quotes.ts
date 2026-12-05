@@ -37,7 +37,7 @@ export async function makeSwapQuote(
     chain: SwapChain;
     config: Pick<SwapConfig, "feeUsd" | "slippageBps">;
   },
-  input: { task: string; query: Record<string, string | undefined> },
+  input: { task: string; query: Record<string, unknown> },
 ): Promise<MadeQuote> {
   const filled = checkForm(SWAP_FORM, input.query, { coerce: true });
   if (!filled.ok) return { ok: false, issues: filled.problems };
