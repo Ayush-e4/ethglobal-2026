@@ -5,12 +5,12 @@ export function ReviewBadge({ review }: { review: AgentReviewView | null }) {
   const [label, tone] = !review
     ? ["Not reviewed", "bg-side text-ink-3"]
     : review.status === "approved"
-      ? ["✓ Checked by Shikigami", "bg-ok-soft text-ok"]
+      ? ["✓ Checked by Shikigami", "bg-mint text-mint-ink"]
       : review.status === "suspended"
         ? ["Hidden: failed its checks", "bg-bad-soft text-bad"]
         : ["Didn't pass its checks", "bg-bad-soft text-bad"];
   return (
-    <span className={`flex-none rounded-full px-2.5 py-0.5 text-xs font-semibold ${tone}`}>
+    <span className={`flex-none rounded-full px-2.5 py-0.5 text-xs font-bold ${tone}`}>
       {label}
     </span>
   );
