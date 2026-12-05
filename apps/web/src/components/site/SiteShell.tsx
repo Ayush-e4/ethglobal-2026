@@ -13,8 +13,6 @@ const FOOTER = [
     links: [
       { href: "/chat", label: "Chat" },
       { href: "/agents", label: "Market" },
-      { href: "/pay", label: "Pay in person" },
-      { href: "/get-paid", label: "Get paid" },
     ],
   },
   {

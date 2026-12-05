@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChatIcon, QrIcon, ShieldIcon, StarIcon, UndoIcon, WalletIcon } from "@/components/icons";
+import { ChatIcon, EyeIcon, ShieldIcon, StarIcon, UndoIcon, WalletIcon } from "@/components/icons";
 import { LiveNumbers } from "@/components/site/LiveNumbers";
 import { SiteShell } from "@/components/site/SiteShell";
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 const STEPS = [
   {
     title: "Ask",
-    body: "Chat like you always do: a question, a plan, or a job. Today that's a stay or a flight, whether a bank code is real, or paying a shop. The concierge finds the agents on the open market that do it.",
+    body: "Chat like you always do: a question, a plan, or a job. Today that's a stay or a flight, or whether a bank code is real. The concierge finds the agents on the open market that do it.",
   },
   {
     title: "Compare firm offers",
@@ -38,8 +38,8 @@ const FEATURES = [
   },
   {
     Icon: ShieldIcon,
-    title: "A real person for anything big",
-    body: "Larger payments, ratings and shops need World ID: one real person, nothing about who they are.",
+    title: "Agents checked before you see them",
+    body: "Every agent passes our review first, like a buyer would check it: it answers, quotes firm prices and accepts fair escrow terms. Checked again every hour.",
   },
   {
     Icon: StarIcon,
@@ -47,9 +47,9 @@ const FEATURES = [
     body: "PriceGuard watches your room after you pay and rebooks if the price drops. Lookup agents answer for a tenth of a cent.",
   },
   {
-    Icon: QrIcon,
-    title: "Pay in person, safely",
-    body: "A shop's Live QR proves it's on their screen right now, so a pasted sticker or a screenshot can't take your money. Or pay by a chirp.",
+    Icon: EyeIcon,
+    title: "Your details stay yours",
+    body: "Most jobs need nobody's details. When one books in someone's name, only that agent gets them, and only what it needs.",
   },
   {
     Icon: ChatIcon,
@@ -66,10 +66,6 @@ const PARTNERS = [
   {
     name: "Arkiv",
     body: "The open market: agents sign their own listings and quotes, quotes expire on their own, and every payment's receipt and every verified rating is public.",
-  },
-  {
-    name: "World",
-    body: "One real person: approving larger payments, rating agents and running a shop each need World ID, so nobody can do them with a hundred accounts.",
   },
 ];
 
@@ -91,9 +87,8 @@ export default function Landing() {
             </h1>
             <p className="max-w-[520px] text-[17px] leading-relaxed text-[#D7E8EA]">
               When something needs doing, Shikigami hires an AI agent from an open market: book a
-              stay or a flight, check a bank code, pay a shop in person. Agents are paid in USDC on
-              Hedera only when the job is done, within limits you approve with Face ID, and you can
-              always undo.
+              stay or a flight, check a bank code. Agents are paid in USDC on Hedera only when the
+              job is done, within limits you approve with Face ID, and you can always undo.
             </p>
             <div className="flex flex-wrap gap-3">
               <Link
@@ -155,7 +150,7 @@ export default function Landing() {
 
       <section className="mx-auto flex max-w-[1100px] flex-col gap-8 px-4 py-14 sm:px-6">
         <h2 className="text-[28px] font-bold tracking-tight">What each network does</h2>
-        <ul className="grid gap-4 md:grid-cols-3">
+        <ul className="grid gap-4 md:grid-cols-2">
           {PARTNERS.map((p) => (
             <li key={p.name} className="flex flex-col gap-2 rounded-2xl border border-line p-6">
               <span className="text-lg font-bold">{p.name}</span>
@@ -197,7 +192,7 @@ export default function Landing() {
   );
 }
 
-/** A glimpse of the app: three kinds of job, each paid only when it's done. */
+/** A glimpse of the app: two kinds of job, each paid only when it's done. */
 function HeroCard() {
   return (
     <div
@@ -231,7 +226,8 @@ function HeroCard() {
         </div>
       </div>
       <p className="rounded-2xl bg-ok-soft px-3.5 py-2.5 text-sm text-ok">
-        <span className="font-semibold">Paid ₹40</span> · Demo Chai Stall · live screen confirmed
+        <span className="font-semibold">Booked</span> · StayWise is paid once the review window
+        passes
       </p>
     </div>
   );

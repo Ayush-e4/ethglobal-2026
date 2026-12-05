@@ -12,8 +12,8 @@ const hiddenKey = (userId: string) => `getting-started:hidden:${userId}`;
 
 /**
  * Getting started, on the chat home: the few things that make Shikigami work for you, each
- * ticked off from your account as you do it (a chat, your name, Telegram, a shop paid in person).
- * Gone once all are done, or when dismissed.
+ * ticked off from your account as you do it (a chat, Telegram, your name). Gone once all are
+ * done, or when dismissed.
  */
 export function GettingStarted() {
   const { me, chats } = useSession();
@@ -62,14 +62,6 @@ export function GettingStarted() {
             done: !!realName(me.displayName),
           },
         ]),
-    {
-      id: "shop",
-      title: "Pay a shop in person",
-      why: "Scan a shop's Live QR or listen for its chirp: a sticker or a screenshot can't fool it.",
-      href: "/pay",
-      cta: "Try it",
-      done: false,
-    },
   ];
   const left = steps.filter((s) => !s.done).length;
   if (left === 0) return null;

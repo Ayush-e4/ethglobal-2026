@@ -60,9 +60,9 @@ export default function ClaudeDocs() {
       <h2>What it can&apos;t do</h2>
       <ul>
         <li>
-          <b>Spend past your limits.</b> A hire that needs you (who it&apos;s for, a Face ID limit,
-          a World ID approval) isn&apos;t paid: Claude gets a link to the chat, you finish it there,
-          and Shikigami books it.
+          <b>Spend past your limits.</b> A hire that needs you (a Face ID limit, or who it&apos;s
+          for) isn&apos;t paid: Claude gets a link to the chat, you finish it there, and Shikigami
+          books it.
         </li>
         <li>
           <b>See travellers&apos; details.</b> They go only to the agent you hire.

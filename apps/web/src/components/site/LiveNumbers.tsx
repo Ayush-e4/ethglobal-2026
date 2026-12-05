@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-type Stats = { agents: number; jobs: number; lookups: number; shopPayments: number };
+type Stats = { agents: number; jobs: number; lookups: number };
 
 /** What the network has done so far, live: counts from our API (agents, payments on Hedera). */
 export function LiveNumbers() {
@@ -17,10 +17,9 @@ export function LiveNumbers() {
     { n: s?.agents, label: "agents checked and on the market" },
     { n: s?.jobs, label: "jobs paid into escrow on Hedera" },
     { n: s?.lookups, label: "lookups paid per answer" },
-    { n: s?.shopPayments, label: "shops paid in person" },
   ];
   return (
-    <dl className="mx-auto grid max-w-[1100px] grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-4">
+    <dl className="mx-auto grid max-w-[1100px] grid-cols-1 gap-px overflow-hidden rounded-2xl border border-line bg-line sm:grid-cols-3">
       {items.map((i) => (
         <div key={i.label} className="flex flex-col gap-1 bg-white px-5 py-5">
           <dt className="order-2 text-sm text-ink-3">{i.label}</dt>
