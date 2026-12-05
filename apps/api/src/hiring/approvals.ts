@@ -1,15 +1,11 @@
 import { approveStepMessage } from "@app/shared";
-import { and, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { LocalAccount } from "viem";
 import { z } from "zod";
 import type { Db } from "../db/client";
-import { type Hire, hires, marketAgents, quotes } from "../db/schema";
-import { agentFetcher } from "../net/agent-fetch";
+import { type Hire, hires } from "../db/schema";
+import { browseJobs, Steps } from "./browse-job";
 import { HireError } from "./errors";
-import { jobAuth } from "./job-token";
-
-/** The skill of the agent that browses websites for you (apps/agents/src/browser). */
-export const BROWSE_SKILL = "browse";
 
 export type ApprovalStatus = "pending" | "approved" | "declined" | "expired";
 
@@ -32,19 +28,6 @@ export interface Approval {
   hasShot: boolean;
 }
 
-const MAX_SHOT_BYTES = 4_000_000;
-/** What a screenshot must be: a JPEG or a PNG by its first bytes. */
-export function imageType(b: Uint8Array): "jpeg" | "png" | null {
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpeg";
-  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
-  return null;
-}
-
-const Steps = z.object({
-  events: z.array(z.looseObject({ type: z.string(), seq: z.number(), at: z.number() })).max(2000),
-  done: z.boolean().default(false),
-  waiting: z.array(z.looseObject({ id: z.string() })).default([]),
-});
 const Asked = z.object({
   id: z.string().regex(/^[0-9a-f]{12}$/),
   seq: z.number(),
@@ -101,11 +84,11 @@ export function approvalsFromSteps(hire: Hire, raw: unknown): Approval[] {
 
 /**
  * A browsing agent asks before it submits a form or sends a message. This reads those questions
- * from the agent's job (`GET <jobUrl>/steps`), and sends the user's answer back the way a
- * cancelled booking is: signed with the concierge's key (the AI key on the user's limit), which
- * the agent checks against what Hedera records for the escrow, so only the buyer can answer, and
- * a "yes" can't be replayed as a "no". Looks are kept for a moment, so the chat, the live view
- * and Telegram polling together don't make the agent answer three times a second.
+ * from the agent's job (`GET <jobUrl>/steps`, through browse-job.ts, which keeps a look for a
+ * moment), and sends the user's answer back the way a cancelled booking is: signed with the
+ * concierge's key (the AI key on the user's limit), which the agent checks against what Hedera
+ * records for the escrow, so only the buyer can answer, and a "yes" can't be replayed as a "no".
+ * `jobs` is the reader it shares with the chat's screenshots (browse-shots.ts).
  */
 export function browseApprovals(d: {
   db: Db;
@@ -113,55 +96,15 @@ export function browseApprovals(d: {
   fetchImpl?: typeof fetch;
   now?: () => number;
 }) {
-  // Each hire's job is read only at the origin of the agent's listed endpoint.
-  const endpoints = new Map<string, string>();
-  const getFor = (hire: Hire): typeof fetch =>
-    d.fetchImpl ?? agentFetcher({}, endpoints.get(hire.id) ?? hire.jobUrl ?? undefined);
-  const now = d.now ?? Date.now;
-  const seen = new Map<string, { at: number; list: Approval[] }>();
-
-  async function look(hire: Hire): Promise<Approval[]> {
-    if (!hire.jobUrl) return [];
-    const have = seen.get(hire.id);
-    if (have && now() - have.at < 1500) return have.list;
-    const res = await getFor(hire)(`${hire.jobUrl}/steps`, {
-      headers: jobAuth(hire),
-      signal: AbortSignal.timeout(5000),
-    }).catch(() => null);
-    // An agent that can't be reached for a moment: what we last saw stands.
-    const list = res?.ok ? approvalsFromSteps(hire, await res.json().catch(() => null)) : null;
-    if (!list) return have?.list ?? [];
-    seen.set(hire.id, { at: now(), list });
-    if (seen.size > 500) seen.delete(seen.keys().next().value as string);
-    return list;
-  }
-
-  /** The chat's hires of the browsing agent that are still at work (or just were). */
-  async function browseHires(where: ReturnType<typeof eq>): Promise<Hire[]> {
-    const rows = await d.db
-      .select({ hire: hires, endpoint: quotes.endpoint })
-      .from(hires)
-      .innerJoin(quotes, eq(quotes.key, hires.quoteKey))
-      .innerJoin(marketAgents, eq(marketAgents.address, quotes.agentAddress))
-      .where(
-        and(
-          where,
-          eq(marketAgents.skill, BROWSE_SKILL),
-          inArray(hires.status, ["held", "delivered", "released", "refunded"]),
-        ),
-      );
-    for (const r of rows) endpoints.set(r.hire.id, r.endpoint);
-    return rows.map((r) => r.hire);
-  }
-
-  async function ofHire(hireId: string): Promise<Hire | null> {
-    return (await browseHires(eq(hires.id, hireId)))[0] ?? null;
-  }
+  const jobs = browseJobs(d);
+  const look = async (hire: Hire): Promise<Approval[]> =>
+    approvalsFromSteps(hire, await jobs.steps(hire));
 
   return {
+    jobs,
     /** Every question the chat's browsing hires have asked, newest last. */
     async forChat(chatId: string): Promise<Approval[]> {
-      const mine = await browseHires(eq(hires.chatId, chatId));
+      const mine = await jobs.hiresWhere(eq(hires.chatId, chatId));
       return (await Promise.all(mine.map(look)))
         .flat()
         .sort((a, b) => a.askedAt.localeCompare(b.askedAt));
@@ -169,17 +112,18 @@ export function browseApprovals(d: {
 
     /** One hire's questions; empty for any agent that isn't a browsing one. */
     async forHire(hireId: string): Promise<Approval[]> {
-      const hire = await ofHire(hireId);
+      const hire = await jobs.ofHire(hireId);
       return hire ? look(hire) : [];
     },
 
     /** The user's answer, signed and sent to the agent. */
     async answer(chatId: string, hireId: string, approvalId: string, approve: boolean) {
-      const hire = await ofHire(hireId);
-      if (!hire || hire.chatId !== chatId || !hire.escrowId || !hire.jobUrl)
-        throw new HireError("No such job.");
-      seen.delete(hire.id); // look fresh: it may have been answered or lapsed a second ago
-      const asked = (await look(hire)).find((a) => a.id === approvalId);
+      const hire = await jobs.ofHire(hireId, chatId);
+      if (!hire?.escrowId || !hire.jobUrl) throw new HireError("No such job.");
+      // Look fresh: it may have been answered or lapsed a second ago.
+      const asked = approvalsFromSteps(hire, await jobs.steps(hire, true)).find(
+        (a) => a.id === approvalId,
+      );
       if (!asked) throw new HireError("That question isn't there any more.");
       if (asked.status !== "pending")
         throw new HireError(
@@ -190,45 +134,33 @@ export function browseApprovals(d: {
       const signature = await d.concierge.signMessage({
         message: approveStepMessage(hire.escrowId, approvalId, approve),
       });
-      const res = await getFor(hire)(`${hire.jobUrl}/approvals/${approvalId}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ approve, signature }),
-        signal: AbortSignal.timeout(15_000),
-      }).catch(() => null);
+      const res = await jobs
+        .fetcherFor(hire)(`${hire.jobUrl}/approvals/${approvalId}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ approve, signature }),
+          signal: AbortSignal.timeout(15_000),
+        })
+        .catch(() => null);
       if (res?.status === 409) throw new HireError("That question isn't waiting any more.");
       if (!res?.ok)
         throw new HireError(
           `${hire.agentName} didn't take the answer (${res ? `HTTP ${res.status}` : "unreachable"}). Try again.`,
         );
-      seen.delete(hire.id);
+      jobs.forget(hire.id);
       return { ...asked, status: approve ? ("approved" as const) : ("declined" as const) };
     },
 
     /** The screenshot the agent took when it asked, passed through (the agent's address stays private). */
     async shot(chatId: string, hireId: string, approvalId: string) {
-      const hire = await ofHire(hireId);
-      if (!hire || hire.chatId !== chatId || !hire.jobUrl) return null;
-      const steps = await getFor(hire)(`${hire.jobUrl}/steps`, {
-        headers: jobAuth(hire),
-        signal: AbortSignal.timeout(5000),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null);
-      const seq = (Steps.safeParse(steps).data?.events ?? []).find(
+      const hire = await jobs.ofHire(hireId, chatId);
+      const log = hire ? await jobs.steps(hire) : null;
+      const seq = log?.events.find(
         (e) => e.type === "approval_request" && e.id === approvalId && typeof e.shot === "string",
       )?.seq;
-      if (!Number.isInteger(seq)) return null;
-      const fetchShot =
-        d.fetchImpl ?? agentFetcher({}, endpoints.get(hire.id) ?? hire.jobUrl, MAX_SHOT_BYTES);
-      const res = await fetchShot(`${hire.jobUrl}/steps/${seq}/shot`, {
-        headers: jobAuth(hire),
-        signal: AbortSignal.timeout(8000),
-      }).catch(() => null);
-      if (!res?.ok) return null;
-      const image = Buffer.from(await res.arrayBuffer());
-      // Only a real picture is passed on: whatever else an address returns never reaches the user.
-      return image.length <= MAX_SHOT_BYTES && imageType(image) ? image : null;
+      if (!hire || !seq) return null;
+      const got = await jobs.shot(hire, seq);
+      return "image" in got ? got.image : null;
     },
   };
 }
