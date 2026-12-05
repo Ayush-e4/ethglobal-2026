@@ -6,7 +6,7 @@ type Reply = { text: string; cards: Card[] };
 type Say = (chatId: string, text: string, extra?: Record<string, unknown>) => Promise<unknown>;
 
 /** Cards that ask the person to do something (approve, say who it's for). */
-export const ACTION_CARDS = new Set<Card["type"]>(["limit", "traveller"]);
+export const ACTION_CARDS = new Set<Card["type"]>(["limit", "traveller", "mcp_approval"]);
 
 /**
  * A concierge reply as Telegram messages: its text, and its cards the way the app shows them.

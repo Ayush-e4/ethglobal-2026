@@ -272,6 +272,8 @@ export * from "./inperson-schema";
 export * from "./lookup-schema";
 // The marketplace's reviews of agents.
 export * from "./market-schema";
+// The person's own tools: remote MCP servers the assistant may use.
+export * from "./mcp-schema";
 // Apps connected to an account (OAuth): Claude, for one.
 export * from "./oauth-schema";
 // The market's records: agents' signed listings and deliveries, receipts, ratings, disputes.
