@@ -33,10 +33,10 @@ if (what === "web" || what === "all") {
   remotion("render", "src/index.ts", "Hero", `${web}/hero.webm`, ...vp9);
   remotion("still", "src/index.ts", "Hero", `${web}/hero-poster.png`, settled);
   toWebp(`${web}/hero-poster.png`);
-  remotion("render", "src/index.ts", "HeroPortrait", `${web}/hero-portrait.mp4`, ...h264);
-  remotion("render", "src/index.ts", "HeroPortrait", `${web}/hero-portrait.webm`, ...vp9);
-  remotion("still", "src/index.ts", "HeroPortrait", `${web}/hero-portrait-poster.png`, settled);
-  toWebp(`${web}/hero-portrait-poster.png`);
+  remotion("render", "src/index.ts", "HeroSquare", `${web}/hero-square.mp4`, ...h264);
+  remotion("render", "src/index.ts", "HeroSquare", `${web}/hero-square.webm`, ...vp9);
+  remotion("still", "src/index.ts", "HeroSquare", `${web}/hero-square-poster.png`, settled);
+  toWebp(`${web}/hero-square-poster.png`);
 }
 if (what === "demo" || what === "all") {
   mkdirSync("out", { recursive: true });

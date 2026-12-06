@@ -1,9 +1,9 @@
 import { Composition } from "remotion";
 import { Hero } from "./Hero";
-import { LANDSCAPE, PORTRAIT } from "./layout";
+import { LANDSCAPE, SQUARE } from "./layout";
 import { FPS, LENGTH } from "./timing";
 
-/** The hero loop: one wide cut for desktops and the demo video, one tall cut for phones. */
+/** The hero loop: a square cut for the home page, wide cuts for the press kit and the demo video. */
 export function Root() {
   return (
     <>
@@ -26,13 +26,13 @@ export function Root() {
         defaultProps={{ layout: LANDSCAPE, scale: 1.2 }}
       />
       <Composition
-        id="HeroPortrait"
+        id="HeroSquare"
         component={Hero}
         durationInFrames={LENGTH}
         fps={FPS}
         width={1080}
-        height={1350}
-        defaultProps={{ layout: PORTRAIT }}
+        height={1080}
+        defaultProps={{ layout: SQUARE }}
       />
     </>
   );

@@ -12,8 +12,8 @@ CI never pull Remotion in.
 
 | id             | size      | used for                                |
 | -------------- | --------- | --------------------------------------- |
-| `Hero`         | 1600x900  | the home page, desktop                  |
-| `HeroPortrait` | 1080x1350 | the home page, phones                   |
+| `Hero`         | 1600x900  | the press kit                           |
+| `HeroSquare`   | 1080x1080 | the home page (desktop and phones)      |
 | `HeroWide`     | 1920x1080 | the demo video (not committed)          |
 
 The mascots come from the website's own files (`apps/web/public/mascots`), so the video always
@@ -25,7 +25,7 @@ matches the site. Fonts (Bricolage Grotesque, DM Sans) load through `@remotion/g
 cd video
 pnpm install
 pnpm run studio            # preview and scrub in the browser
-node render.mjs web        # apps/web/public/hero: hero(.mp4|.webm), hero-portrait(...), posters
+node render.mjs web        # apps/web/public/hero: hero(.mp4|.webm), hero-square(...), posters
 node render.mjs demo       # out/hero-1920x1080.mp4 for the demo video
 node render.mjs            # both
 ```

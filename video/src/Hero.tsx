@@ -129,12 +129,12 @@ export function Hero({ layout: L, scale = 1 }: { layout: Layout; scale?: number 
         <div
           style={{
             position: "absolute",
-            left: L.box.x,
-            width: boxW,
+            left: L.paid.x ?? L.box.x,
+            width: L.paid.w ?? boxW,
             top: L.paid.y,
             display: "flex",
             justifyContent: "center",
-            scale: String(L.box.s * interpolate(paid, [0, 1], [0.85, 1])),
+            scale: String((L.paid.s ?? L.box.s) * interpolate(paid, [0, 1], [0.85, 1])),
             ...rise(paid, 30),
           }}
         >
