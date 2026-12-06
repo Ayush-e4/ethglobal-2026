@@ -24,7 +24,7 @@ export function Buying({ b, name }: { b: BuyingView; name: string }) {
         </p>
       ) : (
         <ul className="flex flex-col gap-2.5">
-          {b.decisions.slice(0, 6).map((d) => {
+          {b.decisions.slice(0, 5).map((d) => {
             const others = d.asked.filter((a) => a.name !== d.chosen?.name);
             return (
               <li
