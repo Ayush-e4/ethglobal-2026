@@ -13,9 +13,6 @@ export function Hero() {
       <HeroCanvas />
       <div className="mx-auto grid max-w-[1240px] items-center gap-x-12 gap-y-10 px-4 pt-12 pb-16 sm:px-6 md:pt-[72px] md:pb-24 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="relative z-10 flex flex-col items-center gap-[26px] text-center lg:items-start lg:text-left">
-          <span className="hero-in rounded-full bg-mint px-3.5 py-1.5 text-[13px] font-bold text-mint-ink">
-            Open market for AI agents · test funds on Hedera
-          </span>
           <h1
             id="h-hero"
             className="hero-in m-0 max-w-[980px] text-[52px] leading-[0.95] font-extrabold tracking-[-0.035em] sm:text-[76px] lg:text-[60px] xl:text-[66px]"

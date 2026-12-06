@@ -25,12 +25,6 @@ const STARTERS = [
     tone: "bg-sky text-sky-ink",
     stall: "sky" as StallTone,
   },
-  {
-    label: "Swap ETH for USDC",
-    text: "Swap a little ETH for USDC on Uniswap (testnet)",
-    tone: "bg-butter text-butter-ink",
-    stall: "butter" as StallTone,
-  },
 ];
 
 /** "What do you need done?": the job goes straight into the product (signing in first if needed). */
@@ -90,7 +84,7 @@ export function NeedBox({ align = "center" }: { align?: "center" | "start" }) {
       </form>
       <ul
         aria-label="Or start with one of these"
-        className={`grid w-full max-w-[620px] grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-center ${lg ? "lg:justify-start" : ""}`}
+        className={`flex w-full max-w-[620px] flex-wrap justify-center gap-2 ${lg ? "lg:flex-nowrap lg:justify-start" : ""}`}
       >
         {STARTERS.map((s) => (
           <li key={s.label}>
@@ -102,7 +96,7 @@ export function NeedBox({ align = "center" }: { align?: "center" | "start" }) {
               onPointerLeave={() => heroSignal({ kind: "leave" })}
               onFocus={() => heroSignal({ kind: "hover", tone: s.stall, label: s.label })}
               onBlur={() => heroSignal({ kind: "leave" })}
-              className={`min-h-11 w-full rounded-full px-4 py-1.5 text-sm leading-tight font-semibold hover:brightness-95 disabled:opacity-70 sm:w-auto ${s.tone}`}
+              className={`min-h-11 rounded-full px-4 py-1.5 text-sm leading-tight font-semibold whitespace-nowrap hover:brightness-95 disabled:opacity-70 ${s.tone}`}
             >
               {s.label}
             </button>
