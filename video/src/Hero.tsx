@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { BOX, CARD, type Layout } from "./layout";
+import { BOX, BOX_WIDE, CARD, type Layout, wellCentre } from "./layout";
 import { Ask, BidCard, Check, Coin, EscrowBox, Paid, Spirit, Tag } from "./parts";
 import { C } from "./theme";
 import { T } from "./timing";
@@ -41,15 +41,17 @@ export function Hero({ layout: L, scale = 1 }: { layout: Layout; scale?: number 
   // While the two pass each other, Scout steps out to the right and Quill to the left.
   const pass = Math.sin(Math.min(Math.max(rank, 0), 1) * Math.PI);
 
-  // The coin: from Scout's price, up in an arc, into the box's slot.
+  // The coin: out of Scout's card on the right, then into the escrow's well, never over words.
   const fly = interpolate(frame, [T.coin, T.drop], [0, 1], clamp);
   const ease = fly < 0.5 ? 2 * fly * fly : 1 - (-2 * fly + 2) ** 2 / 2;
-  const from = { x: L.card.x + cardW - 150 * L.card.s, y: s0 + 40 * L.card.s };
-  const boxW = BOX.w * L.box.s;
-  const to = { x: L.box.x + boxW / 2, y: L.box.y + 30 * L.box.s };
-  const arc = Math.sin(ease * Math.PI);
-  const coinX = interpolate(ease, [0, 1], [from.x, to.x]) + arc * L.arc.bulge;
-  const coinY = interpolate(ease, [0, 1], [from.y, to.y]) - arc * L.arc.lift;
+  const from = { x: L.card.x + cardW + 54 * L.card.s, y: s0 + (CARD.h / 2) * L.card.s };
+  const to = wellCentre(L);
+  const boxW = (L.box.wide ? BOX_WIDE.w : BOX.w) * L.box.s;
+  // Hugging: down the margin first (y leads), then in to the well (x follows).
+  const kx = L.arc.hug ? fly ** 3 : ease;
+  const ky = L.arc.hug ? 1 - (1 - fly) ** 3 : ease;
+  const coinX = interpolate(kx, [0, 1], [from.x, to.x]);
+  const coinY = interpolate(ky, [0, 1], [from.y, to.y]) - Math.sin(ease * Math.PI) * L.arc.lift;
   const coinIn = interpolate(frame, [T.coin, T.coin + 8], [0, 1], clamp);
   const coinGone = interpolate(frame, [T.drop - 6, T.drop + 2], [1, 0], clamp);
   const coinScale = interpolate(frame, [T.drop - 8, T.drop + 2], [1, 0.4], clamp);
@@ -106,7 +108,7 @@ export function Hero({ layout: L, scale = 1 }: { layout: Layout; scale?: number 
         </Placed>
 
         <Placed x={L.box.x} y={L.box.y} s={L.box.s} style={rise(box, 40)}>
-          <EscrowBox style={{ scale: String(boxBump) }}>
+          <EscrowBox wide={L.box.wide} style={{ scale: String(boxBump) }}>
             <div style={{ scale: String(done), opacity: interpolate(done, [0, 0.3], [0, 1]) }}>
               <Check p={interpolate(frame, [T.done + 4, T.done + 18], [0, 1], clamp)} size={104} />
             </div>
@@ -123,7 +125,7 @@ export function Hero({ layout: L, scale = 1 }: { layout: Layout; scale?: number 
             opacity: coinIn * coinGone,
           }}
         >
-          <Coin label="0.0137" />
+          <Coin />
         </div>
 
         <div

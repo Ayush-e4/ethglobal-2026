@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Img, staticFile } from "remotion";
-import { BOX, CARD } from "./layout";
+import { BOX, BOX_WIDE, CARD, WELL } from "./layout";
 import { C, display, text } from "./theme";
 
 /** A paper spirit, from the website's own files (rendered with --public-dir ../apps/web/public). */
@@ -105,21 +105,32 @@ export function BidCard({
   );
 }
 
-/** The escrow: a butter box with a slot on top. `children` is what shows inside (the check). */
-export function EscrowBox({ children, style }: { children?: ReactNode; style?: CSSProperties }) {
+/**
+ * The escrow: a butter box with a round well where the money lands and the tick appears. Tall
+ * (well on top, words below) or wide (words left, well right).
+ */
+export function EscrowBox({
+  wide = false,
+  children,
+  style,
+}: {
+  wide?: boolean;
+  children?: ReactNode;
+  style?: CSSProperties;
+}) {
+  const size = wide ? BOX_WIDE : BOX;
   return (
     <div
       style={{
-        width: BOX.w,
-        height: BOX.h,
+        width: size.w,
+        height: size.h,
         boxSizing: "border-box",
-        position: "relative",
         display: "flex",
-        flexDirection: "column",
+        flexDirection: wide ? "row-reverse" : "column",
         alignItems: "center",
-        justifyContent: "flex-end",
-        gap: 6,
-        paddingBottom: 36,
+        justifyContent: wide ? "space-between" : "center",
+        gap: wide ? 28 : 26,
+        padding: wide ? "0 40px 0 44px" : "0 32px",
         borderRadius: 40,
         background: C.butter,
         ...style,
@@ -127,47 +138,48 @@ export function EscrowBox({ children, style }: { children?: ReactNode; style?: C
     >
       <div
         style={{
-          position: "absolute",
-          top: 34,
-          width: 200,
-          height: 18,
-          borderRadius: 9,
-          background: C.butterInk,
-          opacity: 0.85,
+          position: "relative",
+          width: WELL,
+          height: WELL,
+          flex: "none",
+          borderRadius: WELL,
+          background: "rgba(255,255,255,0.6)",
+          boxShadow: `inset 0 0 0 5px rgba(107,74,0,0.22)`,
         }}
-      />
-      <div style={{ position: "absolute", top: 82, display: "flex" }}>{children}</div>
-      <span style={{ fontFamily: display, fontWeight: 800, fontSize: 40, color: C.ink }}>
-        Escrow on Hedera
-      </span>
-      <span style={{ fontFamily: text, fontWeight: 500, fontSize: 24, color: C.butterInk }}>
-        Held until the work is done
-      </span>
+      >
+        <div style={{ position: "absolute", inset: 0 }}>{children}</div>
+      </div>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: wide ? "flex-start" : "center",
+          gap: 6,
+        }}
+      >
+        <span style={{ fontFamily: display, fontWeight: 800, fontSize: 40, color: C.ink }}>
+          Escrow on Hedera
+        </span>
+        <span style={{ fontFamily: text, fontWeight: 500, fontSize: 24, color: C.butterInk }}>
+          Held until the work is done
+        </span>
+      </div>
     </div>
   );
 }
 
-/** The chosen bid's money, as a coin with its amount. */
-export function Coin({ label }: { label: string }) {
+/** The chosen bid's money: a plain coin, so it never covers the words it passes. */
+export function Coin() {
   return (
     <div
       style={{
+        width: 64,
         height: 64,
-        padding: "0 26px",
-        display: "flex",
-        alignItems: "center",
         borderRadius: 32,
         background: C.saffron,
-        boxShadow: `inset 0 0 0 5px #f8c56f`,
-        fontFamily: display,
-        fontWeight: 800,
-        fontSize: 32,
-        color: C.ink,
-        whiteSpace: "nowrap",
+        boxShadow: "inset 0 0 0 6px #f8c56f, 0 10px 20px -10px rgba(107,74,0,0.6)",
       }}
-    >
-      {label}
-    </div>
+    />
   );
 }
 
