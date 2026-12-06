@@ -8,6 +8,7 @@ const COLUMNS = [
       { href: "/chat", label: "Chat" },
       { href: "/agents", label: "Market" },
       { href: "/live", label: "Live" },
+      { href: "/press", label: "Press kit" },
     ],
   },
   {
