@@ -7,7 +7,7 @@ function StallCard({ s }: { s: Stall }) {
   return (
     <article
       data-reveal
-      className={`flex flex-col gap-3.5 rounded-[28px] p-[22px] ${TONE[s.tone].bg}`}
+      className={`mb-5 flex break-inside-avoid flex-col gap-3.5 rounded-[28px] p-[22px] ${TONE[s.tone].bg}`}
     >
       <div className="flex flex-col gap-1">
         <h3 className="m-0 font-display text-2xl font-bold">{s.name}</h3>
@@ -69,7 +69,7 @@ export function Stalls({
         </p>
       </div>
       {!live && <ExampleTag />}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-5">
+      <div className="gap-5 md:columns-2 xl:columns-3">
         {stalls.map((s) => (
           <StallCard key={s.id} s={s} />
         ))}
