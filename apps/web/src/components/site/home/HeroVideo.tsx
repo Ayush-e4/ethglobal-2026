@@ -1,23 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
-/** Plays the hero loop only when it's welcome: motion allowed and not saving data. */
-function canPlay() {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-  const c = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  return !c?.saveData;
-}
+import { useHeroMode } from "./hero3d/mode";
 
 /**
  * The hero's moving picture: one job, from bids to payout, made with Remotion (see video/). A
- * still first (and for good when motion is reduced or data is saved), then a muted loop.
+ * still first; then either the paper scene takes over (and the still fades away), or, where the
+ * scene can't run, the muted loop plays; and when motion is reduced or data is saved, the still stays.
  */
 export function HeroVideo() {
-  const [play, setPlay] = useState(false);
-  useEffect(() => setPlay(canPlay()), []);
+  const mode = useHeroMode();
   return (
-    <div className="relative aspect-square w-full overflow-hidden rounded-[22px] bg-side sm:rounded-[28px]">
+    <div
+      className={`relative aspect-square w-full overflow-hidden rounded-[22px] bg-side transition-opacity duration-700 sm:rounded-[28px] ${mode === "gl" ? "opacity-0" : ""}`}
+    >
       {/* biome-ignore lint/performance/noImgElement: a fixed-size poster under the video; next/image adds nothing here */}
       <img
         src="/hero/hero-square-poster.webp"
@@ -27,7 +22,7 @@ export function HeroVideo() {
         height={1080}
         fetchPriority="high"
       />
-      {play && (
+      {mode === "video" && (
         <video
           aria-hidden
           tabIndex={-1}
