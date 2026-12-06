@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canvasRect, fitStage } from "./layout";
+import { canvasRect, fitStage, stageSquare } from "./layout";
 
 describe("stage fit", () => {
   it("centres a full-canvas spot with no offset", () => {
@@ -38,5 +38,21 @@ describe("stage fit", () => {
     expect(r.width).toBe(390);
     expect(r.top).toBeLessThan(800);
     expect(r.top + r.height).toBeGreaterThan(1158);
+  });
+});
+
+describe("stage square", () => {
+  it("holds a wide spot to its width over the spirits' spread, centred", () => {
+    const q = stageSquare({ left: 700, top: 0, width: 684, height: 720 }, true);
+    expect(q.width).toBeCloseTo(600, 5);
+    expect(q.height).toBe(q.width);
+    expect(q.left + q.width / 2).toBeCloseTo(700 + 342, 5);
+    expect(q.top + q.height / 2).toBeCloseTo(360, 5);
+  });
+
+  it("takes the shorter side on a phone", () => {
+    const q = stageSquare({ left: 0, top: 500, width: 390, height: 300 }, false);
+    expect(q.width).toBe(300);
+    expect(q.left).toBe(45);
   });
 });

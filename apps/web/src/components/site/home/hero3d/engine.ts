@@ -3,7 +3,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { MathUtils, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { onHeroSignal } from "./bus";
 import { keepsUp } from "./gate";
-import { canvasRect, fitStage, type Rect } from "./layout";
+import { canvasRect, fitStage, type Rect, stageSquare } from "./layout";
 import { animate } from "./motion";
 import { makeState } from "./state";
 import { makeStory } from "./story";
@@ -71,10 +71,11 @@ export async function startHeroScene(o: HeroSceneOptions) {
   let size = { w: 1, h: 1 };
   const layout = () => {
     const base = section.getBoundingClientRect();
-    const s = rectIn(spot, base);
+    const area = rectIn(spot, base);
+    const s = stageSquare(area, wide.matches);
     const c = canvasRect(
       { left: 0, top: 0, width: base.width, height: base.height },
-      s,
+      area,
       wide.matches,
     );
     Object.assign(canvas.style, {

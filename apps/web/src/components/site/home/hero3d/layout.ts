@@ -42,3 +42,18 @@ export function canvasRect(section: Rect, spot: Rect, wide: boolean): Rect {
   const pad = spot.height * 0.06;
   return { left: 0, top: spot.top - pad, width: section.width, height: spot.height + pad * 2 };
 }
+
+/**
+ * The square the stage is fitted to, centred in its spot. The four spirits stand wider than the
+ * stage is tall (about 1.14 times, with the lean towards the pointer), so on wide screens the
+ * square is held to the spot's width over that; on phones the scene is framed looser already.
+ */
+export function stageSquare(spot: Rect, wide: boolean): Rect {
+  const side = Math.max(1, Math.min(spot.width / (wide ? 1.14 : 1), spot.height));
+  return {
+    left: spot.left + (spot.width - side) / 2,
+    top: spot.top + (spot.height - side) / 2,
+    width: side,
+    height: side,
+  };
+}

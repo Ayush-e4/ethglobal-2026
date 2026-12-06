@@ -29,3 +29,17 @@
     opacity: 0;
   }
 }
+
+/* The hero is the whole first screen, under the sticky header (65px on phones, 69px from sm). */
+.hero-screen {
+  min-height: calc(100svh - 65px - env(safe-area-inset-top));
+}
+@media (min-width: 640px) {
+  .hero-screen {
+    min-height: calc(100svh - 69px - env(safe-area-inset-top));
+  }
+}
+/* The stage's spot sizes its square to whichever side is shorter. */
+.hero-stage {
+  container-type: size;
+}
