@@ -1,35 +1,35 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { startJob } from "@/lib/start-job";
 import { heroSignal, type StallTone } from "./hero3d/bus";
+import { useTypewriter } from "./typewriter";
+
+const ASK = "What do you need done?";
 
 /** Starter jobs, one per kind of stall: the chip's words, and what gets asked. */
 const STARTERS = [
   {
     label: "A brief on UNI",
+    short: "Brief on UNI",
     text: "Write me a short research brief on UNI and its price",
     tone: "bg-lavender text-lavender-ink",
     stall: "lavender" as StallTone,
   },
   {
     label: "What's 1 LINK worth?",
+    short: "1 LINK in USDC",
     text: "What's 1 LINK worth in USDC on Uniswap right now?",
     tone: "bg-mint text-mint-ink",
     stall: "mint" as StallTone,
   },
   {
     label: "Read a web page",
+    short: "Read a page",
     text: "Read a web page for me and summarise it",
     tone: "bg-sky text-sky-ink",
     stall: "sky" as StallTone,
-  },
-  {
-    label: "Swap ETH for USDC",
-    text: "Swap a little ETH for USDC on Uniswap (testnet)",
-    tone: "bg-butter text-butter-ink",
-    stall: "butter" as StallTone,
   },
 ];
 
@@ -40,6 +40,14 @@ export function NeedBox({ align = "center" }: { align?: "center" | "start" }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
+  // The typing placeholder: only once we know motion is welcome, and only while the box is idle.
+  const [motion, setMotion] = useState(false);
+  useEffect(() => setMotion(!matchMedia("(prefers-reduced-motion: reduce)").matches), []);
+  const typing = motion && !focused && !text;
+  const frame = useRef<HTMLSpanElement>(null);
+  const line = useRef<HTMLSpanElement>(null);
+  useTypewriter(frame, line, ASK, typing);
 
   const go = async (need: string) => {
     if (!need.trim() || busy) return;
@@ -63,34 +71,54 @@ export function NeedBox({ align = "center" }: { align?: "center" | "start" }) {
         className="flex w-full max-w-[620px] flex-wrap gap-2 rounded-[26px] border-2 border-ink bg-white p-2 text-left focus-within:shadow-[0_0_0_4px_var(--color-lavender)]"
       >
         <label htmlFor="need" className="sr-only">
-          What do you need done?
+          {ASK}
         </label>
-        <input
-          id="need"
-          type="text"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            heroSignal({ kind: "type", text: e.target.value });
-          }}
-          onFocus={() => heroSignal({ kind: "focus" })}
-          onBlur={() => heroSignal({ kind: "blur" })}
-          placeholder="What do you need done?"
-          autoComplete="off"
-          enterKeyHint="go"
-          className="h-[52px] min-w-0 flex-[1_1_220px] border-0 bg-transparent px-4 text-lg text-ink outline-none placeholder:text-muted focus-visible:outline-none"
-        />
+        <div className="relative flex min-w-0 flex-[1_1_160px]">
+          <input
+            id="need"
+            type="text"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              heroSignal({ kind: "type", text: e.target.value });
+            }}
+            onFocus={() => {
+              setFocused(true);
+              heroSignal({ kind: "focus" });
+            }}
+            onBlur={() => {
+              setFocused(false);
+              heroSignal({ kind: "blur" });
+            }}
+            placeholder={ASK}
+            autoComplete="off"
+            enterKeyHint="go"
+            className={`h-[52px] w-full min-w-0 border-0 bg-transparent px-4 text-lg text-ink outline-none placeholder:text-muted focus-visible:outline-none ${typing ? "placeholder:text-transparent" : ""}`}
+          />
+          {typing && (
+            <span
+              ref={frame}
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 right-3 left-4 flex items-center overflow-hidden text-lg whitespace-nowrap text-muted"
+            >
+              <span className="flex items-center">
+                <span ref={line}>{ASK}</span>
+                <span className="type-caret ml-px h-[1.15em] w-[2px] rounded-full bg-violet" />
+              </span>
+            </span>
+          )}
+        </div>
         <button
           type="submit"
           disabled={busy}
-          className="h-[52px] flex-[1_0_auto] rounded-[18px] bg-violet px-[26px] text-base font-bold text-white hover:bg-violet-dark disabled:opacity-70 sm:flex-none"
+          className="h-[52px] flex-none rounded-[18px] bg-violet px-5 text-base sm:px-[26px] font-bold text-white hover:bg-violet-dark disabled:opacity-70"
         >
           {busy ? "Opening…" : "Get bids"}
         </button>
       </form>
       <ul
         aria-label="Or start with one of these"
-        className={`grid w-full max-w-[620px] grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-center ${lg ? "lg:justify-start" : ""}`}
+        className={`flex w-full max-w-[620px] flex-nowrap justify-center gap-1.5 sm:flex-wrap sm:gap-2 ${lg ? "lg:flex-nowrap lg:justify-start" : ""}`}
       >
         {STARTERS.map((s) => (
           <li key={s.label}>
@@ -102,9 +130,10 @@ export function NeedBox({ align = "center" }: { align?: "center" | "start" }) {
               onPointerLeave={() => heroSignal({ kind: "leave" })}
               onFocus={() => heroSignal({ kind: "hover", tone: s.stall, label: s.label })}
               onBlur={() => heroSignal({ kind: "leave" })}
-              className={`min-h-11 w-full rounded-full px-4 py-1.5 text-sm leading-tight font-semibold hover:brightness-95 disabled:opacity-70 sm:w-auto ${s.tone}`}
+              className={`min-h-11 rounded-full px-3 py-1.5 text-[13px] leading-tight font-semibold whitespace-nowrap hover:brightness-95 disabled:opacity-70 sm:px-4 sm:text-sm ${s.tone}`}
             >
-              {s.label}
+              <span className="sm:hidden">{s.short}</span>
+              <span className="hidden sm:inline">{s.label}</span>
             </button>
           </li>
         ))}

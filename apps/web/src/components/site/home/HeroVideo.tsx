@@ -11,7 +11,7 @@ export function HeroVideo() {
   const mode = useHeroMode();
   return (
     <div
-      className={`relative aspect-square w-full overflow-hidden rounded-[22px] bg-side transition-opacity duration-700 sm:rounded-[28px] ${mode === "gl" ? "opacity-0" : ""}`}
+      className={`relative aspect-square w-[min(92cqw,100cqh)] overflow-hidden rounded-[22px] bg-side transition-opacity duration-700 sm:rounded-[28px] ${mode === "gl" ? "opacity-0" : ""}`}
     >
       {/* biome-ignore lint/performance/noImgElement: a fixed-size poster under the video; next/image adds nothing here */}
       <img
