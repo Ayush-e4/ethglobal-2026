@@ -2,6 +2,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { MathUtils, PerspectiveCamera, Scene, Vector2, Vector3, WebGLRenderer } from "three";
 import { onHeroSignal } from "./bus";
+import { makeCaption } from "./caption";
 import { keepsUp } from "./gate";
 import { canvasRect, fitStage, type Rect, stageSquare } from "./layout";
 import { animate } from "./motion";
@@ -69,6 +70,8 @@ export async function startHeroScene(o: HeroSceneOptions) {
   };
 
   let size = { w: 1, h: 1 };
+  let at = { left: 0, top: 0 };
+  const caption = makeCaption(section);
   const layout = () => {
     const base = section.getBoundingClientRect();
     const area = rectIn(spot, base);
@@ -85,6 +88,7 @@ export async function startHeroScene(o: HeroSceneOptions) {
       height: `${c.height}px`,
     });
     size = { w: Math.max(1, c.width), h: Math.max(1, c.height) };
+    at = { left: c.left, top: c.top };
     renderer.setSize(size.w, size.h, false);
     const local = { ...s, left: s.left - c.left, top: s.top - c.top };
     const units = sceneHeight(wide.matches);
@@ -154,6 +158,14 @@ export async function startHeroScene(o: HeroSceneOptions) {
     viewer.copy(camera.position).add({ x: pointer.x * 2.5, y: -pointer.y * 1.5, z: 0 } as Vector3);
     animate(world, state, { dt, t, viewer });
     renderer.render(scene, camera);
+    caption.set(state.caption);
+    caption.place(
+      camera,
+      world.stage.position.y,
+      { ...at, ...size },
+      shown ? Number(canvas.style.opacity || 0) : 0,
+      !wide.matches,
+    );
   };
 
   // Sleep when nobody can see it.
@@ -228,6 +240,7 @@ export async function startHeroScene(o: HeroSceneOptions) {
       removeEventListener("pointermove", onPointer);
       canvas.removeEventListener("webglcontextlost", lost);
       offSignal();
+      caption.dispose();
       scroll.kill();
       story.dispose();
       world.dispose();

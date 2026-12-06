@@ -1,6 +1,5 @@
 import {
   CanvasTexture,
-  CircleGeometry,
   Group,
   LatheGeometry,
   Mesh,
@@ -15,8 +14,8 @@ import { type Pt, panel, roundedRect } from "./fold";
 import { type Light, paperMaterial } from "./paper";
 
 /**
- * The scene's other paper: a slip that unfolds (a bid's price tag, or the job itself), the coin,
- * the envelope that holds it (the escrow), the ring that marks who was picked, and soft shadows.
+ * The scene's other paper: a slip that unfolds (a bid's price tag, or the request itself), the
+ * coin, the ring that marks who was picked, and soft shadows.
  */
 
 export interface Slip {
@@ -67,81 +66,6 @@ export function makeCoin(light: Light) {
   const group = new Group();
   group.add(mesh);
   return group;
-}
-
-export interface Envelope {
-  group: Group;
-  flap: Group;
-  seal: Mesh;
-}
-
-/** The escrow: a butter-yellow envelope with a flap that folds shut and a violet seal. */
-export function makeEnvelope(light: Light): Envelope {
-  const w = 0.8;
-  const h = 0.52;
-  const uv = (p: Pt): Pt => [(p[0] + w / 2) / w, (p[1] + h / 2) / h];
-  const group = new Group();
-  const inside = paperMaterial(light, { color: "#f1d68c", back: "#fff0c2", grainScale: 1.5 });
-  group.add(new Mesh(panel({ points: roundedRect(w, h, 0.03), uv }), inside));
-
-  const pocketPts: Pt[] = [
-    [-w / 2, -h / 2],
-    [w / 2, -h / 2],
-    [w / 2, h * 0.2],
-    [0, -h * 0.08],
-    [-w / 2, h * 0.2],
-  ];
-  const front = paperMaterial(light, { color: "#fff0c2", back: "#f1d68c", crease: true });
-  const pocket = new Mesh(
-    panel({
-      points: pocketPts,
-      uv,
-      creases: [
-        [
-          [-w / 2, -h / 2],
-          [w / 2, -h / 2],
-        ],
-      ],
-    }),
-    front,
-  );
-  pocket.position.z = 0.04;
-  group.add(pocket);
-
-  const flapPts: Pt[] = [
-    [-w / 2, 0],
-    [w / 2, 0],
-    [0, -h * 0.64],
-  ];
-  const flapMat = paperMaterial(light, { color: "#ffe9a8", back: "#f6dc92", crease: true });
-  const flap = new Group();
-  flap.position.set(0, h / 2, 0.046);
-  flap.add(
-    new Mesh(
-      panel({
-        points: flapPts,
-        uv,
-        creases: [
-          [
-            [-w / 2, 0],
-            [w / 2, 0],
-          ],
-        ],
-      }),
-      flapMat,
-    ),
-  );
-  const sealMat = paperMaterial(light, { color: "#5b34e6", back: "#5b34e6", spec: 0.12 });
-  const seal = new Mesh(new CircleGeometry(0.058, 40), sealMat);
-  seal.position.set(0, -h * 0.64 + 0.085, 0.006);
-  flap.add(seal);
-  group.add(flap);
-  return { group, flap, seal };
-}
-
-/** 0: flap standing open, leaning back; 1: folded down over the front. */
-export function closeFlap(e: Envelope, shut: number) {
-  e.flap.rotation.x = (1 - shut) * Math.PI * 0.86;
 }
 
 function radial(stops: [number, string][]) {

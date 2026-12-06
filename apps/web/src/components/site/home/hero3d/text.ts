@@ -5,14 +5,14 @@ import { CanvasTexture, SRGBColorSpace } from "three";
  * fonts and colours, then laid on the paper as a texture.
  */
 
-function fonts() {
+export function fonts() {
   const style = getComputedStyle(document.documentElement);
   const sans = style.getPropertyValue("--font-dm-sans").trim() || "system-ui";
   const display = style.getPropertyValue("--font-bricolage").trim() || sans;
   return { sans: `${sans}, system-ui, sans-serif`, display: `${display}, ${sans}, sans-serif` };
 }
 
-function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
+export function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
   // Drawn at twice the size it's laid out in, so the print stays sharp up close.
   const canvas = document.createElement("canvas");
   canvas.width = w * 2;
@@ -32,7 +32,7 @@ function canvasTexture(w: number, h: number, draw: (c: CanvasRenderingContext2D)
   return { tex, redraw };
 }
 
-/** A bid's price tag: the stall colour, the price large, "test USDC" under it. */
+/** A bid's price tag: the stall colour, the price large, and a little violet seal: it's signed. */
 export function priceTexture(price: string, bg: string, ink: string) {
   return canvasTexture(512, 256, (c) => {
     const f = fonts();
@@ -42,10 +42,35 @@ export function priceTexture(price: string, bg: string, ink: string) {
     c.textAlign = "center";
     c.textBaseline = "alphabetic";
     c.font = `800 112px ${f.display}`;
-    c.fillText(price, 256, 146);
+    c.fillText(price, 256, 136);
+    // "USDC  (✓ signed)": the seal is a violet disc with a tick, the word beside it.
+    c.font = `700 38px ${f.sans}`;
+    c.textAlign = "left";
+    const usdc = "USDC";
+    const signed = "signed";
+    const wU = c.measureText(usdc).width;
+    const wS = c.measureText(signed).width;
+    const total = wU + 28 + 40 + 10 + wS;
+    let x = 256 - total / 2;
     c.globalAlpha = 0.85;
-    c.font = `700 40px ${f.sans}`;
-    c.fillText("test USDC", 256, 206);
+    c.fillText(usdc, x, 210);
+    c.globalAlpha = 1;
+    x += wU + 28;
+    c.fillStyle = "#5b34e6";
+    c.beginPath();
+    c.arc(x + 20, 197, 20, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = "#ffffff";
+    c.lineWidth = 6;
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.beginPath();
+    c.moveTo(x + 11, 198);
+    c.lineTo(x + 18, 205);
+    c.lineTo(x + 30, 190);
+    c.stroke();
+    c.fillStyle = "#5b34e6";
+    c.fillText(signed, x + 50, 210);
   }).tex;
 }
 
@@ -64,7 +89,10 @@ export function slipLines(text: string, perLine = 24): [string, string] {
   return [a, b];
 }
 
-/** The job slip: white paper, a violet dot, and the words of the job. Redrawn as someone types. */
+/**
+ * The request card: white paper, "Request" and its budget, and the words of the job. Redrawn as
+ * someone types.
+ */
 export function slipTexture() {
   let words = "A research brief on UNI";
   const { tex, redraw } = canvasTexture(768, 256, (c) => {
@@ -78,7 +106,17 @@ export function slipTexture() {
     c.fillStyle = "#5f5a78";
     c.font = `700 34px ${f.sans}`;
     c.textBaseline = "middle";
-    c.fillText("New job", 88, 63);
+    c.fillText("Request", 88, 63);
+    // The budget, as a small lavender chip on the right.
+    c.font = `700 30px ${f.sans}`;
+    const budget = "up to 0.02 USDC";
+    const bw = c.measureText(budget).width + 36;
+    c.fillStyle = "#ece7ff";
+    c.beginPath();
+    c.roundRect(768 - 40 - bw, 38, bw, 50, 25);
+    c.fill();
+    c.fillStyle = "#2d1785";
+    c.fillText(budget, 768 - 40 - bw + 18, 64);
     const [l1, l2] = slipLines(words, 23);
     c.fillStyle = "#1a1433";
     c.font = `800 56px ${f.display}`;

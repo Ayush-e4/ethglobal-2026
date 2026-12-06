@@ -6,66 +6,106 @@ import { CALM, type StoryState } from "./state";
 import { STALLS, type World } from "./world";
 
 /**
- * The story the stage tells on its own, about 14 seconds, on a loop: a job arrives, the spirits
- * bid (tags fold out), one is picked, the money drops into the envelope and is sealed, the work
- * gets done, the envelope opens and pays, a little confetti. When someone uses the box, the
- * story steps aside and the spirits answer them instead; a moment after they leave, it resumes.
+ * The story the stage tells on its own, about 20 seconds, on a loop, one captioned step at a time:
+ * a request arrives; the spirits raise signed bids; each one's ENS name is checked against its key
+ * (the cheapest fails and steps back); the best valid bid is picked; its coin flies into a new
+ * block on Hedera that becomes the escrow contract, with an undo window; the winner works and its
+ * delivery's hash lands on-chain; after the review window the contract opens by itself and pays.
+ * When someone uses the box, the story steps aside and the spirits answer them instead; a moment
+ * after they leave, it resumes.
  */
 
 const DEFAULT_JOB = "A research brief on UNI";
 const BID_ORDER = [1, 3, 0, 2];
+const CHECK_ORDER = [1, 2, 3, 0];
+const WINNER = 1;
 
-/** Things already gone (the slip taken, the coin paid) leave quietly instead of flying back. */
+/** Things already gone (the request taken, the coin locked or paid) leave quietly instead of flying back. */
 function hush(s: StoryState) {
   if (s.take > 0) Object.assign(s, { slip: 0, take: 0 });
-  if (s.pay > 0) Object.assign(s, { coin: 0, pay: 0 });
+  if (s.coin > 0 || s.pay > 0) Object.assign(s, { coin: 0, pay: 0 });
+  s.deliver = 0;
+  if (s.blocks > 3)
+    gsap.to(s, {
+      fade: 1,
+      duration: 0.5,
+      ease: "power2.in",
+      overwrite: true,
+      onComplete: () => Object.assign(s, { blocks: 3, fade: 0 }),
+    });
 }
 
-const { slip: _s, take: _t, coin: _c, pay: _p, ...SETTLE } = CALM;
+/** What eases back at the end of a loop: the spirits. The chain's things fold away with its blocks. */
+const SETTLE = { pick: 0, work: 0, happy: 0, lookSlip: 0, lookChosen: 0, attention: 0 };
 
 function bidAt(s: StoryState, i: number) {
-  return s.bids[i] ?? { tag: 0, fwd: 0 };
+  return s.bids[i] ?? { tag: 0, fwd: 0, name: 0, check: 0 };
 }
 
 function loop(s: StoryState, w: World) {
   const tl = gsap.timeline({ repeat: -1, repeatDelay: 0.4, paused: true });
-  const c = 1;
+  const c = WINNER;
+  const others = s.bids.filter((_, i) => i !== c);
+  const caption = (i: number, at: number) =>
+    tl.call(
+      () => {
+        s.caption = i;
+      },
+      [],
+      at,
+    );
+  const jump = (i: number, k: number, at: number) =>
+    tl.call(() => w.actors[i] && hop(w.actors[i], k), [], at);
+
+  // 1. The request arrives.
+  caption(0, 0.2);
   tl.to(s, { slip: 1, duration: 1.4, ease: "power2.inOut" }, 0.3);
   tl.to(s, { lookSlip: 1, duration: 0.9, ease: "power2.out" }, 0.7);
+  // 2. Signed bids, one after another.
+  caption(1, 2.0);
   for (const [j, i] of BID_ORDER.entries()) {
-    const at = 1.9 + j * 0.42;
+    const at = 2.2 + j * 0.42;
     tl.to(bidAt(s, i), { tag: 1, duration: 0.75, ease: "back.out(1.5)" }, at);
-    tl.call(() => w.actors[i] && hop(w.actors[i], 0.8), [], at);
+    jump(i, 0.8, at);
   }
-  // The pick.
-  tl.to(s, { lookSlip: 0.2, lookChosen: 1, duration: 0.8, ease: "power2.inOut" }, 4.0);
-  tl.to(s, { pick: 1, duration: 0.7, ease: "power2.out" }, 4.0);
-  tl.to(bidAt(s, c), { fwd: 1, duration: 0.9, ease: "back.out(1.3)" }, 4.0);
-  tl.call(() => w.actors[c] && hop(w.actors[c], 1.1), [], 4.0);
-  tl.to(
-    s.bids.filter((_, i) => i !== c),
-    { tag: 0, duration: 0.5, ease: "power2.in", stagger: 0.06 },
-    4.2,
-  );
-  tl.to(
-    s.bids.filter((_, i) => i !== c),
-    { fwd: -0.5, duration: 1.0, ease: "power2.inOut" },
-    4.3,
-  );
-  // Into escrow.
-  tl.to(s, { env: 1, duration: 0.8, ease: "back.out(1.4)" }, 4.7);
-  tl.to(s, { coin: 1, duration: 1.3, ease: "power1.inOut" }, 5.0);
-  tl.to(s, { shut: 1, duration: 0.6, ease: "power2.inOut" }, 6.35);
-  tl.to(s, { seal: 1, duration: 0.4, ease: "back.out(3)" }, 6.85);
-  // The picked one takes the job and works.
-  tl.to(bidAt(s, c), { tag: 0, duration: 0.45, ease: "power2.in" }, 6.6);
-  tl.to(s, { take: 1, duration: 0.9, ease: "power2.inOut" }, 6.9);
-  tl.to(s, { work: 1, duration: 0.3 }, 7.6);
-  tl.to(s, { work: 0, duration: 0.3 }, 9.4);
-  // Done: the envelope opens and pays, confetti.
-  tl.to(s, { seal: 0, duration: 0.25, ease: "power2.in" }, 9.6);
-  tl.to(s, { shut: 0, duration: 0.55, ease: "power2.inOut" }, 9.8);
-  tl.to(s, { pay: 1, duration: 1.0, ease: "power2.inOut" }, 10.2);
+  // 3. The name check: tags pop up, then flip to their result; the mismatch steps back.
+  caption(2, 4.4);
+  tl.to(s.bids, { name: 1, duration: 0.6, ease: "back.out(1.6)", stagger: 0.08 }, 4.5);
+  tl.to(s, { lookSlip: 0.3, duration: 0.8, ease: "power2.inOut" }, 4.5);
+  for (const [j, i] of CHECK_ORDER.entries())
+    tl.to(bidAt(s, i), { check: 1, duration: 0.5, ease: "power2.inOut" }, 5.2 + j * 0.36);
+  tl.to(bidAt(s, 0), { tag: 0, duration: 0.5, ease: "power2.in" }, 6.75);
+  tl.to(bidAt(s, 0), { fwd: -0.75, duration: 1.0, ease: "power2.inOut" }, 6.75);
+  // The pick: the best valid bid.
+  tl.to(s, { lookSlip: 0.2, lookChosen: 1, duration: 0.8, ease: "power2.inOut" }, 7.4);
+  tl.to(s, { pick: 1, duration: 0.7, ease: "power2.out" }, 7.4);
+  tl.to(bidAt(s, c), { fwd: 1, duration: 0.9, ease: "back.out(1.3)" }, 7.4);
+  jump(c, 1.1, 7.4);
+  tl.to(others, { tag: 0, duration: 0.5, ease: "power2.in", stagger: 0.06 }, 7.6);
+  tl.to([bidAt(s, 2), bidAt(s, 3)], { fwd: -0.4, duration: 1.0, ease: "power2.inOut" }, 7.7);
+  tl.to(s.bids, { name: 0, duration: 0.45, ease: "power2.in", stagger: 0.05 }, 7.9);
+  // 4. Escrow on Hedera: a new block drops in, the coin flies into it, it locks.
+  caption(3, 8.5);
+  tl.set(s, { blocks: 4 }, 8.5);
+  tl.to(s, { pick: 0, duration: 0.5, ease: "power2.in" }, 8.6);
+  tl.to(s, { coin: 1, duration: 1.0, ease: "none" }, 9.0);
+  tl.to(s, { lock: 1, duration: 0.6, ease: "power2.out" }, 9.95);
+  tl.to(s, { undo: 1, duration: 2.2, ease: "none" }, 10.4);
+  // The job is sealed to the winner, and it gets to work.
+  tl.to(bidAt(s, c), { tag: 0, duration: 0.45, ease: "power2.in" }, 10.4);
+  tl.to(s, { take: 1, duration: 0.9, ease: "power2.inOut" }, 10.7);
+  tl.to(s, { work: 1, duration: 0.3 }, 11.6);
+  tl.to(s, { work: 0, duration: 0.3 }, 13.2);
+  // 5. Delivered: its hash lands on the chain as a new block.
+  caption(4, 13.0);
+  tl.to(s, { deliver: 1, duration: 0.8, ease: "none" }, 13.4);
+  tl.set(s, { blocks: 5 }, 14.2);
+  caption(5, 14.9);
+  tl.to(s, { review: 1, duration: 2.0, ease: "none" }, 15.0);
+  // 6. Paid by the contract: it opens by itself, the coin goes to the winner, a block appends.
+  caption(6, 17.1);
+  tl.to(s, { open: 1, duration: 0.55, ease: "back.out(1.6)" }, 17.1);
+  tl.to(s, { pay: 1, duration: 0.95, ease: "none" }, 17.45);
   tl.call(
     () => {
       const a = w.actors[c];
@@ -74,13 +114,33 @@ function loop(s: StoryState, w: World) {
       w.confetti.burst(new Vector3().copy(a.spirit.root.position).setY(1.0));
     },
     [],
-    11.15,
+    18.4,
   );
-  tl.to(s, { happy: 1, duration: 0.01 }, 11.15);
+  tl.to(s, { happy: 1, duration: 0.01 }, 18.4);
+  tl.set(s, { blocks: 6 }, 18.5);
   // Back to calm.
-  tl.to(s, { ...SETTLE, duration: 1.0, ease: "power2.inOut" }, 13.0);
-  tl.to(s.bids, { fwd: 0, tag: 0, duration: 1.0, ease: "power2.inOut" }, 13.0);
-  tl.set(s, { coin: 0, pay: 0, take: 0, slip: 0 }, 14.1);
+  caption(-1, 20.4);
+  tl.to(s, { ...SETTLE, duration: 1.0, ease: "power2.inOut" }, 20.4);
+  tl.to(s.bids, { fwd: 0, tag: 0, name: 0, duration: 1.0, ease: "power2.inOut" }, 20.4);
+  tl.to(s, { fade: 1, duration: 0.8, ease: "power2.in" }, 20.4);
+  tl.to(s, { slip: 0, duration: 0.01 }, 21.4);
+  tl.set(
+    s,
+    {
+      coin: 0,
+      pay: 0,
+      take: 0,
+      deliver: 0,
+      lock: 0,
+      undo: 0,
+      review: 0,
+      open: 0,
+      blocks: 3,
+      fade: 0,
+    },
+    21.5,
+  );
+  tl.set(s.bids, { check: 0 }, 21.5);
   return tl;
 }
 
@@ -107,12 +167,13 @@ export function makeStory(s: StoryState, w: World) {
     tl.pause();
     hush(s);
     to(s, { ...CALM, duration: 0.5 });
-    to(s.bids, { tag: 0, fwd: 0, duration: 0.5 });
+    to(s.bids, { tag: 0, fwd: 0, name: 0, check: 0, duration: 0.5 });
   };
 
   /** What the spirits do while someone types: look, and bid as the request takes shape. */
   const typed = () => {
     const has = text.trim().length > 0;
+    s.caption = has ? 0 : -1;
     if (has) w.setSlipText(text);
     to(s, {
       slip: has ? 1 : 0,
@@ -130,7 +191,8 @@ export function makeStory(s: StoryState, w: World) {
       resume = null;
       hush(s);
       to(s, { ...CALM, duration: 0.9, ease: "power2.inOut" });
-      to(s.bids, { tag: 0, fwd: 0, duration: 0.9, ease: "power2.inOut" });
+      to(s.bids, { tag: 0, fwd: 0, name: 0, check: 0, duration: 0.9, ease: "power2.inOut" });
+      s.caption = -1;
       restart = gsap.delayedCall(1.0, () => {
         if (focused || hovering >= 0) return;
         live = false;
@@ -167,6 +229,7 @@ export function makeStory(s: StoryState, w: World) {
         STALLS.findIndex((x) => x.tone === sig.tone),
       );
       s.chosen = hovering;
+      s.caption = 1;
       w.setSlipText(sig.label);
       to(s, { slip: 1, lookSlip: 0.35, lookChosen: 0.65, pick: 0.7, attention: 0 });
       for (const [i, b] of s.bids.entries())
@@ -177,6 +240,7 @@ export function makeStory(s: StoryState, w: World) {
       hovering = -1;
       if (focused) typed();
       else {
+        s.caption = -1;
         to(s, { ...CALM });
         to(s.bids, { tag: 0, fwd: 0 });
       }

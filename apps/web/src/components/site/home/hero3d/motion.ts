@@ -1,12 +1,14 @@
 import { MathUtils, type MeshBasicMaterial, Vector3 } from "three";
-import { closeFlap, openSlip } from "./props";
+import { arc, contractTop, moveChain } from "./chain";
+import { openSlip } from "./props";
 import { foldSpirit, SPIRIT_MID } from "./spirit";
 import type { StoryState } from "./state";
-import { type Actor, ENVELOPE_HOME, SLIP_HOME, SPOTS, type World } from "./world";
+import { type Actor, MISMATCH, SLIP_HOME, SPOTS, type World } from "./world";
 
 /**
  * How things move between the story's beats: spirits float and sway, hop with real gravity,
- * turn their heads with damping, blink; the slip arcs in and unfolds; the coin drops and flies.
+ * turn their heads with damping, blink; name tags flip to show their check; the request arcs in
+ * and unfolds; the coin flies on ballistic arcs into the contract and out to the winner.
  * Everything eases towards where the story wants it, so nothing ever snaps.
  */
 
@@ -15,8 +17,7 @@ const tmp = new Vector3();
 const target = new Vector3();
 const from = new Vector3();
 const to = new Vector3();
-const COIN_MOUTH = new Vector3(0, 0.44, 0.02);
-const COIN_INSIDE = new Vector3(0, 0.04, 0.02);
+const chest = new Vector3();
 
 /** Give a spirit a hop (a small jump with real gravity). */
 export function hop(a: Actor, strength = 1) {
@@ -105,6 +106,15 @@ function moveActor(w: World, s: StoryState, a: Actor, i: number, f: Frame) {
   tag.scale.setScalar(Math.max(0.001, smoothstep(k, 0, 0.45) * (1 - gone)));
   openSlip(a.tag, smoothstep(k, 0.3, 1));
 
+  // Its ENS name tag: pops up at its feet, then flips over (edge-on halfway) to show its check.
+  const nk = s.bids[i]?.name ?? 0;
+  const ck = s.bids[i]?.check ?? 0;
+  a.check.set(ck < 0.5 ? "wait" : i === MISMATCH ? "bad" : "ok");
+  a.name.visible = nk > 0.002 && gone < 0.98;
+  a.name.position.y = 0.12 - (1 - nk) * 0.08;
+  a.name.rotation.set(-0.1 + (ck < 0.5 ? ck : ck - 1) * Math.PI, 0, (i - 1.5) * 0.025);
+  a.name.scale.setScalar(Math.max(0.001, smoothstep(nk, 0, 1) * (1 - gone)));
+
   // A soft shadow that grows lighter as it rises.
   const h = root.position.y;
   a.shadow.position.set(root.position.x, 0.002, root.position.z);
@@ -130,43 +140,25 @@ function moveSlip(w: World, s: StoryState, t: number) {
   openSlip(w.slip, smoothstep(k, 0.5, 1));
 }
 
-function moveEscrow(w: World, s: StoryState, t: number) {
-  const e = w.envelope.group;
-  const k = s.env * (1 - s.scroll);
-  e.visible = k > 0.002;
-  e.position.copy(ENVELOPE_HOME);
-  e.position.y += (1 - s.env) * -0.25 + s.shut * (1 - s.pay) * Math.sin(t * 2) * 0.015;
-  e.rotation.set(-0.32, Math.sin(t * 0.7) * 0.06, 0);
-  e.scale.setScalar(Math.max(0.001, k * 0.86));
-  closeFlap(w.envelope, s.shut);
-  w.envelope.seal.scale.setScalar(Math.max(0.001, s.seal));
-  w.envelope.seal.visible = s.seal > 0.01;
-  (w.envShadow.material as MeshBasicMaterial).opacity = 0.16 * k;
-  e.updateMatrix();
-
-  // The coin: from the job slip into the envelope, then (when it's done) out to the picked one.
+/** The coin: from the request into the contract, then (when it pays) out to the winner. */
+function moveCoin(w: World, s: StoryState, t: number) {
   const c = w.coin;
-  c.visible = s.coin > 0.01 && s.pay < 0.98 && k > 0.01;
+  const paying = s.pay > 0.002 && s.pay < 0.995;
+  const flying = s.coin > 0.002 && s.coin < 0.995;
+  c.visible = (paying || flying) && s.scroll < 0.95;
   if (!c.visible) return;
-  if (s.coin < 0.62) {
-    from.copy(SLIP_HOME).add(tmp.set(0, -0.12, 0.3));
-    to.copy(COIN_MOUTH).applyMatrix4(e.matrix);
-    const p = s.coin / 0.62;
-    c.position.copy(from).lerp(to, p);
-    c.position.y += Math.sin(p * Math.PI) * 0.18;
+  if (paying) {
+    contractTop(w.chain, from);
+    arc(from, chestOf(w, s, to), s.pay, 0.6, c.position);
   } else {
-    const p = (s.coin - 0.62) / 0.38;
-    c.position.copy(COIN_MOUTH).lerp(COIN_INSIDE, p).applyMatrix4(e.matrix);
+    from.copy(SLIP_HOME).add(tmp.set(0, -0.22, 0.2));
+    arc(from, contractTop(w.chain, to), s.coin, 0.4, c.position);
   }
-  if (s.pay > 0) {
-    from.copy(c.position);
-    chestOf(w, s, to);
-    c.position.lerpVectors(from, to, s.pay);
-    c.position.y += Math.sin(s.pay * Math.PI) * 0.55;
-  }
-  const settling = s.coin >= 0.999 && s.pay <= 0;
-  c.rotation.set(settling ? -0.32 : 0, settling ? 0 : t * 5, 0);
-  c.scale.setScalar(Math.max(0.001, smoothstep(s.coin, 0, 0.12) * (1 - s.pay * 0.7)));
+  const k = paying ? s.pay : s.coin;
+  c.rotation.set(0, t * 6, 0);
+  c.scale.setScalar(
+    Math.max(0.001, smoothstep(k, 0, 0.12) * (1 - 0.55 * smoothstep(k, 0.85, 1)) * (1 - s.scroll)),
+  );
 }
 
 /** One frame: put everything where the story and the physics say. */
@@ -175,7 +167,8 @@ export function animate(w: World, s: StoryState, f: Frame) {
   w.stage.position.y = -s.scroll * s.drift;
   for (const [i, a] of w.actors.entries()) moveActor(w, s, a, i, f);
   moveSlip(w, s, f.t);
-  moveEscrow(w, s, f.t);
+  moveChain(w.chain, s, chestOf(w, s, chest), f.dt, f.t);
+  moveCoin(w, s, f.t);
   const chosen = w.actors[s.chosen]?.spirit.root.position;
   if (chosen) w.ring.position.set(chosen.x, 0.004, chosen.z);
   (w.ring.material as MeshBasicMaterial).opacity = 0.8 * s.pick * (1 - s.scroll);
