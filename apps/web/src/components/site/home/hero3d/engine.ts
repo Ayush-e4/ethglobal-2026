@@ -32,7 +32,7 @@ export interface HeroSceneOptions {
 const DISTANCE = 8.2;
 /** How much scene the stage's spot shows: a little more on phones, so all four spirits fit. */
 const sceneHeight = (wide: boolean) => (wide ? 3.05 : 3.8);
-const LOOK_AT = new Vector3(0, 0.78, 0.2);
+const LOOK_AT = new Vector3(0, 0.7, 0.2);
 const rectIn = (el: Element, base: DOMRect): Rect => {
   const r = el.getBoundingClientRect();
   return { left: r.left - base.left, top: r.top - base.top, width: r.width, height: r.height };

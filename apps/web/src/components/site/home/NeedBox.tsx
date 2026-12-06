@@ -12,18 +12,21 @@ const ASK = "What do you need done?";
 const STARTERS = [
   {
     label: "A brief on UNI",
+    short: "Brief on UNI",
     text: "Write me a short research brief on UNI and its price",
     tone: "bg-lavender text-lavender-ink",
     stall: "lavender" as StallTone,
   },
   {
     label: "What's 1 LINK worth?",
+    short: "1 LINK in USDC",
     text: "What's 1 LINK worth in USDC on Uniswap right now?",
     tone: "bg-mint text-mint-ink",
     stall: "mint" as StallTone,
   },
   {
     label: "Read a web page",
+    short: "Read a page",
     text: "Read a web page for me and summarise it",
     tone: "bg-sky text-sky-ink",
     stall: "sky" as StallTone,
@@ -115,7 +118,7 @@ export function NeedBox({ align = "center" }: { align?: "center" | "start" }) {
       </form>
       <ul
         aria-label="Or start with one of these"
-        className={`flex w-full max-w-[620px] flex-wrap justify-center gap-2 ${lg ? "lg:flex-nowrap lg:justify-start" : ""}`}
+        className={`flex w-full max-w-[620px] flex-nowrap justify-center gap-1.5 sm:flex-wrap sm:gap-2 ${lg ? "lg:flex-nowrap lg:justify-start" : ""}`}
       >
         {STARTERS.map((s) => (
           <li key={s.label}>
@@ -127,9 +130,10 @@ export function NeedBox({ align = "center" }: { align?: "center" | "start" }) {
               onPointerLeave={() => heroSignal({ kind: "leave" })}
               onFocus={() => heroSignal({ kind: "hover", tone: s.stall, label: s.label })}
               onBlur={() => heroSignal({ kind: "leave" })}
-              className={`min-h-11 rounded-full px-4 py-1.5 text-sm leading-tight font-semibold whitespace-nowrap hover:brightness-95 disabled:opacity-70 ${s.tone}`}
+              className={`min-h-11 rounded-full px-3 py-1.5 text-[13px] leading-tight font-semibold whitespace-nowrap hover:brightness-95 disabled:opacity-70 sm:px-4 sm:text-sm ${s.tone}`}
             >
-              {s.label}
+              <span className="sm:hidden">{s.short}</span>
+              <span className="hidden sm:inline">{s.label}</span>
             </button>
           </li>
         ))}

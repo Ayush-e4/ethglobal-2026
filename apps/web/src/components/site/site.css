@@ -121,7 +121,40 @@
   font-size: 13px;
   font-weight: 600;
 }
+.hero-caption-dots {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  margin-left: 6px;
+  padding-left: 14px;
+  border-left: 1px solid var(--color-line);
+}
+.hero-caption-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--color-line);
+}
+.hero-caption-dots i[data-done] {
+  background: color-mix(in srgb, var(--color-violet) 40%, white);
+}
+.hero-caption-dots i[data-now] {
+  width: 18px;
+  background: var(--color-violet);
+}
 @media (max-width: 639px) {
+  .hero-caption-dots {
+    gap: 4px;
+    margin-left: 2px;
+    padding-left: 10px;
+  }
+  .hero-caption-dots i {
+    width: 5px;
+    height: 5px;
+  }
+  .hero-caption-dots i[data-now] {
+    width: 12px;
+  }
   .hero-caption-card {
     gap: 9px;
     padding: 6px 14px 6px 6px;

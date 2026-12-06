@@ -24,9 +24,9 @@ import type { StoryState } from "./state";
  * flies on a ballistic arc (constant speed across, a parabola up and down).
  */
 
-export const BLOCK = 0.32;
-const GAP = 0.4;
-export const SLOTS = [0, 1, 2, 3, 4, 5].map((k) => new Vector3((k - 2.5) * GAP, 0, 1.75));
+export const BLOCK = 0.28;
+const GAP = 0.36;
+export const SLOTS = [0, 1, 2, 3, 4, 5].map((k) => new Vector3((k - 2.5) * GAP, 0, 2.45));
 export const CONTRACT = 3;
 export const DELIVERED = 4;
 const KINDS: Face[] = ["block", "block", "block", "contract", "delivered", "paid"];
