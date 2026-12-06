@@ -5,9 +5,9 @@ export function Brand({ href = "/" }: { href?: string }) {
   return (
     <Link
       href={href}
-      className="flex min-h-11 items-center gap-2.5 font-display text-[22px] font-extrabold text-ink"
+      className="flex min-h-11 flex-none items-center gap-2 font-display text-[20px] font-extrabold text-ink sm:gap-2.5 sm:text-[22px]"
     >
-      <BrandMark size={36} />
+      <BrandMark size={34} />
       Shikigami
     </Link>
   );

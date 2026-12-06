@@ -8,9 +8,12 @@ import { startDemo } from "@/lib/start-job";
 export function DemoButton({
   className,
   label = "Try the demo",
+  short,
 }: {
   className: string;
   label?: string;
+  /** A shorter label for phones up to 430px wide, so the header fits on one row. */
+  short?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -34,7 +37,18 @@ export function DemoButton({
         }
       }}
     >
-      {busy ? "Opening…" : failed ? "Try again" : label}
+      {busy ? (
+        "Opening…"
+      ) : failed ? (
+        "Try again"
+      ) : short ? (
+        <>
+          <span className="min-[431px]:hidden">{short}</span>
+          <span className="hidden min-[431px]:inline">{label}</span>
+        </>
+      ) : (
+        label
+      )}
     </button>
   );
 }
