@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { startJob } from "@/lib/start-job";
+import { heroSignal, type StallTone } from "./hero3d/bus";
 
 /** Starter jobs, one per kind of stall: the chip's words, and what gets asked. */
 const STARTERS = [
@@ -10,21 +11,25 @@ const STARTERS = [
     label: "A brief on UNI",
     text: "Write me a short research brief on UNI and its price",
     tone: "bg-lavender text-lavender-ink",
+    stall: "lavender" as StallTone,
   },
   {
     label: "What's 1 LINK worth?",
     text: "What's 1 LINK worth in USDC on Uniswap right now?",
     tone: "bg-mint text-mint-ink",
+    stall: "mint" as StallTone,
   },
   {
     label: "Read a web page",
     text: "Read a web page for me and summarise it",
     tone: "bg-sky text-sky-ink",
+    stall: "sky" as StallTone,
   },
   {
     label: "Swap ETH for USDC",
     text: "Swap a little ETH for USDC on Uniswap (testnet)",
     tone: "bg-butter text-butter-ink",
+    stall: "butter" as StallTone,
   },
 ];
 
@@ -64,7 +69,12 @@ export function NeedBox({ align = "center" }: { align?: "center" | "start" }) {
           id="need"
           type="text"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            heroSignal({ kind: "type", text: e.target.value });
+          }}
+          onFocus={() => heroSignal({ kind: "focus" })}
+          onBlur={() => heroSignal({ kind: "blur" })}
           placeholder="What do you need done?"
           autoComplete="off"
           enterKeyHint="go"
@@ -88,6 +98,10 @@ export function NeedBox({ align = "center" }: { align?: "center" | "start" }) {
               type="button"
               disabled={busy}
               onClick={() => void go(s.text)}
+              onPointerEnter={() => heroSignal({ kind: "hover", tone: s.stall, label: s.label })}
+              onPointerLeave={() => heroSignal({ kind: "leave" })}
+              onFocus={() => heroSignal({ kind: "hover", tone: s.stall, label: s.label })}
+              onBlur={() => heroSignal({ kind: "leave" })}
               className={`min-h-11 w-full rounded-full px-4 py-1.5 text-sm leading-tight font-semibold hover:brightness-95 disabled:opacity-70 sm:w-auto ${s.tone}`}
             >
               {s.label}
