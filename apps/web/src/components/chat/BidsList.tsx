@@ -3,7 +3,7 @@
 import type { Auction, Card } from "@app/shared";
 import { paidRating } from "@/lib/api";
 import { auctionHeadline, auctionSub, etaText, partsText, recordText, testUsdc } from "@/lib/bids";
-import { Avatar } from "../bazaar/Avatar";
+import { Mascot } from "../bazaar/Mascot";
 import { EnsName } from "../market/EnsName";
 import { SealedBadge } from "../SealedBadge";
 import type { CardCtx } from "./Cards";
@@ -28,7 +28,7 @@ function BidRow({ q, cheapest, ctx }: { q: Quote; cheapest: boolean; ctx: CardCt
       className={`flex flex-col gap-3 rounded-[22px] border-2 bg-white p-4 ${bid.winner ? "border-violet" : "border-transparent"}`}
     >
       <div className="flex items-center gap-3">
-        <Avatar name={name} size={46} tone={bid.winner ? "violet" : undefined} />
+        <Mascot agent={name} size={48} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="sr-only">Rank {bid.rank}: </span>

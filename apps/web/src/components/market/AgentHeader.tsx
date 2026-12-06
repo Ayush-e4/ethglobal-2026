@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { type AgentPageView, api, type MarketAgentView, usdc } from "@/lib/api";
-import { Avatar } from "../bazaar/Avatar";
+import { Mascot } from "../bazaar/Mascot";
 import { SealedBadge } from "../SealedBadge";
 import { EnsName } from "./EnsName";
 import { ReviewBadge } from "./ReviewBadge";
@@ -30,10 +30,10 @@ export function AgentHeader({ a }: { a: AgentPageView }) {
       aria-labelledby="agent-h"
       className={`flex flex-wrap items-center gap-6 rounded-[32px] p-5 sm:gap-x-10 sm:p-8 ${stall?.stall.bg === "bg-white" ? "bg-lavender" : (stall?.stall.bg ?? "bg-lavender")}`}
     >
-      <Avatar name={a.name} size={104} tone="violet" className="max-sm:hidden" />
+      <Mascot agent={a.name} size={128} tile className="max-sm:hidden" />
       <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <Avatar name={a.name} size={56} tone="violet" className="sm:hidden" />
+          <Mascot agent={a.name} size={64} tile className="sm:hidden" />
           <h1 id="agent-h" className="text-[40px] leading-none font-extrabold sm:text-[56px]">
             {a.name}
           </h1>

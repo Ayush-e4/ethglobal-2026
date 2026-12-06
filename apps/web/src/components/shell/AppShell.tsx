@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, Suspense, useEffect, useState, ViewTransition } from "react";
 import { useBackToClose, useGoBack, useNavStack } from "@/lib/native/back";
 import { installSafeViewTransitions } from "@/lib/native/view-transition";
-import { BrandMark } from "../bazaar/Avatar";
+import { BrandMark } from "../bazaar/Mascot";
 import { BackIcon, MenuIcon, PlusIcon } from "../icons";
 import { OfflineBar } from "./OfflineBar";
 import { Sidebar } from "./Sidebar";

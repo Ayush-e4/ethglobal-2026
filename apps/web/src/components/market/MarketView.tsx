@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { api, type MarketAgentView, paidRating, shortAddress, usdc } from "@/lib/api";
 import { friendly } from "@/lib/errors";
-import { Avatar } from "../bazaar/Avatar";
+import { Mascot } from "../bazaar/Mascot";
 import { LoadError } from "../LoadError";
 import { CardSkeleton } from "../Skeleton";
 import { EnsName } from "./EnsName";
@@ -109,7 +109,7 @@ function AgentRow({ a, plain }: { a: MarketAgentView; plain: boolean }) {
       href={`/agents/${a.address}`}
       className={`flex items-start gap-3 rounded-[18px] border-2 px-3.5 py-3 hover:border-ink ${plain ? "border-side bg-side" : "border-transparent bg-white"}`}
     >
-      <Avatar name={a.name} size={44} tone="ink" />
+      <Mascot agent={a.name} size={48} />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-base font-bold">{a.name}</span>

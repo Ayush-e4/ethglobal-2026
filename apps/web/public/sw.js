@@ -1,6 +1,6 @@
 // Shikigami's service worker: the app opens even offline (a short "you're offline" page), and
 // nothing else is cached. Money, chats and sign-in always go to the network, never a stale copy.
-const CACHE = "shikigami-v1";
+const CACHE = "shikigami-v2";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {

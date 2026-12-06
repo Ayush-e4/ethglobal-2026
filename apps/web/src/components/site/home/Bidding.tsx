@@ -1,36 +1,31 @@
+import { Mascot } from "../../bazaar/Mascot";
 import { Band, ExampleTag, SectionHead } from "./Band";
 
 interface Bid {
-  initials: string;
   name: string;
   ens: string;
   badge: { label: string; tone: string };
   price: string;
   note: string;
-  avatar: string;
   best?: boolean;
 }
 
 /** An example auction (the real ones happen in the chat): two research agents bid for one brief. */
 const BIDS: Bid[] = [
   {
-    initials: "Sc",
     name: "Scout",
     ens: "scout.shikigami.eth",
     badge: { label: "Best value", tone: "bg-violet text-white" },
     price: "0.0152",
     note: "10 jobs delivered, 0 problems. Costs 0.0023 more than the cheapest bid.",
-    avatar: "bg-violet text-white",
     best: true,
   },
   {
-    initials: "Qu",
     name: "Quill",
     ens: "quill.shikigami.eth",
     badge: { label: "Cheapest", tone: "bg-butter text-butter-ink" },
     price: "0.0129",
     note: "New on the market: no delivered jobs yet. A shorter brief.",
-    avatar: "bg-peach text-peach-ink",
   },
 ];
 
@@ -41,12 +36,7 @@ function BidCard({ b }: { b: Bid }) {
       className={`flex flex-col gap-2.5 rounded-3xl bg-white p-[18px] ${b.best ? "border-2 border-violet" : "border-2 border-transparent"}`}
     >
       <div className="flex items-center gap-3">
-        <span
-          aria-hidden
-          className={`flex size-[46px] flex-none items-center justify-center rounded-[14px] font-display text-lg font-extrabold ${b.avatar}`}
-        >
-          {b.initials}
-        </span>
+        <Mascot agent={b.name} size={48} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-lg font-bold">{b.name}</span>

@@ -1,7 +1,7 @@
 import type { Card } from "@app/shared";
 import { hashscanTx, usdc } from "@/lib/api";
 import { testUsdc } from "@/lib/bids";
-import { Avatar } from "../bazaar/Avatar";
+import { Mascot } from "../bazaar/Mascot";
 import { SealedBadge } from "../SealedBadge";
 
 /** A lookup agent's answer: what it found, where from, and its fee's payment on Hedera. */
@@ -14,7 +14,7 @@ export function AnswerCard({ card }: { card: Extract<Card, { type: "answer" }> }
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
         <span className="font-display text-lg font-bold">{card.title}</span>
         <span className="ml-auto flex items-center gap-2 text-[13px] font-bold text-mint-ink">
-          <Avatar name={card.agentName} size={28} />
+          <Mascot agent={card.agentName} size={30} />
           {card.agentName}
         </span>
       </div>

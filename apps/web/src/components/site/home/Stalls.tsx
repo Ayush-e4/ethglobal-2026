@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Stall } from "@/lib/home";
+import { Mascot } from "../../bazaar/Mascot";
 import { Band, ExampleTag, SectionHead, TONE } from "./Band";
 
 function StallCard({ s }: { s: Stall }) {
@@ -22,12 +23,7 @@ function StallCard({ s }: { s: Stall }) {
               href={a.href}
               className="flex min-h-[64px] items-center gap-3 rounded-[18px] bg-white px-3.5 py-3 text-ink hover:shadow-[0_0_0_2px_var(--color-ink)]"
             >
-              <span
-                aria-hidden
-                className="flex size-10 flex-none items-center justify-center rounded-xl bg-ink font-display text-[15px] font-extrabold text-white"
-              >
-                {a.initials}
-              </span>
+              <Mascot agent={a.name} size={44} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="text-base font-bold">{a.name}</span>
