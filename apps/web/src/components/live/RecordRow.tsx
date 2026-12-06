@@ -34,25 +34,49 @@ export function RecordRow({ r, now, inStory }: { r: LiveRecord; now: number; inS
         </time>
       </div>
       {r.detail && <p className="text-[13px] text-ink-3">{r.detail}</p>}
-      {r.proofs.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Proofs">
-          {r.proofs.map((p) => (
-            <li key={p.url}>
-              <a
-                href={p.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-8 items-center gap-1 rounded-full bg-side px-3 text-[13px] font-semibold text-violet hover:bg-lavender"
-              >
-                {proofLabel(p, r)}
-                <span aria-hidden className="text-[10px]">
-                  ↗
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
+      <RecordProofs r={r} />
     </li>
+  );
+}
+
+const proofLink =
+  "inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-violet underline underline-offset-2 hover:text-violet-dark";
+
+/** A record's proofs: one link when there is one, otherwise one "Proofs (n)" that opens the list. */
+function RecordProofs({ r }: { r: LiveRecord }) {
+  const [only, ...rest] = r.proofs;
+  if (!only) return null;
+  if (rest.length === 0)
+    return (
+      <a href={only.url} target="_blank" rel="noreferrer" className={`${proofLink} self-start`}>
+        Proof: {proofLabel(only, r)}
+        <span aria-hidden className="text-[10px]">
+          ↗
+        </span>
+      </a>
+    );
+  return (
+    <details className="group self-start">
+      <summary
+        className={`${proofLink} cursor-pointer list-none no-underline [&::-webkit-details-marker]:hidden`}
+      >
+        Proofs ({r.proofs.length})
+        <span aria-hidden className="transition-transform group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <ul className="flex flex-col" aria-label="Proofs">
+        {r.proofs.map((p) => (
+          <li key={p.url}>
+            <a href={p.url} target="_blank" rel="noreferrer" className={proofLink}>
+              {proofLabel(p, r)}
+              <span aria-hidden className="text-[10px]">
+                ↗
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

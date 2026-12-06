@@ -21,6 +21,8 @@ import { RecordRow } from "./RecordRow";
 
 gsap.registerPlugin(useGSAP);
 
+const PAGE = 15;
+
 const still = () =>
   typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -66,6 +68,10 @@ export function MarketLive() {
     [shown, show],
   );
   const ids = market?.records.map((r) => r.id).join("|");
+  // The feed shows 15 at a time; "Show more" opens the next 15.
+  const [limit, setLimit] = useState(PAGE);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new filter starts from the top
+  useEffect(() => setLimit(PAGE), [show]);
 
   useGSAP(
     () => {
@@ -102,7 +108,7 @@ export function MarketLive() {
   return (
     <>
       <section className="bg-ground">
-        <div className="mx-auto flex max-w-[1160px] flex-wrap items-end justify-between gap-x-10 gap-y-6 px-4 pt-10 pb-8 sm:px-6 md:pt-14">
+        <div className="mx-auto flex max-w-[1240px] flex-wrap items-end justify-between gap-x-10 gap-y-6 px-4 pt-10 pb-8 sm:px-6 md:pt-14">
           <div className="flex min-w-0 flex-[1_1_480px] flex-col gap-3">
             <span className="flex w-fit items-center gap-2 rounded-full bg-mint px-3.5 py-1.5 text-[13px] font-bold text-mint-ink">
               <span
@@ -126,7 +132,7 @@ export function MarketLive() {
         </div>
       </section>
       <section className="bg-ground">
-        <div className="mx-auto flex max-w-[1160px] flex-col gap-4 px-4 pb-16 sm:px-6 md:pb-20">
+        <div className="mx-auto flex max-w-[1240px] flex-col gap-4 px-4 pb-16 sm:px-6 md:pb-20">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="m-0 font-display text-2xl font-bold">Latest records</h2>
             {market?.topic && (
@@ -170,14 +176,25 @@ export function MarketLive() {
             aria-live="polite"
             aria-relevant="additions"
           >
-            {stories.map((g) =>
-              g.length > 1 ? (
-                <Story key={g.map((r) => r.id).join("+")} rows={g} now={now} />
-              ) : (
-                g[0] && <RecordRow key={g[0].id} r={g[0]} now={now} />
-              ),
-            )}
+            {stories
+              .slice(0, limit)
+              .map((g) =>
+                g.length > 1 ? (
+                  <Story key={g.map((r) => r.id).join("+")} rows={g} now={now} />
+                ) : (
+                  g[0] && <RecordRow key={g[0].id} r={g[0]} now={now} />
+                ),
+              )}
           </ul>
+          {stories.length > limit && (
+            <button
+              type="button"
+              onClick={() => setLimit((l) => l + PAGE)}
+              className="flex min-h-11 items-center self-center rounded-full bg-white px-5 text-[15px] font-bold text-violet shadow-[inset_0_0_0_2px_var(--color-lavender)] hover:bg-lavender"
+            >
+              Show {Math.min(PAGE, stories.length - limit)} more
+            </button>
+          )}
           <Legend />
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[28px] bg-side px-6 py-6 sm:px-7">
             <p className="m-0 max-w-[640px] text-base text-ink-3">
