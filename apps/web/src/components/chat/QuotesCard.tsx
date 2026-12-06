@@ -45,7 +45,7 @@ function Photos({ q }: { q: Quote }) {
         </span>
       )}
       {images.length > 1 && (
-        <span className="absolute right-2.5 bottom-2.5 rounded-full bg-ink/80 px-2 py-0.5 text-[11px] font-semibold text-white">
+        <span className="absolute right-2.5 bottom-2.5 rounded-full bg-ink/80 px-2 py-0.5 text-xs font-semibold text-white">
           {images.length} photos
         </span>
       )}
@@ -99,7 +99,7 @@ function Offer({ q, first, ctx }: { q: Quote; first: boolean; ctx: CardCtx }) {
             )}
             {q.sealed && <SealedBadge status={q.sealed} />}
             {q.model && (
-              <span className="rounded-full bg-lavender px-2 py-px text-[11px] font-semibold text-lavender-ink">
+              <span className="rounded-full bg-lavender px-2 py-px text-xs font-semibold text-lavender-ink">
                 {q.model}
               </span>
             )}

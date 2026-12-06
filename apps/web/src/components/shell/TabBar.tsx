@@ -52,7 +52,7 @@ export function TabBar() {
                 transitionTypes={["tab"]}
                 aria-current={here ? "page" : undefined}
                 onClick={() => !here && haptic("tap")}
-                className={`press flex min-h-[54px] flex-1 flex-col items-center justify-start gap-0.5 rounded-[14px] pt-[7px] text-[11px] font-bold transition-colors duration-200 ${here ? "text-violet" : "text-ink-3"}`}
+                className={`press flex min-h-[54px] flex-1 flex-col items-center justify-start gap-0.5 rounded-[14px] pt-[7px] text-xs font-bold transition-colors duration-200 ${here ? "text-violet" : "text-ink-3"}`}
               >
                 <span className="flex h-7 w-12 items-center justify-center">
                   <Icon size={21} strokeWidth={here ? 2.2 : 1.8} />

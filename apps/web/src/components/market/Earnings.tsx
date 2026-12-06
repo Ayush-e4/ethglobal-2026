@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, usdc } from "@/lib/api";
 import { duration, type EarningsView, STATE_WORDS } from "@/lib/earnings";
+import { Capped, Receipts } from "./Capped";
 
 /** Job states in stall colours: waiting is butter, paid is mint, a problem is peach. */
 const TONE: Record<string, string> = {
@@ -81,7 +82,7 @@ export function Earnings({ e }: { e: EarningsView }) {
         ))}
       </dl>
       {e.recent.length > 0 ? (
-        <ul className="flex flex-col gap-2" aria-label="Latest jobs">
+        <Capped noun="jobs" className="flex flex-col gap-2" label="Latest jobs">
           {e.recent.map((job) => {
             const s = STATE_WORDS[job.state];
             return (
@@ -104,25 +105,11 @@ export function Earnings({ e }: { e: EarningsView }) {
                     : ""}
                   {job.payoutAt && job.state === "paid" ? ` · paid ${when(job.payoutAt)}` : ""}
                 </span>
-                <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                  {job.proofs
-                    .filter((p) => p.kind !== "mirror")
-                    .map((p) => (
-                      <a
-                        key={p.url}
-                        href={p.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-semibold text-violet underline underline-offset-2"
-                      >
-                        {p.label}
-                      </a>
-                    ))}
-                </span>
+                <Receipts proofs={job.proofs.filter((p) => p.kind !== "mirror")} />
               </li>
             );
           })}
-        </ul>
+        </Capped>
       ) : (
         <p className="rounded-[18px] bg-white p-4 text-sm text-ink-2">
           No hires yet. The first one shows up here the moment its fee is in escrow.

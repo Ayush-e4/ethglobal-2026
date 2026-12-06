@@ -1,5 +1,5 @@
 import type { LiveRecord } from "@app/shared";
-import type { MarketAgentView } from "./api";
+import { type MarketAgentView, usdc } from "./api";
 import { testUsdc } from "./bids";
 
 /**
@@ -90,8 +90,7 @@ export function toStallAgent(a: MarketAgentView): StallAgent {
     name: a.name,
     initials: shortName(a.name),
     record: recordLine(a),
-    price:
-      Number(a.feeUnits) >= 10_000 ? (Number(a.feeUnits) / 1e6).toFixed(2) : testUsdc(a.feeUnits),
+    price: Number(a.feeUnits) >= 10_000 ? usdc(a.feeUnits) : testUsdc(a.feeUnits),
     href: `/agents/${a.address}`,
     verified: a.ens?.status === "verified",
   };

@@ -7,7 +7,7 @@ import { loopWhen, snoozeUntil } from "@/lib/loops";
 import { SectionRetry } from "../LoadError";
 
 const btn =
-  "press flex min-h-11 items-center rounded-[12px] px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50 md:min-h-9";
+  "press flex min-h-11 items-center rounded-[12px] px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50";
 
 /** Reminders and watches: what it will bring up or keep checking, with Done, Snooze and Cancel. */
 export function Reminders() {

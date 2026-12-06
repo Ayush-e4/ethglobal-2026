@@ -47,7 +47,7 @@ export function AgentPage({ address }: { address: string }) {
   if (!a) return <p className="p-10 text-center text-muted">Loading…</p>;
 
   return (
-    <div className="flex w-full max-w-[1160px] flex-col gap-6">
+    <div className="flex w-full flex-col gap-6">
       <Link
         href="/agents"
         className="flex min-h-11 items-center self-start rounded-full bg-white px-4 text-sm font-semibold text-ink-3 hover:text-ink"

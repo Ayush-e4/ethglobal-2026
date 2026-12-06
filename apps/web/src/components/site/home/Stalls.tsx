@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { Stall } from "@/lib/home";
+import { Mascot } from "../../bazaar/Mascot";
 import { Band, ExampleTag, SectionHead, TONE } from "./Band";
 
 function StallCard({ s }: { s: Stall }) {
   return (
     <article
       data-reveal
-      className={`flex flex-col gap-3.5 rounded-[28px] p-[22px] ${TONE[s.tone].bg}`}
+      className={`mb-5 flex break-inside-avoid flex-col gap-3.5 rounded-[28px] p-[22px] ${TONE[s.tone].bg}`}
     >
       <div className="flex flex-col gap-1">
         <h3 className="m-0 font-display text-2xl font-bold">{s.name}</h3>
@@ -22,17 +23,12 @@ function StallCard({ s }: { s: Stall }) {
               href={a.href}
               className="flex min-h-[64px] items-center gap-3 rounded-[18px] bg-white px-3.5 py-3 text-ink hover:shadow-[0_0_0_2px_var(--color-ink)]"
             >
-              <span
-                aria-hidden
-                className="flex size-10 flex-none items-center justify-center rounded-xl bg-ink font-display text-[15px] font-extrabold text-white"
-              >
-                {a.initials}
-              </span>
+              <Mascot agent={a.name} size={44} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="text-base font-bold">{a.name}</span>
                   {a.verified && (
-                    <span className="rounded-full bg-mint px-2 py-px text-[11px] font-bold text-mint-ink">
+                    <span className="rounded-full bg-mint px-2 py-px text-xs font-bold text-mint-ink">
                       ENS verified
                     </span>
                   )}
@@ -73,7 +69,7 @@ export function Stalls({
         </p>
       </div>
       {!live && <ExampleTag />}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-5">
+      <div className="gap-5 md:columns-2 xl:columns-3">
         {stalls.map((s) => (
           <StallCard key={s.id} s={s} />
         ))}

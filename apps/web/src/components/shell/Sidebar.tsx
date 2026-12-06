@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { realName, useSession } from "@/lib/session";
-import { BrandMark } from "../bazaar/Avatar";
+import { BrandMark } from "../bazaar/Mascot";
 import {
   ChatIcon,
   CloseIcon,

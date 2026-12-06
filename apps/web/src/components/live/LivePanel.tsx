@@ -45,7 +45,7 @@ export function LivePanel({ chatId, onClose }: { chatId: string; onClose?: () =>
         <div className="flex flex-col gap-0.5">
           <h2 className="flex items-center gap-2 text-[15px] font-bold tracking-tight">
             Live view
-            <span className="flex items-center gap-1.5 rounded-full bg-side px-2 py-0.5 text-[11px] font-semibold text-ink-3">
+            <span className="flex items-center gap-1.5 rounded-full bg-side px-2 py-0.5 text-xs font-semibold text-ink-3">
               <span
                 aria-hidden
                 className={`size-1.5 rounded-full ${DOT[status]} ${status === "live" ? "animate-pulse motion-reduce:animate-none" : ""}`}

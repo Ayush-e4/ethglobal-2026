@@ -1,7 +1,7 @@
 import { type BooksView, usd } from "@/lib/books";
 
-const tile = "flex flex-col gap-1 rounded-[26px] p-5 sm:p-[22px]";
-const big = "font-display text-[34px] leading-[1.1] font-extrabold break-words sm:text-[40px]";
+const tile = "flex min-w-0 flex-col gap-1 rounded-[22px] p-4 sm:rounded-[26px] sm:p-[22px]";
+const big = "font-display text-[26px] leading-[1.1] font-extrabold break-words sm:text-[40px]";
 
 /** The headline numbers (revenue, costs, margin, what shopping saved), and the proof that they add up. */
 export function Kpis({ b }: { b: BooksView }) {
@@ -11,7 +11,7 @@ export function Kpis({ b }: { b: BooksView }) {
   const moneyLines = r.lines - r.decisions;
   return (
     <div className="flex flex-col gap-3">
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(230px,100%),1fr))] gap-4">
+      <dl className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className={`${tile} bg-mint`}>
           <dt className="text-sm font-bold text-mint-ink">Revenue</dt>
           <dd className={big}>{usd(t.revenueUnits)}</dd>

@@ -7,7 +7,7 @@ import { startJob } from "@/lib/start-job";
 /** Starter jobs, one per kind of stall: the chip's words, and what gets asked. */
 const STARTERS = [
   {
-    label: "A research brief on UNI",
+    label: "A brief on UNI",
     text: "Write me a short research brief on UNI and its price",
     tone: "bg-lavender text-lavender-ink",
   },
@@ -17,7 +17,7 @@ const STARTERS = [
     tone: "bg-mint text-mint-ink",
   },
   {
-    label: "Read a web page for me",
+    label: "Read a web page",
     text: "Read a web page for me and summarise it",
     tone: "bg-sky text-sky-ink",
   },
@@ -29,7 +29,8 @@ const STARTERS = [
 ];
 
 /** "What do you need done?": the job goes straight into the product (signing in first if needed). */
-export function NeedBox() {
+export function NeedBox({ align = "center" }: { align?: "center" | "start" }) {
+  const lg = align === "start";
   const router = useRouter();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -48,7 +49,7 @@ export function NeedBox() {
   };
 
   return (
-    <div className="flex w-full flex-col items-center gap-6">
+    <div className={`flex w-full flex-col items-center gap-6 ${lg ? "lg:items-start" : ""}`}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -77,14 +78,17 @@ export function NeedBox() {
           {busy ? "Opening…" : "Get bids"}
         </button>
       </form>
-      <ul aria-label="Or start with one of these" className="flex flex-wrap justify-center gap-2">
+      <ul
+        aria-label="Or start with one of these"
+        className={`grid w-full max-w-[620px] grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-center ${lg ? "lg:justify-start" : ""}`}
+      >
         {STARTERS.map((s) => (
           <li key={s.label}>
             <button
               type="button"
               disabled={busy}
               onClick={() => void go(s.text)}
-              className={`min-h-11 rounded-full px-4 text-sm font-semibold hover:brightness-95 disabled:opacity-70 ${s.tone}`}
+              className={`min-h-11 w-full rounded-full px-4 py-1.5 text-sm leading-tight font-semibold hover:brightness-95 disabled:opacity-70 sm:w-auto ${s.tone}`}
             >
               {s.label}
             </button>

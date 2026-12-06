@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { type BooksLine, link, usd, when } from "@/lib/books";
 
-const SHOWN = 12;
+const SHOWN = 5;
 
 /** Every line, newest first, each with its HCS message and the payment it records. */
 export function Ledger({ lines }: { lines: BooksLine[] }) {
@@ -60,7 +60,7 @@ export function Ledger({ lines }: { lines: BooksLine[] }) {
         <button
           type="button"
           onClick={() => setAll(!all)}
-          className="flex min-h-11 items-center self-start text-sm font-bold text-violet underline underline-offset-2"
+          className="flex min-h-11 items-center self-start rounded-full bg-white px-4 text-sm font-bold text-violet shadow-[inset_0_0_0_2px_var(--color-lavender)] hover:bg-lavender"
         >
           {all ? "Show fewer" : `Show all ${lines.length} lines`}
         </button>

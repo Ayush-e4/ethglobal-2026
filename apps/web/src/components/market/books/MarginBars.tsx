@@ -35,9 +35,7 @@ export function MarginBars({ b }: { b: BooksView }) {
               key={j.job}
               className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
             >
-              <span className="text-[10px] font-semibold text-ink-3 max-sm:hidden sm:text-xs">
-                {usd(v)}
-              </span>
+              <span className="text-xs font-semibold text-ink-3 max-sm:hidden">{usd(v)}</span>
               <div
                 className={`w-full max-w-14 rounded-t-[12px] ${v < 0 ? "bg-bad" : "bg-violet"}`}
                 style={{ height: `${Math.max(3, (Math.abs(v) / top) * 82)}%` }}

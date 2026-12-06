@@ -1,18 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { api, type ChatSummary } from "@/lib/api";
 import type { Attachment } from "@/lib/files";
-import { useEnter } from "@/lib/native/motion";
 import type { Photo } from "@/lib/photos";
 import { realName, useSession } from "@/lib/session";
 import { INTRO, isFirstRun } from "@/lib/starters";
-import { ChatIcon, CheckIcon, EyeIcon, FileIcon, ImageIcon, TasksIcon } from "../icons";
 import { InstallCard } from "../shell/Pwa";
 import { Composer } from "./Composer";
-import { FirstRun } from "./FirstRun";
-import { GettingStarted } from "./GettingStarted";
+import { Starters } from "./FirstRun";
 
 /** The first message is handed to the chat page this way, so it sends once the page is open. */
 export const PENDING_KEY = (chatId: string) => `pending:${chatId}`;
@@ -38,52 +35,11 @@ export function readPending(raw: string): { text: string; photos: Photo[]; files
   return { text: raw, photos: [], files: [] };
 }
 
-const SUGGESTIONS = [
-  {
-    title: "Help me write a message that's hard to word",
-    hint: "Say what it's about, and I'll draft it",
-    tone: "bg-lavender text-lavender-ink",
-    Icon: ChatIcon,
-  },
-  {
-    title: "Plan my week: here's what's on my plate",
-    hint: "Tell me the list, I'll make it a plan",
-    tone: "bg-butter text-butter-ink",
-    Icon: TasksIcon,
-  },
-  {
-    title: "What can I do with a photo I send you?",
-    hint: "A label, a screenshot, a whiteboard",
-    tone: "bg-mint text-mint-ink",
-    Icon: ImageIcon,
-  },
-  {
-    title: "Summarise a document for me",
-    hint: "Attach a PDF or a text file",
-    tone: "bg-sky text-sky-ink",
-    Icon: FileIcon,
-  },
-  {
-    title: "Keep an eye on a web page and tell me when it changes",
-    hint: "I check in the background and follow up",
-    tone: "bg-lavender text-lavender-ink",
-    Icon: EyeIcon,
-  },
-  {
-    title: "Remind me about something tomorrow",
-    hint: "A time, a note, and it's done",
-    tone: "bg-peach text-peach-ink",
-    Icon: CheckIcon,
-  },
-];
-
 export function ChatHome() {
   const router = useRouter();
   const { me, chats, refreshChats } = useSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const grid = useRef<HTMLDivElement>(null);
-  useEnter(grid, [], { once: "chat-home" });
 
   const start = async (text: string, photos: Photo[] = [], files: Attachment[] = []) => {
     setBusy(true);
@@ -117,40 +73,13 @@ export function ChatHome() {
         </p>
       </div>
       <Composer onSend={start} disabled={busy} placeholder="Ask anything" />
-      <FirstRun onPick={(t) => start(t)} busy={busy} />
-      <GettingStarted />
+      <Starters onPick={(t) => start(t)} busy={busy} />
       <InstallCard />
       {error && (
         <p role="alert" className="text-center text-sm text-bad">
           {error}
         </p>
       )}
-      <div
-        ref={grid}
-        className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-3"
-      >
-        {SUGGESTIONS.map((s) => (
-          <button
-            data-enter
-            key={s.title}
-            type="button"
-            disabled={busy}
-            onClick={() => start(s.title)}
-            className="flex items-center gap-3.5 rounded-[22px] border-2 border-transparent bg-side p-4 text-left hover:border-ink disabled:opacity-60"
-          >
-            <span
-              aria-hidden
-              className={`flex size-11 flex-none items-center justify-center rounded-[14px] ${s.tone}`}
-            >
-              <s.Icon size={19} />
-            </span>
-            <span className="flex flex-col gap-1">
-              <span className="text-[15px] leading-snug font-semibold">{s.title}</span>
-              <span className="text-[13px] text-ink-3">{s.hint}</span>
-            </span>
-          </button>
-        ))}
-      </div>
       <p className="text-center text-xs text-muted">
         Shikigami can make mistakes. Check important things before you rely on them.
       </p>

@@ -66,7 +66,7 @@ export function LiveItem({
           </p>
           <time
             dateTime={e.at}
-            className="flex-none pt-0.5 font-mono text-[11px] text-muted tabular-nums"
+            className="flex-none pt-0.5 font-mono text-xs text-muted tabular-nums"
           >
             {e.state === "next" ? "next" : clock(e.at)}
           </time>

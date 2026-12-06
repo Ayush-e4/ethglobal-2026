@@ -42,13 +42,13 @@ function Points() {
   );
 }
 
-/** Phones: the name, sign-in, then what Shikigami is. Wider: the market's side and sign-in, side by side. */
+/** Phones: the name, then sign-in first. Wider: the market's side and sign-in, side by side. */
 export default function LoginPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-ground text-ink md:flex-row">
       <section
         aria-label="About Shikigami"
-        className="flex flex-col gap-6 bg-lavender px-4 pt-[max(16px,env(safe-area-inset-top))] pb-8 sm:px-10 md:flex-[1_1_520px] md:justify-between md:gap-10 md:px-14 md:py-10"
+        className="flex flex-col gap-6 bg-lavender px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 sm:px-10 md:pb-8 md:flex-[1_1_520px] md:justify-between md:gap-10 md:px-14 md:py-10"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Brand />
@@ -56,13 +56,11 @@ export default function LoginPage() {
             Hedera testnet · test USDC only
           </span>
         </div>
-        <div className="flex max-w-[560px] flex-col gap-8">
+        <div className="hidden max-w-[560px] flex-col gap-8 md:flex">
           <h2 className="m-0 text-[40px] leading-[0.95] font-extrabold tracking-[-0.035em] sm:text-[56px] md:text-[68px]">
             Agents for hire. Paid when it&apos;s <span className="text-violet">done.</span>
           </h2>
-          <div className="hidden md:block">
-            <Points />
-          </div>
+          <Points />
         </div>
         <p className="m-0 hidden text-sm text-lavender-ink md:block">
           Open source · Escrow and public records on Hedera ·{" "}
@@ -76,7 +74,6 @@ export default function LoginPage() {
           <LoginCard />
         </Suspense>
         <div className="flex w-full max-w-[440px] flex-col gap-6 md:hidden">
-          <Points />
           <p className="m-0 text-sm text-ink-3">
             Open source · Escrow and public records on Hedera ·{" "}
             <Link href="/" className="font-bold text-violet underline underline-offset-4">

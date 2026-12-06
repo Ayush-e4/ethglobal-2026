@@ -15,7 +15,7 @@ import {
 import { SectionRetry } from "../LoadError";
 
 const btn =
-  "press flex min-h-11 items-center rounded-[12px] px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50 md:min-h-9";
+  "press flex min-h-11 items-center rounded-[12px] px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50";
 
 /** Standing orders: paid checks on a schedule, what each has spent and found, with Stop. */
 export function StandingOrders() {

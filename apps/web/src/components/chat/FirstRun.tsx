@@ -7,10 +7,10 @@ import { HOW_PAYING, howKey, isFirstRun, STARTERS } from "@/lib/starters";
 import { CloseIcon } from "../icons";
 
 /**
- * First run, under the composer: what this is in a line, four jobs that use real market agents
- * (tap one and it's sent), and how paying works in three steps (dismissible, remembered).
+ * Under the composer: four jobs that use real market agents (tap one and it's sent) and, on a
+ * first run, how paying works as one short strip (dismissible, remembered).
  */
-export function FirstRun({ onPick, busy }: { onPick: (text: string) => void; busy: boolean }) {
+export function Starters({ onPick, busy }: { onPick: (text: string) => void; busy: boolean }) {
   const { me, chats } = useSession();
   const [hidden, setHidden] = useState(true);
   const grid = useRef<HTMLUListElement>(null);
@@ -23,7 +23,7 @@ export function FirstRun({ onPick, busy }: { onPick: (text: string) => void; bus
       setHidden(false);
     }
   }, [me]);
-  if (!isFirstRun(me, chats.length)) return null;
+  const first = isFirstRun(me, chats.length);
   const hide = () => {
     try {
       if (me) localStorage.setItem(howKey(me.id), "1");
@@ -42,7 +42,7 @@ export function FirstRun({ onPick, busy }: { onPick: (text: string) => void; bus
               onClick={() => onPick(s.text)}
               className={`press flex min-h-11 w-full flex-col items-start gap-2 rounded-[22px] border-2 border-transparent p-4 text-left hover:border-ink disabled:opacity-60 ${stall(s.agent).bg}`}
             >
-              <span className="text-base leading-snug font-semibold text-ink">{s.text}</span>
+              <span className="text-[15px] leading-snug font-semibold text-ink">{s.text}</span>
               <span
                 className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] ${stall(s.agent).ink}`}
               >
@@ -55,43 +55,35 @@ export function FirstRun({ onPick, busy }: { onPick: (text: string) => void; bus
           </li>
         ))}
       </ul>
-      {!hidden && (
+      {first && !hidden && (
         <section
           aria-label="How paying works"
-          className="flex flex-col gap-3 rounded-[28px] bg-side p-4 sm:p-5"
+          className="flex items-start gap-3 rounded-[22px] bg-side py-2 pr-2 pl-4 sm:items-center"
         >
-          <div className="flex items-center justify-between gap-3 px-1">
-            <h2 className="text-lg font-bold">How paying works</h2>
-            <button
-              type="button"
-              aria-label="Dismiss how paying works"
-              onClick={hide}
-              className="-my-2 -mr-2 flex size-11 items-center justify-center rounded-[14px] text-ink-3 hover:bg-white hover:text-ink"
-            >
-              <CloseIcon size={16} />
-            </button>
-          </div>
-          <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <ol className="flex min-w-0 flex-1 flex-col gap-x-5 gap-y-1 py-1.5 text-sm text-ink-3 sm:flex-row sm:flex-wrap">
             {HOW_PAYING.map((h, i) => (
-              <li
-                key={h.title}
-                className={`flex flex-col gap-1.5 rounded-[22px] p-4 text-sm leading-snug ${STEP_FILL[i % STEP_FILL.length]}`}
-              >
-                <span aria-hidden className="font-display text-3xl leading-none font-extrabold">
-                  {i + 1}
+              <li key={h.title} className="flex items-baseline gap-2">
+                <span className="font-display font-extrabold text-violet">{i + 1}</span>
+                <span>
+                  <span className="font-bold text-ink">{h.title}</span>
+                  <span className="max-sm:hidden">. {h.line}</span>
                 </span>
-                <span className="font-display text-base font-bold">{h.title}</span>
-                <span className="text-ink-3">{h.line}</span>
               </li>
             ))}
           </ol>
+          <button
+            type="button"
+            aria-label="Dismiss how paying works"
+            onClick={hide}
+            className="flex size-11 flex-none items-center justify-center rounded-[14px] text-ink-3 hover:bg-white hover:text-ink"
+          >
+            <CloseIcon size={16} />
+          </button>
         </section>
       )}
     </section>
   );
 }
-
-const STEP_FILL = ["bg-lavender", "bg-butter", "bg-mint"];
 
 /** Each starter wears its stall's colour (the same colours as the market). */
 function stall(agent: string) {

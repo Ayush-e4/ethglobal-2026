@@ -87,7 +87,7 @@ export function LiveShot({
           alt={altOf(shown, agentName)}
           className="size-full object-cover object-top"
         />
-        <span className="absolute top-2 left-2 flex items-center gap-1.5 rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-bold text-white">
+        <span className="absolute top-2 left-2 flex items-center gap-1.5 rounded-full bg-ink px-2.5 py-0.5 text-xs font-bold text-white">
           <span
             aria-hidden
             className="size-1.5 rounded-full bg-saffron animate-pulse motion-reduce:animate-none"

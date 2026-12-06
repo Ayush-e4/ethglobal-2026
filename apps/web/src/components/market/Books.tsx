@@ -48,7 +48,7 @@ export function Books({ b, name }: { b: BooksView; name: string }) {
         <h2 id="behind-h" className="text-[26px] font-extrabold sm:text-[28px]">
           Every line behind it
         </h2>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-4 rounded-[22px] bg-white p-5 [overflow-wrap:anywhere]">
             <Chart lines={b.lines} />
             <Costs b={b} />

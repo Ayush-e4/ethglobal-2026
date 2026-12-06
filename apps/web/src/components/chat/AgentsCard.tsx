@@ -1,7 +1,7 @@
 import type { Card } from "@app/shared";
 import { deliveredLine, whyAgent } from "@/lib/agent-copy";
 import { paidRating, shortAddress, usdc } from "@/lib/api";
-import { Avatar } from "../bazaar/Avatar";
+import { Mascot } from "../bazaar/Mascot";
 import { EnsName } from "../market/EnsName";
 
 /** "From the market": each agent with its verified ENS name, fee, record and why it was picked. */
@@ -25,7 +25,7 @@ export function AgentsCard({ card }: { card: Extract<Card, { type: "agents" }> }
               key={`${a.agent}-${a.skill}`}
               className="flex flex-wrap items-center gap-3 rounded-[18px] bg-white px-4 py-3.5"
             >
-              <Avatar name={a.name} size={40} />
+              <Mascot agent={a.name} size={44} />
               <span className="flex min-w-0 flex-[1_1_220px] flex-col gap-0.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="text-base font-bold">{a.name}</span>
@@ -55,7 +55,7 @@ export function AgentsCard({ card }: { card: Extract<Card, { type: "agents" }> }
                 <span className="text-xs text-muted">
                   test USDC{a.kind === "lookup" ? " a lookup" : ""}
                 </span>
-                <span className="font-mono text-[11px] text-muted">{shortAddress(a.agent)}</span>
+                <span className="font-mono text-xs text-muted">{shortAddress(a.agent)}</span>
               </span>
             </li>
           );

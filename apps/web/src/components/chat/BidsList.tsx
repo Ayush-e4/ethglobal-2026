@@ -3,7 +3,7 @@
 import type { Auction, Card } from "@app/shared";
 import { paidRating } from "@/lib/api";
 import { auctionHeadline, auctionSub, etaText, partsText, recordText, testUsdc } from "@/lib/bids";
-import { Avatar } from "../bazaar/Avatar";
+import { Mascot } from "../bazaar/Mascot";
 import { EnsName } from "../market/EnsName";
 import { SealedBadge } from "../SealedBadge";
 import type { CardCtx } from "./Cards";
@@ -13,7 +13,18 @@ type Quote = Extract<Card, { type: "quotes" }>["quotes"][number];
 const pill = "rounded-full bg-side px-3 py-1 text-[13px] font-semibold text-ink-2";
 
 /** One bid: who, what it costs, their record, delivery time, its rank and why, and Hire. */
-function BidRow({ q, cheapest, ctx }: { q: Quote; cheapest: boolean; ctx: CardCtx }) {
+function BidRow({
+  q,
+  cheapest,
+  ctx,
+  ownSeal,
+}: {
+  q: Quote;
+  cheapest: boolean;
+  ctx: CardCtx;
+  /** Only when bids differ in sealing does each show its own badge. */
+  ownSeal: boolean;
+}) {
   const bid = q.bid;
   if (!bid) return null;
   const [title, agent] = q.title.split(" · ");
@@ -28,7 +39,7 @@ function BidRow({ q, cheapest, ctx }: { q: Quote; cheapest: boolean; ctx: CardCt
       className={`flex flex-col gap-3 rounded-[22px] border-2 bg-white p-4 ${bid.winner ? "border-violet" : "border-transparent"}`}
     >
       <div className="flex items-center gap-3">
-        <Avatar name={name} size={46} tone={bid.winner ? "violet" : undefined} />
+        <Mascot agent={name} size={48} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="sr-only">Rank {bid.rank}: </span>
@@ -48,12 +59,12 @@ function BidRow({ q, cheapest, ctx }: { q: Quote; cheapest: boolean; ctx: CardCt
             )}
           </span>
           {agent && <span className="text-[13px] text-ink-3">{title}</span>}
-          {(q.agentEns || q.sealed) && (
-            <span className="flex flex-wrap items-center gap-1.5">
+          {((q.agentEns && q.agentEnsStatus) || (ownSeal && q.sealed)) && (
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
               {q.agentEns && q.agentEnsStatus && (
                 <EnsName name={q.agentEns} status={q.agentEnsStatus} />
               )}
-              {q.sealed && <SealedBadge status={q.sealed} />}
+              {ownSeal && q.sealed && <SealedBadge status={q.sealed} />}
             </span>
           )}
         </div>
@@ -65,10 +76,11 @@ function BidRow({ q, cheapest, ctx }: { q: Quote; cheapest: boolean; ctx: CardCt
         </div>
       </div>
       <ul className="flex flex-wrap gap-1.5" title={partsText(bid.parts)}>
-        <li className={pill}>{recordText(bid.record)}</li>
-        {q.agentRating ? <li className={pill}>{paidRating(q.agentRating)}</li> : null}
+        <li className={pill}>
+          {recordText(bid.record)}
+          {q.agentRating ? ` · ${paidRating(q.agentRating)}` : ""}
+        </li>
         <li className={pill}>{eta ? `Delivers in ${eta}` : "No time promised"}</li>
-        <li className={pill}>Score {Math.round(bid.score)} of 100</li>
       </ul>
       <div className="flex items-start gap-3">
         <p
@@ -121,6 +133,12 @@ export function BidsList({
   const totals = quotes.map((q) => Number(q.bid?.totalUnits ?? Number.POSITIVE_INFINITY));
   const low = Math.min(...totals);
   const lows = totals.filter((t) => t === low).length;
+  // Sealing is the same promise for every bid here: say it once, for the card.
+  const sealed = quotes.every((q) => q.sealed)
+    ? quotes.every((q) => q.sealed === "verified")
+      ? "verified"
+      : "unverified"
+    : null;
   return (
     <div className="flex flex-col gap-3 rounded-[28px] bg-lavender p-3 sm:p-[18px]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1">
@@ -130,6 +148,11 @@ export function BidsList({
         <span className="text-[13px] font-semibold text-lavender-ink">
           {auctionSub(auction, quotes.length)}
         </span>
+        {sealed && (
+          <span className="basis-full">
+            <SealedBadge status={sealed} />
+          </span>
+        )}
       </div>
       <ol className="flex flex-col gap-3">
         {quotes.map((q, i) => (
@@ -138,6 +161,7 @@ export function BidsList({
             q={q}
             cheapest={quotes.length > 1 && lows === 1 && totals[i] === low}
             ctx={ctx}
+            ownSeal={!sealed}
           />
         ))}
       </ol>

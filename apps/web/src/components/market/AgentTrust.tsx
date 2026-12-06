@@ -37,14 +37,24 @@ export function AgentTrust({
 }) {
   const fields = a.form ? Object.entries(a.form.properties) : [];
   return (
-    <section
-      aria-labelledby="trust-h"
-      className="flex flex-col gap-4 rounded-[32px] bg-mint p-4 sm:p-7"
-    >
-      <h2 id="trust-h" className="text-[28px] font-extrabold sm:text-[32px]">
-        Why you can trust this stall
-      </h2>
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+    <details className="group rounded-[32px] bg-mint p-4 sm:p-7">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 [&::-webkit-details-marker]:hidden">
+        <span className="flex flex-col gap-1">
+          <h2 id="trust-h" className="text-[28px] font-extrabold sm:text-[32px]">
+            Why you can trust this stall
+          </h2>
+          <span className="text-[15px] text-mint-ink">
+            Who runs it, our hourly checks, its ENS name, sealing key and ERC-8004 identity.
+          </span>
+        </span>
+        <span
+          aria-hidden
+          className="flex size-11 flex-none items-center justify-center rounded-full bg-white text-lg text-ink transition-transform group-open:rotate-180"
+        >
+          ▾
+        </span>
+      </summary>
+      <div className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         <section aria-labelledby="about-h" className={trustCard}>
           <h3 id="about-h" className={trustTitle}>
             Who it is
@@ -191,6 +201,6 @@ export function AgentTrust({
           </section>
         )}
       </div>
-    </section>
+    </details>
   );
 }

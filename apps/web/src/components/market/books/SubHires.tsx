@@ -1,4 +1,5 @@
-import { link, type SubHire, usd, when } from "@/lib/books";
+import { type SubHire, usd, when } from "@/lib/books";
+import { Capped, Receipts } from "../Capped";
 
 const TONE = {
   done: "bg-mint text-mint-ink",
@@ -16,7 +17,7 @@ export function SubHires({ hires }: { hires: SubHire[] }) {
         Paid into escrow, not straight to the agent: the money moves on only once the answer is
         accepted. Otherwise it's disputed and refunded, or reclaimed.
       </p>
-      <ul className="flex flex-col gap-2">
+      <Capped max={3} noun="hires" className="flex flex-col gap-2">
         {hires.map((h) => (
           <li key={h.escrow} className="flex flex-col gap-1.5 rounded-[18px] bg-side p-3.5">
             <span className="flex items-baseline justify-between gap-3 text-sm">
@@ -42,17 +43,13 @@ export function SubHires({ hires }: { hires: SubHire[] }) {
                 </li>
               ))}
             </ol>
-            <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
+            <span className="flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted">
               <span>{when(h.at)}</span>
-              {h.proofs.map((p) => (
-                <a key={p.url} href={p.url} target="_blank" rel="noreferrer" className={link}>
-                  {p.label}
-                </a>
-              ))}
+              <Receipts proofs={h.proofs} />
             </span>
           </li>
         ))}
-      </ul>
+      </Capped>
     </div>
   );
 }
