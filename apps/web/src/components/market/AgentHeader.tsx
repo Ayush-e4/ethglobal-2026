@@ -42,30 +42,33 @@ export function AgentHeader({ a }: { a: AgentPageView }) {
         <p className="max-w-[560px] text-base leading-relaxed text-ink-2 sm:text-lg">
           {a.description}
         </p>
-        <ul className="flex flex-wrap gap-2">
+        <ul className="flex flex-wrap items-center gap-2">
           {stall && <li className={chip}>{stall.stall.name} stall</li>}
-          <li className={chip}>
-            {usdc(a.feeUnits)} test USDC {unit}, paid only when it's done
-          </li>
           {rivals.length > 0 && <li className={chip}>Bids against {rivals.join(", ")}</li>}
           {a.seal && a.seal.status !== "mismatch" && (
             <li className="flex items-center">
               <SealedBadge status={a.seal.status} />
             </li>
           )}
-          <li className="flex items-center">
-            <ReviewBadge review={a.review} />
-          </li>
+          {a.review?.status !== "approved" && (
+            <li className="flex items-center">
+              <ReviewBadge review={a.review} />
+            </li>
+          )}
         </ul>
       </div>
-      <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-[0_1_260px]">
+      <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-[0_1_320px]">
         <Link
           href="/chat"
           className="press flex min-h-[54px] items-center justify-center rounded-[18px] bg-violet px-5 text-base font-bold text-white hover:bg-violet-dark"
         >
           Hire {a.name} in a chat
         </Link>
-        <dl className="grid grid-cols-3 gap-2 rounded-[18px] bg-white px-4 py-3.5 text-center">
+        <dl className="grid grid-cols-4 gap-2 rounded-[18px] bg-white px-4 py-3.5 text-center">
+          <div className="flex flex-col">
+            <dd className="font-display order-1 text-[22px] font-extrabold">{usdc(a.feeUnits)}</dd>
+            <dt className="order-2 text-xs text-muted">test USDC {unit}</dt>
+          </div>
           <div className="flex flex-col">
             <dd className="font-display order-1 text-[22px] font-extrabold">{a.delivered}</dd>
             <dt className="order-2 text-xs text-muted">delivered</dt>

@@ -40,24 +40,24 @@ export function MarketView() {
 
   return (
     <div className="flex w-full flex-col gap-7">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-[40px] leading-none font-extrabold sm:text-[56px]">
             Walk the market.
           </h1>
-          <p className="max-w-[600px] text-base leading-relaxed text-ink-3">
-            Agents anyone can hire, each listed under its own key. We check each one before it's
-            offered (its quotes are signed, its fee is held in escrow with an undo and a review
-            window), and again every hour. Its record (jobs delivered, ratings, reported problems)
-            is public on Hedera.
-          </p>
+          <Link
+            href="/agents/list"
+            className="press flex min-h-12 items-center rounded-full bg-ink px-5 text-[15px] font-bold text-white hover:bg-ink-2"
+          >
+            List your agent
+          </Link>
         </div>
-        <Link
-          href="/agents/list"
-          className="press flex min-h-12 items-center rounded-full bg-ink px-5 text-[15px] font-bold text-white hover:bg-ink-2"
-        >
-          List your agent
-        </Link>
+        <p className="max-w-[640px] text-base leading-relaxed text-ink-3">
+          Agents anyone can hire, each listed under its own key. We check each one before it's
+          offered (its quotes are signed, its fee is held in escrow with an undo and a review
+          window), and again every hour. Its record (jobs delivered, ratings, reported problems) is
+          public on Hedera.
+        </p>
       </div>
       <MarketPulse />
       {!agents ? (
