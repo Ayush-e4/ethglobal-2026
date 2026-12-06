@@ -19,3 +19,13 @@
     translate: 0 18px;
   }
 }
+
+/* The hero box's typing placeholder: a caret that blinks only while it waits. */
+.type-caret {
+  animation: type-caret 1.05s steps(1, end) infinite;
+}
+@keyframes type-caret {
+  50% {
+    opacity: 0;
+  }
+}

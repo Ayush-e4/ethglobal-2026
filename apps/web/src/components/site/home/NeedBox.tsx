@@ -1,9 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { startJob } from "@/lib/start-job";
 import { heroSignal, type StallTone } from "./hero3d/bus";
+import { useTypewriter } from "./typewriter";
+
+const ASK = "What do you need done?";
 
 /** Starter jobs, one per kind of stall: the chip's words, and what gets asked. */
 const STARTERS = [
@@ -34,6 +37,14 @@ export function NeedBox({ align = "center" }: { align?: "center" | "start" }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [focused, setFocused] = useState(false);
+  // The typing placeholder: only once we know motion is welcome, and only while the box is idle.
+  const [motion, setMotion] = useState(false);
+  useEffect(() => setMotion(!matchMedia("(prefers-reduced-motion: reduce)").matches), []);
+  const typing = motion && !focused && !text;
+  const frame = useRef<HTMLSpanElement>(null);
+  const line = useRef<HTMLSpanElement>(null);
+  useTypewriter(frame, line, ASK, typing);
 
   const go = async (need: string) => {
     if (!need.trim() || busy) return;
@@ -57,27 +68,47 @@ export function NeedBox({ align = "center" }: { align?: "center" | "start" }) {
         className="flex w-full max-w-[620px] flex-wrap gap-2 rounded-[26px] border-2 border-ink bg-white p-2 text-left focus-within:shadow-[0_0_0_4px_var(--color-lavender)]"
       >
         <label htmlFor="need" className="sr-only">
-          What do you need done?
+          {ASK}
         </label>
-        <input
-          id="need"
-          type="text"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            heroSignal({ kind: "type", text: e.target.value });
-          }}
-          onFocus={() => heroSignal({ kind: "focus" })}
-          onBlur={() => heroSignal({ kind: "blur" })}
-          placeholder="What do you need done?"
-          autoComplete="off"
-          enterKeyHint="go"
-          className="h-[52px] min-w-0 flex-[1_1_220px] border-0 bg-transparent px-4 text-lg text-ink outline-none placeholder:text-muted focus-visible:outline-none"
-        />
+        <div className="relative flex min-w-0 flex-[1_1_160px]">
+          <input
+            id="need"
+            type="text"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              heroSignal({ kind: "type", text: e.target.value });
+            }}
+            onFocus={() => {
+              setFocused(true);
+              heroSignal({ kind: "focus" });
+            }}
+            onBlur={() => {
+              setFocused(false);
+              heroSignal({ kind: "blur" });
+            }}
+            placeholder={ASK}
+            autoComplete="off"
+            enterKeyHint="go"
+            className={`h-[52px] w-full min-w-0 border-0 bg-transparent px-4 text-lg text-ink outline-none placeholder:text-muted focus-visible:outline-none ${typing ? "placeholder:text-transparent" : ""}`}
+          />
+          {typing && (
+            <span
+              ref={frame}
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 right-3 left-4 flex items-center overflow-hidden text-lg whitespace-nowrap text-muted"
+            >
+              <span className="flex items-center">
+                <span ref={line}>{ASK}</span>
+                <span className="type-caret ml-px h-[1.15em] w-[2px] rounded-full bg-violet" />
+              </span>
+            </span>
+          )}
+        </div>
         <button
           type="submit"
           disabled={busy}
-          className="h-[52px] flex-[1_0_auto] rounded-[18px] bg-violet px-[26px] text-base font-bold text-white hover:bg-violet-dark disabled:opacity-70 sm:flex-none"
+          className="h-[52px] flex-none rounded-[18px] bg-violet px-5 text-base sm:px-[26px] font-bold text-white hover:bg-violet-dark disabled:opacity-70"
         >
           {busy ? "Opening…" : "Get bids"}
         </button>
