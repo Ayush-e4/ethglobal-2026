@@ -1,6 +1,14 @@
-import type { Auction } from "@app/shared";
+import type { Auction, Bid } from "@app/shared";
 import { describe, expect, it } from "vitest";
-import { auctionHeadline, auctionSub, etaText, partsText, recordText, testUsdc } from "./bids";
+import {
+  auctionHeadline,
+  auctionSub,
+  bidTag,
+  etaText,
+  partsText,
+  recordText,
+  testUsdc,
+} from "./bids";
 
 const auction = (over: Partial<Auction> = {}): Auction => ({
   asked: 5,
@@ -49,5 +57,40 @@ describe("bids card helpers", () => {
     expect(partsText({ price: 40, record: 22.1, time: 5, trust: 20 })).toBe(
       "Price 40/40 · record 22.1/30 · delivery time 5/10 · trust 20/20",
     );
+  });
+});
+
+const bid = (over: Partial<Bid> = {}): { bid: Bid } => ({
+  bid: {
+    rank: 1,
+    score: 80,
+    winner: false,
+    reason: "",
+    totalUnits: "10000",
+    parts: { price: 40, record: 15, time: 5, trust: 20 },
+    record: { delivered: 0, problems: 0 },
+    ...over,
+  },
+});
+
+describe("bid tags, in plain words", () => {
+  it("tags the winner Cheapest, Best value, or Best pick when it's the only bid", () => {
+    const win = bid({ winner: true, totalUnits: "10000" });
+    const other = bid({ rank: 2, totalUnits: "14000", record: { delivered: 15, problems: 0 } });
+    expect(bidTag(win, [win, other])).toBe("Cheapest");
+    expect(bidTag(other, [win, other])).toBe("Most experienced");
+    const pricey = bid({ winner: true, totalUnits: "20000" });
+    expect(bidTag(pricey, [pricey, bid({ rank: 2 })])).toBe("Best value");
+    expect(bidTag(win, [win])).toBe("Best pick");
+  });
+
+  it("tags another bid only for what it is best at alone", () => {
+    const win = bid({ winner: true, totalUnits: "20000", record: { delivered: 9, problems: 0 } });
+    const cheap = bid({ rank: 2, totalUnits: "10000" });
+    expect(bidTag(cheap, [win, cheap])).toBe("Cheapest");
+    const fast = bid({ rank: 2, totalUnits: "20000", etaMinutes: 10 });
+    const slow = bid({ rank: 3, totalUnits: "20000", etaMinutes: 60 });
+    expect(bidTag(fast, [win, fast, slow])).toBe("Fastest");
+    expect(bidTag(slow, [win, fast, slow])).toBeNull();
   });
 });

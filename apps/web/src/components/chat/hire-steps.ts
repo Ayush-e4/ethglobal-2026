@@ -150,3 +150,38 @@ export function hireExtras(hire: HireView | null, name: string): Step[] {
     });
   return extras;
 }
+
+/** The hire at a glance: three steps, or one plain line when it ended another way. */
+export type Glance =
+  | { kind: "steps"; states: [StepState, StepState, StepState] }
+  | { kind: "note"; text: string; tone: "calm" | "bad" };
+
+export const GLANCE_LABELS = ["Paid into safekeeping", "Working", "Done"] as const;
+
+export function hireGlance(o: {
+  status: Status;
+  hire: HireView | null;
+  name: string;
+  canUndo: boolean;
+  gone: boolean;
+}): Glance {
+  const { status, hire, name } = o;
+  if (o.gone) return { kind: "note", text: "This job is no longer tracked here.", tone: "calm" };
+  switch (status) {
+    case "paying":
+      return { kind: "steps", states: ["now", "todo", "todo"] };
+    case "held":
+      return { kind: "steps", states: ["done", o.canUndo ? "todo" : "now", "todo"] };
+    case "delivered":
+    case "released":
+      return { kind: "steps", states: ["done", "done", "done"] };
+    case "cancelled":
+      return { kind: "note", text: "Undone. Your money is back.", tone: "calm" };
+    case "refunded":
+      return { kind: "note", text: `${name} refunded you in full.`, tone: "calm" };
+    case "disputed":
+      return { kind: "note", text: "You reported a problem. The payment is on hold.", tone: "bad" };
+    default:
+      return { kind: "note", text: hire?.note ?? "It didn't go through.", tone: "bad" };
+  }
+}

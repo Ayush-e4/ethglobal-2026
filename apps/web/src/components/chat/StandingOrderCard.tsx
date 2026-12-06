@@ -3,6 +3,7 @@
 import { type StandingOrderCard as CardData, standingAnswerText } from "@app/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, hashscanTx } from "@/lib/api";
+import { testUsdc } from "@/lib/bids";
 import {
   getStanding,
   isLive,
@@ -13,8 +14,9 @@ import {
   standingTerms,
   stopStanding,
 } from "@/lib/standing";
-import { GaugeIcon } from "../icons";
+import { Mascot } from "../bazaar/Mascot";
 import type { CardCtx } from "./Cards";
+import { Details } from "./Details";
 
 const POLL_MS = 20_000;
 const btn =
@@ -78,25 +80,15 @@ export function StandingOrderCard({ card, ctx }: { card: CardData; ctx: CardCtx 
       aria-label={`Standing order: ${card.title}`}
       className="flex flex-col gap-3 rounded-[28px] bg-butter p-4 sm:p-5"
     >
-      <div className="flex items-center gap-2.5">
-        <span
-          aria-hidden
-          className="flex size-10 flex-none items-center justify-center rounded-[14px] bg-white text-butter-ink"
-        >
-          <GaugeIcon size={16} />
-        </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="font-display text-lg leading-snug font-bold [overflow-wrap:anywhere]">
-            {card.title}
-          </span>
-          <span className="text-xs text-butter-ink">Standing order</span>
+      <div className="flex items-center gap-3">
+        <Mascot agent={card.agentName} size={40} />
+        <span className="font-display min-w-0 text-lg leading-snug font-bold [overflow-wrap:anywhere]">
+          {card.title}
         </span>
       </div>
-      <p className="text-sm leading-relaxed text-butter-ink">
-        Asks <strong>{card.agentName}</strong> {card.schedule}. {card.condition}
-      </p>
-      <p className="text-[13px] leading-relaxed text-butter-ink">
-        {standingTerms(card)} Each run is a paid lookup on Hedera, within these limits.
+      <p className="text-[15px] leading-relaxed text-ink-2">
+        {card.agentName} checks {card.schedule}. {card.condition}{" "}
+        <span className="text-ink-3">Up to {testUsdc(card.budgetUnits)} test USDC in all.</span>
       </p>
       {view && view.status !== "proposed" && (
         <div
@@ -104,31 +96,13 @@ export function StandingOrderCard({ card, ctx }: { card: CardData; ctx: CardCtx 
           className="flex flex-col gap-1 rounded-[18px] bg-white px-4 py-3 text-sm"
         >
           <span className="font-semibold">{standingStatus(view)}</span>
-          {view.why && <span className="text-ink-3">{view.why}</span>}
-          <span className="text-xs text-muted">{standingSpend(view)}</span>
           {view.lastValue && (
-            <span className="text-xs text-muted [overflow-wrap:anywhere]">
-              Last: {view.lastValue}
-              {view.lastPayTx && (
-                <>
-                  {" · "}
-                  <a
-                    href={hashscanTx(view.lastPayTx)}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="font-bold text-violet underline underline-offset-2"
-                  >
-                    payment on Hedera
-                  </a>
-                </>
-              )}
-            </span>
+            <span className="text-ink-3 [overflow-wrap:anywhere]">Last: {view.lastValue}</span>
           )}
         </div>
       )}
       {waiting ? (
         <div className="flex flex-col gap-2">
-          <p className="text-[13px] text-butter-ink">Nothing runs until you tap Start.</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
@@ -180,6 +154,28 @@ export function StandingOrderCard({ card, ctx }: { card: CardData; ctx: CardCtx 
           {error}
         </p>
       )}
+      <Details>
+        <p>
+          Standing order: asks {card.agentName} {card.schedule}.
+        </p>
+        <p>{standingTerms(card)} Each run is a paid lookup on Hedera, within these limits.</p>
+        {view && view.status !== "proposed" && (
+          <>
+            {view.why && <p>{view.why}</p>}
+            <p>{standingSpend(view)}</p>
+            {view.lastPayTx && (
+              <a
+                href={hashscanTx(view.lastPayTx)}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="flex min-h-11 items-center self-start font-bold text-violet underline underline-offset-2"
+              >
+                The last payment on Hedera
+              </a>
+            )}
+          </>
+        )}
+      </Details>
     </section>
   );
 }

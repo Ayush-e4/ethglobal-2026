@@ -47,14 +47,15 @@ export function LiveToggle({ open, onToggle }: { open: boolean; onToggle: () => 
       type="button"
       onClick={onToggle}
       aria-pressed={open}
-      className={`press flex min-h-11 flex-none items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold ${
+      aria-label="Live view"
+      title="Live view"
+      className={`press flex size-11 flex-none items-center justify-center rounded-full border ${
         open
           ? "border-teal bg-teal text-white"
           : "border-line text-ink-2 hover:border-teal hover:text-teal"
       }`}
     >
-      <LiveIcon size={16} />
-      Live view
+      <LiveIcon size={18} />
     </button>
   );
 }

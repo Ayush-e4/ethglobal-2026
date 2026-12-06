@@ -25,6 +25,9 @@ function takePending(chatId: string) {
   return readPending(raw);
 }
 
+/** A chat's title is its first message cut at 80 characters: say so, rather than stop mid-word. */
+const clipped = (title: string) => (title.length >= 80 ? `${title.trimEnd()}…` : title);
+
 export function ChatThread({ chatId }: { chatId: string }) {
   const { me, chats, refreshChats } = useSession();
   const t = useChatThread(chatId, { onTurnEnd: () => void refreshChats(), takePending });
@@ -90,14 +93,9 @@ export function ChatThread({ chatId }: { chatId: string }) {
     <div className={liveOpen ? "lg:flex" : undefined}>
       <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col md:min-h-dvh lg:min-w-0 lg:flex-1">
         <header className="sticky top-14 z-20 flex items-center justify-between gap-3 border-b-2 border-[#eeebf6] bg-ground/95 px-4 py-2.5 backdrop-blur sm:px-7 md:top-0 md:py-4">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <h1 className="truncate text-lg font-bold sm:text-xl">
-              {chats.find((c) => c.id === chatId)?.title ?? t.chat?.title ?? "…"}
-            </h1>
-            <span className="flex-none rounded-full bg-lavender px-3 py-1 text-xs font-bold text-lavender-ink">
-              Assistant
-            </span>
-          </div>
+          <h1 className="min-w-0 truncate text-lg font-bold sm:text-xl">
+            {clipped(chats.find((c) => c.id === chatId)?.title ?? t.chat?.title ?? "…")}
+          </h1>
           <LiveToggle open={liveOpen} onToggle={() => setLiveOpen(!liveOpen)} />
         </header>
         <main

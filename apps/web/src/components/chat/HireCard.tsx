@@ -2,14 +2,18 @@
 
 import type { Card } from "@app/shared";
 import { useEffect, useRef, useState } from "react";
-import { ApiError, api, type HireView, usdc } from "@/lib/api";
+import { ApiError, api, type HireView } from "@/lib/api";
+import { testUsdc } from "@/lib/bids";
 import { celebrate } from "@/lib/native/celebrate";
 import { haptic } from "@/lib/native/haptics";
+import { Mascot } from "../bazaar/Mascot";
 import { SealedBadge } from "../SealedBadge";
 import { CancelBooking } from "../trips/CancelBooking";
 import { ApprovalCard } from "./ApprovalCard";
 import type { CardCtx } from "./Cards";
-import { FINAL, hireExtras, hireSteps, type Status, type Step } from "./hire-steps";
+import { Details } from "./Details";
+import { HireGlance, Timeline } from "./HireProgress";
+import { FINAL, hireExtras, hireGlance, hireSteps, type Status } from "./hire-steps";
 import { LiveShot } from "./LiveShot";
 import { PaymentReceipt } from "./PaymentReceipt";
 import { RateAgent } from "./RateAgent";
@@ -92,7 +96,7 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
     was.current = status;
   }, [hire, status]);
   const name = hire?.agentName ?? "The agent";
-  const fee = `${usdc(card.feeUnits)} USDC`;
+  const total = testUsdc(BigInt(card.feeUnits) + BigInt(hire?.priceUnits ?? "0"));
   const secs = left(hire?.undoUntil ?? card.undoUntil);
   const canUndo = status === "held" && secs > 0 && !gone;
 
@@ -125,21 +129,8 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
     undoUntil: hire?.undoUntil ?? card.undoUntil,
   });
   const extras = hireExtras(hire, name);
-
-  const [pill, tone] = gone
-    ? ["see Hedera for the outcome", "bg-white text-ink-3"]
-    : canUndo
-      ? ["can undo", "bg-butter text-butter-ink"]
-      : {
-          paying: ["paying…", "bg-butter text-butter-ink"],
-          held: ["working on it…", "bg-butter text-butter-ink"],
-          delivered: ["done", "bg-mint text-mint-ink"],
-          released: ["done · paid", "bg-mint text-mint-ink"],
-          cancelled: ["undone · nothing paid", "bg-white text-ink-3"],
-          refunded: ["refunded", "bg-peach text-peach-ink"],
-          failed: ["didn't go through", "bg-bad-soft text-bad"],
-          disputed: ["reported · fee frozen", "bg-bad-soft text-bad"],
-        }[status];
+  const glance = hireGlance({ status, hire, name, canUndo, gone });
+  const finished = status === "delivered" || status === "released";
 
   return (
     <section
@@ -147,30 +138,17 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
       aria-label={`Hired ${name}`}
       className="flex flex-col gap-3 rounded-[28px] bg-side p-3 sm:p-[18px]"
     >
-      <div className="flex flex-wrap items-start justify-between gap-2 px-1 pt-1">
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="font-display text-lg font-bold">{card.title}</span>
-          {card.sealed && (
-            <span className="self-start">
-              <SealedBadge status={card.sealed} />
-            </span>
-          )}
-          <span className="text-[13px] text-ink-3">
-            {name}'s fee <span className="font-bold text-ink">{fee}</span>, paid only when it's done
-          </span>
+      <div className="flex items-center gap-3 px-1 pt-1">
+        <Mascot agent={name} size={40} />
+        <span className="font-display min-w-0 flex-1 text-lg leading-snug font-bold">
+          {card.title}
         </span>
-        <span className={`flex-none rounded-full px-3 py-1 text-xs font-bold ${tone}`}>{pill}</span>
+        <span className="font-display flex-none text-lg font-extrabold">
+          {total}
+          <span className="ml-1 font-sans text-xs font-semibold text-ink-3">test USDC</span>
+        </span>
       </div>
-      <PaymentReceipt
-        feeUnits={card.feeUnits}
-        priceUnits={hire?.priceUnits ?? null}
-        payTx={payTx}
-        status={status}
-        name={name}
-        undo={canUndo}
-      />
-      <Timeline label="Progress" steps={steps} />
-      {extras.length > 0 && <Timeline label="Along the way" steps={extras} />}
+      <HireGlance glance={glance} />
       {status === "held" && !canUndo && !gone && (
         <>
           <LiveShot chatId={ctx.chatId} hireId={card.hireId} agentName={name} />
@@ -188,7 +166,7 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
             secs={secs}
             total={hire ? windowSecs(hire.createdAt, hire.undoUntil ?? card.undoUntil) : undefined}
           />
-          {cancelling ? "Undoing…" : `Undo · ${clock(secs)} left`}
+          {cancelling ? "Undoing…" : `Undo (${clock(secs)})`}
         </button>
       )}
       {hire?.canSimulateDrop && (
@@ -219,63 +197,37 @@ export function HireCard({ card, ctx }: { card: HireCardData; ctx: CardCtx }) {
           onCancelled={setHire}
         />
       )}
-      {(status === "delivered" || status === "released") && (
-        <a
-          href={`/receipts/${card.hireId}`}
-          target="_blank"
-          rel="noreferrer"
-          className="flex min-h-11 items-center self-start px-1 text-[13px] font-bold text-violet underline underline-offset-2"
-        >
-          Receipt anyone can check
-        </a>
-      )}
-      {(status === "delivered" || status === "released") && (
+      {finished && (
         <RateAgent path={`/chats/${ctx.chatId}/hires/${card.hireId}/rating`} agentName={name} />
       )}
       {error && <p className="text-xs text-bad">{error}</p>}
-    </section>
-  );
-}
-
-const DOT: Record<Step["state"], string> = {
-  done: "bg-ok",
-  now: "bg-saffron ring-4 ring-butter animate-pulse motion-reduce:animate-none",
-  todo: "border-2 border-line-2 bg-white",
-  bad: "bg-bad",
-};
-
-/** Steps as a timeline: a dot per step, joined by a line; the current one pulses. */
-function Timeline({ label, steps }: { label: string; steps: Step[] }) {
-  return (
-    <ol aria-label={label} className="flex flex-col rounded-[22px] bg-white px-4 py-3.5">
-      {steps.map((s, i) => (
-        <li key={s.id} className="relative flex gap-3 pb-2.5 last:pb-0">
-          {i < steps.length - 1 && (
-            <span aria-hidden className="absolute top-4 bottom-0 left-[5px] w-0.5 bg-line" />
-          )}
-          <span
-            aria-hidden
-            className={`relative mt-1 size-3 flex-none rounded-full ${DOT[s.state]}`}
-          />
-          <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 text-sm">
-            <span
-              className={
-                s.state === "todo"
-                  ? "text-muted"
-                  : s.state === "bad"
-                    ? "font-bold text-bad"
-                    : s.state === "now"
-                      ? "font-bold"
-                      : ""
-              }
-            >
-              {s.state === "now" && <span className="sr-only">Now: </span>}
-              {s.label}
-            </span>
-            {s.detail && <span className="text-xs text-muted">{s.detail}</span>}
+      <Details>
+        {card.sealed && (
+          <span className="self-start">
+            <SealedBadge status={card.sealed} />
           </span>
-        </li>
-      ))}
-    </ol>
+        )}
+        <PaymentReceipt
+          feeUnits={card.feeUnits}
+          priceUnits={hire?.priceUnits ?? null}
+          payTx={payTx}
+          status={status}
+          name={name}
+          undo={canUndo}
+        />
+        <Timeline label="Every step" steps={steps} />
+        {extras.length > 0 && <Timeline label="Along the way" steps={extras} />}
+        {finished && (
+          <a
+            href={`/receipts/${card.hireId}`}
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-11 items-center self-start font-bold text-violet underline underline-offset-2"
+          >
+            Receipt anyone can check
+          </a>
+        )}
+      </Details>
+    </section>
   );
 }

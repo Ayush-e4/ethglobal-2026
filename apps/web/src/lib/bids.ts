@@ -43,3 +43,33 @@ export function auctionSub(a: Auction, shown: number) {
 /** What the score is made of, for the bid's title text. */
 export const partsText = (p: Bid["parts"]) =>
   `Price ${p.price}/40 · record ${p.record}/30 · delivery time ${p.time}/10 · trust ${p.trust}/20`;
+
+type Ranked = { bid?: Bid };
+
+/** Whether `mine` is the one best of `all` (lowest, or highest with `high`), with no tie. */
+function bestAlone(mine: number | null, all: (number | null)[], high = false) {
+  const vals = all.filter((v): v is number => v !== null);
+  if (mine === null || vals.length < 2) return false;
+  const top = high ? Math.max(...vals) : Math.min(...vals);
+  return mine === top && vals.filter((v) => v === top).length === 1;
+}
+
+/**
+ * One plain-words tag for a bid, or null: what a person needs to tell the bids apart at a glance.
+ * The winner is "Cheapest" or "Best value" ("Best pick" alone); another bid is tagged only for
+ * what it is strictly best at: "Cheapest", "Most experienced" or "Fastest".
+ */
+export function bidTag(q: Ranked, all: Ranked[]): string | null {
+  const bid = q.bid;
+  if (!bid) return null;
+  const bids = all.flatMap((x) => (x.bid ? [x.bid] : []));
+  const price = (b: Bid) => Number(b.totalUnits);
+  const jobs = (b: Bid) => b.record.delivered;
+  const eta = (b: Bid) => b.etaMinutes ?? null;
+  const cheapest = bestAlone(price(bid), bids.map(price));
+  if (bid.winner) return bids.length === 1 ? "Best pick" : cheapest ? "Cheapest" : "Best value";
+  if (cheapest) return "Cheapest";
+  if (jobs(bid) > 0 && bestAlone(jobs(bid), bids.map(jobs), true)) return "Most experienced";
+  if (bestAlone(eta(bid), bids.map(eta))) return "Fastest";
+  return null;
+}

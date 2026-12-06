@@ -83,27 +83,24 @@ export function RateAgent({ path, agentName }: { path: string; agentName: string
           </button>
         ))}
       </fieldset>
-      <span className="text-xs text-muted">
-        {busy && picked ? (
-          "Saving your rating…"
-        ) : mine?.record ? (
-          <>
-            On {agentName}&apos;s public record on Hedera ·{" "}
-            <a
-              className="font-bold text-violet underline"
-              href={mine.record}
-              target="_blank"
-              rel="noreferrer"
-            >
-              see it on HashScan
-            </a>
-          </>
-        ) : mine ? (
-          "Saved. It goes on the agent's public record on Hedera in a moment."
-        ) : (
-          "You paid for this job, so your rating counts: one per job, on its public record."
-        )}
-      </span>
+      {(busy && picked) || mine ? (
+        <span className="text-xs text-muted">
+          {busy && picked ? "Saving…" : "Thanks."}
+          {mine?.record && (
+            <>
+              {" "}
+              <a
+                className="font-bold text-violet underline"
+                href={mine.record}
+                target="_blank"
+                rel="noreferrer"
+              >
+                See it on its public record
+              </a>
+            </>
+          )}
+        </span>
+      ) : null}
       {note && <span className="text-xs text-bad">{note}</span>}
     </div>
   );
