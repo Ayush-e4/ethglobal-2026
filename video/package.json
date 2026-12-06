@@ -1,0 +1,21 @@
+{
+  "name": "shikigami-video",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shikigami's animated hero, made with Remotion. Not part of the pnpm workspace.",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "@remotion/google-fonts": "4.0.548",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "typescript": "5.9.3"
+  }
+}

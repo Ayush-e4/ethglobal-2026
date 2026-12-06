@@ -1,0 +1,5 @@
+# Its own small workspace, so the repo's pnpm install and CI never pull Remotion in.
+packages: []
+
+allowBuilds:
+  esbuild: true
