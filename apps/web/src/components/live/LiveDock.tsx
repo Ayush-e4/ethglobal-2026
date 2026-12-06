@@ -47,7 +47,7 @@ export function LiveToggle({ open, onToggle }: { open: boolean; onToggle: () => 
       type="button"
       onClick={onToggle}
       aria-pressed={open}
-      className={`press flex min-h-9 flex-none items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold ${
+      className={`press flex min-h-11 flex-none items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold ${
         open
           ? "border-teal bg-teal text-white"
           : "border-line text-ink-2 hover:border-teal hover:text-teal"

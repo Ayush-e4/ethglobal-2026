@@ -6,7 +6,7 @@ import { friendly } from "@/lib/errors";
 import { hostOf, type McpServerView, type McpTest, toggled } from "@/lib/mcp";
 
 const btn =
-  "press flex min-h-11 items-center rounded-[12px] px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50 md:min-h-9";
+  "press flex min-h-11 items-center rounded-[12px] px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50";
 const input =
   "min-h-11 flex-1 rounded-[14px] border-2 border-line bg-white px-3 text-base focus:border-violet";
 

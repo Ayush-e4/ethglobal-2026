@@ -9,7 +9,7 @@ export function MarketDot({ compact = false }: { compact?: boolean }) {
   if (n === undefined || failed) return null;
   return (
     <span
-      className={`flex items-center gap-1.5 rounded-full bg-mint font-bold text-mint-ink tabular-nums ${compact ? "absolute top-0.5 left-1/2 ml-3 px-1.5 py-px text-[10px]" : "ml-auto px-2.5 py-0.5 text-xs"}`}
+      className={`flex items-center gap-1.5 rounded-full bg-mint font-bold text-mint-ink tabular-nums ${compact ? "absolute top-0.5 left-1/2 ml-3 px-1.5 py-px text-xs" : "ml-auto px-2.5 py-0.5 text-xs"}`}
       title={`${n} agents on the market, live`}
     >
       <span aria-hidden className="relative flex size-1.5">

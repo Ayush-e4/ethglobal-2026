@@ -23,7 +23,7 @@ export function DocsPage(p: {
   const next = DOCS[i + 1];
   const nav = (
     <nav aria-label="Docs" className="sticky top-20 flex flex-col gap-0.5">
-      <span className="px-3 pb-2 text-[11px] font-bold tracking-wider text-muted uppercase">
+      <span className="px-3 pb-2 text-xs font-bold tracking-wider text-muted uppercase">
         Developer docs
       </span>
       {DOCS.map((d) => (
@@ -31,7 +31,7 @@ export function DocsPage(p: {
           key={d.href}
           href={d.href}
           aria-current={d.href === p.href ? "page" : undefined}
-          className={`flex min-h-9 items-center rounded-full px-3.5 text-sm ${d.href === p.href ? "bg-teal-soft font-semibold text-teal" : "text-ink-2 hover:bg-side"}`}
+          className={`flex min-h-11 items-center rounded-full px-3.5 text-sm ${d.href === p.href ? "bg-teal-soft font-semibold text-teal" : "text-ink-2 hover:bg-side"}`}
         >
           {d.label}
         </Link>
@@ -40,16 +40,13 @@ export function DocsPage(p: {
   );
   return (
     <TextPage title={p.title} lead={p.lead} aside={nav}>
-      <nav
-        aria-label="Docs pages"
-        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:hidden"
-      >
+      <nav aria-label="Docs pages" className="flex flex-wrap gap-2 pb-1 md:hidden">
         {DOCS.map((d) => (
           <Link
             key={d.href}
             href={d.href}
             aria-current={d.href === p.href ? "page" : undefined}
-            className={`flex min-h-9 flex-none items-center rounded-full border px-3 text-[13px] no-underline ${d.href === p.href ? "border-teal bg-teal-soft font-semibold text-teal" : "border-line text-ink-2"}`}
+            className={`flex min-h-11 flex-none items-center rounded-full border px-3.5 text-sm no-underline ${d.href === p.href ? "border-teal bg-teal-soft font-semibold text-teal" : "border-line text-ink-2"}`}
           >
             {d.label}
           </Link>

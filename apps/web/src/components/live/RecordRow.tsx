@@ -50,7 +50,7 @@ function RecordProofs({ r }: { r: LiveRecord }) {
     return (
       <a href={only.url} target="_blank" rel="noreferrer" className={`${proofLink} self-start`}>
         Proof: {proofLabel(only, r)}
-        <span aria-hidden className="text-[10px]">
+        <span aria-hidden className="text-xs">
           ↗
         </span>
       </a>
@@ -70,7 +70,7 @@ function RecordProofs({ r }: { r: LiveRecord }) {
           <li key={p.url}>
             <a href={p.url} target="_blank" rel="noreferrer" className={proofLink}>
               {proofLabel(p, r)}
-              <span aria-hidden className="text-[10px]">
+              <span aria-hidden className="text-xs">
                 ↗
               </span>
             </a>

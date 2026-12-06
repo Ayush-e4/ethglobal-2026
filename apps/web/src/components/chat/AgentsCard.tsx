@@ -55,7 +55,7 @@ export function AgentsCard({ card }: { card: Extract<Card, { type: "agents" }> }
                 <span className="text-xs text-muted">
                   test USDC{a.kind === "lookup" ? " a lookup" : ""}
                 </span>
-                <span className="font-mono text-[11px] text-muted">{shortAddress(a.agent)}</span>
+                <span className="font-mono text-xs text-muted">{shortAddress(a.agent)}</span>
               </span>
             </li>
           );

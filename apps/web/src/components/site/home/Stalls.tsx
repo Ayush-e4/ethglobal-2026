@@ -28,7 +28,7 @@ function StallCard({ s }: { s: Stall }) {
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span className="text-base font-bold">{a.name}</span>
                   {a.verified && (
-                    <span className="rounded-full bg-mint px-2 py-px text-[11px] font-bold text-mint-ink">
+                    <span className="rounded-full bg-mint px-2 py-px text-xs font-bold text-mint-ink">
                       ENS verified
                     </span>
                   )}

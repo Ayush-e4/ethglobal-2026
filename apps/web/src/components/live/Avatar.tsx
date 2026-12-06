@@ -29,7 +29,7 @@ export function Avatar({ actor, size = 32 }: { actor: LiveActor; size?: number }
       role="img"
       aria-label={actor.name}
       style={{ width: size, height: size }}
-      className={`flex flex-none items-center justify-center rounded-full text-[11px] font-bold ${look}`}
+      className={`flex flex-none items-center justify-center rounded-full text-xs font-bold ${look}`}
     >
       {actor.kind === "assistant" ? (
         <LogoMark size={size * 0.56} />

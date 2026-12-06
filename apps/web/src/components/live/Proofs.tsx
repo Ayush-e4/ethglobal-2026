@@ -24,7 +24,7 @@ export function Proofs({
             className={`inline-flex min-h-7 items-center gap-1 rounded-full border px-2.5 text-[12px] font-medium ${look}`}
           >
             {p.label}
-            <span aria-hidden className="text-[10px]">
+            <span aria-hidden className="text-xs">
               ↗
             </span>
           </a>

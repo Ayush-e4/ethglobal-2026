@@ -8,7 +8,7 @@ import { PinIcon } from "../icons";
 import { RetryLine } from "../LoadError";
 
 const small =
-  "press flex min-h-11 items-center rounded-[12px] px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50 md:min-h-9";
+  "press flex min-h-11 items-center rounded-[12px] px-2.5 text-[13px] font-semibold text-teal disabled:opacity-50";
 
 /**
  * Everything it remembers about you: what it learned and when, with Edit, Pin (a pinned note is
