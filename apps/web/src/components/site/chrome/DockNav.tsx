@@ -54,7 +54,8 @@ export function DockNav({ nav }: { nav: { href: string; label: string }[] }) {
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
-      // Centres from the untransformed layout, so the swell never chases itself.
+      // Centres from the untransformed layout (the nav is the links' offset parent), so the
+      // swell never chases itself.
       const left = el.getBoundingClientRect().left;
       items.forEach((item, i) => {
         const c = left + item.offsetLeft + item.offsetWidth / 2;
@@ -80,7 +81,7 @@ export function DockNav({ nav }: { nav: { href: string; label: string }[] }) {
   const cls =
     "flex min-h-11 origin-center items-center rounded-full px-4 text-[15px] xl:px-5 font-semibold whitespace-nowrap text-ink-3 will-change-transform hover:bg-side hover:text-ink focus-visible:bg-side focus-visible:text-ink";
   return (
-    <nav ref={root} aria-label="Main" className="hidden items-center lg:flex">
+    <nav ref={root} aria-label="Main" className="relative hidden items-center lg:flex">
       {nav.map((n) =>
         n.href.startsWith("#") ? (
           <a key={n.href} href={n.href} data-dock className={cls}>
