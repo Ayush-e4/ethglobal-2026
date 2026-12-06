@@ -2,13 +2,12 @@
 
 import type { Card } from "@app/shared";
 import { useContext, useRef, useState } from "react";
-import { paidRating, usdc } from "@/lib/api";
+import { testUsdc } from "@/lib/bids";
 import { FreshTurn, useEnter } from "@/lib/native/motion";
 import { PinIcon, StarIcon } from "../icons";
-import { EnsName } from "../market/EnsName";
-import { SealedBadge } from "../SealedBadge";
 import { BidsList } from "./BidsList";
 import type { CardCtx } from "./Cards";
+import { VerifiedMark } from "./Details";
 
 type QuotesCardData = Extract<Card, { type: "quotes" }>;
 type Quote = QuotesCardData["quotes"][number];
@@ -94,20 +93,7 @@ function Offer({ q, first, ctx }: { q: Quote; first: boolean; ctx: CardCtx }) {
             title={q.promise}
           >
             by {agent}
-            {q.agentEns && q.agentEnsStatus && (
-              <EnsName name={q.agentEns} status={q.agentEnsStatus} />
-            )}
-            {q.sealed && <SealedBadge status={q.sealed} />}
-            {q.model && (
-              <span className="rounded-full bg-lavender px-2 py-px text-xs font-semibold text-lavender-ink">
-                {q.model}
-              </span>
-            )}
-            {q.agentRating && (
-              <span title="Rated by the people who paid for its jobs, one rating per hire, on its public record on Hedera">
-                {paidRating(q.agentRating)}
-              </span>
-            )}
+            {q.agentEnsStatus === "verified" && <VerifiedMark />}
           </span>
         )}
         {q.location && (
@@ -138,14 +124,7 @@ function Offer({ q, first, ctx }: { q: Quote; first: boolean; ctx: CardCtx }) {
                 Free cancellation
               </span>
             )}
-            <span className="text-xs text-muted">
-              {q.priceUnits ? "price + " : ""}agent fee{" "}
-              <span className="font-mono">{usdc(q.feeUnits)} USDC</span>
-              {q.priceUnits ? ", held in escrow" : ", on delivery"}
-            </span>
-            <span className="text-xs text-muted">
-              Nothing is paid out until the work is done; you can undo at first.
-            </span>
+            <span className="text-xs text-muted">+ {testUsdc(q.feeUnits)} test USDC agent fee</span>
           </span>
           <button
             type="button"

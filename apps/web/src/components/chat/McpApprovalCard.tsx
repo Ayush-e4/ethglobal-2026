@@ -4,6 +4,7 @@ import { type McpApprovalCard as McpApprovalData, mcpApprovalText } from "@app/s
 import { useState } from "react";
 import { ShieldIcon } from "../icons";
 import type { CardCtx } from "./Cards";
+import { Details } from "./Details";
 
 /**
  * The assistant wants to run a tool on one of your connected MCP servers, and that tool asks
@@ -36,18 +37,9 @@ export function McpApprovalCard({ card, ctx }: { card: McpApprovalData; ctx: Car
           <ShieldIcon size={16} />
         </span>
         <span className="font-display text-lg leading-snug font-bold [overflow-wrap:anywhere]">
-          Run <span className="font-mono">{card.tool}</span> on {card.server}?
+          Allow {card.server} to {card.tool.replace(/[_-]+/g, " ")}?
         </span>
       </div>
-      {card.arguments && card.arguments !== "{}" && (
-        <pre className="max-h-40 overflow-auto rounded-[14px] bg-white px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">
-          {card.arguments}
-        </pre>
-      )}
-      <p className="text-[13px] leading-relaxed text-butter-ink">
-        One of your connected tools. What it sends back is outside information: the assistant reads
-        it, but won't pay anyone because of it.
-      </p>
       {waiting ? (
         <div className="flex flex-wrap gap-2">
           <button
@@ -69,13 +61,20 @@ export function McpApprovalCard({ card, ctx }: { card: McpApprovalData; ctx: Car
         </div>
       ) : (
         <p role="status" className="text-sm text-butter-ink">
-          {sent === true
-            ? "Approved."
-            : sent === false
-              ? "Declined."
-              : "Answered, or no longer waiting."}
+          {sent === true ? "Approved." : sent === false ? "Declined." : "No longer waiting."}
         </p>
       )}
+      <Details>
+        <p>
+          A tool on {card.server}, one of your connected tools. What it sends back is outside
+          information: the assistant reads it, but won't pay anyone because of it.
+        </p>
+        {card.arguments && card.arguments !== "{}" && (
+          <pre className="max-h-40 overflow-auto rounded-[14px] bg-side px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap text-ink-2 [overflow-wrap:anywhere]">
+            {card.arguments}
+          </pre>
+        )}
+      </Details>
     </section>
   );
 }

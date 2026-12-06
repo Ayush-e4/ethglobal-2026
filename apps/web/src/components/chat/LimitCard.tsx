@@ -2,11 +2,14 @@
 
 import type { Card } from "@app/shared";
 import { useEffect, useState } from "react";
-import { ApiError, api, usdc } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
+import { testUsdc } from "@/lib/bids";
 import { cancelled, withFaceId } from "@/lib/passkey";
 import { getStanding } from "@/lib/standing";
-import { CheckIcon, ShieldIcon } from "../icons";
+import { Mascot } from "../bazaar/Mascot";
+import { CheckIcon } from "../icons";
 import type { CardCtx } from "./Cards";
+import { Details } from "./Details";
 
 type LimitCardData = Extract<Card, { type: "limit" }>;
 type Live = { payee: string; expiresAt: string };
@@ -62,50 +65,28 @@ export function LimitCard({ card, ctx }: { card: LimitCardData; ctx: CardCtx }) 
     }
   };
 
+  const budget = testUsdc(card.budgetUnits);
   return (
     <section
       aria-label="Approve a spending limit"
-      className="flex flex-col gap-3.5 rounded-[28px] bg-butter p-4 sm:p-5"
+      className="flex flex-col gap-3 rounded-[28px] bg-butter p-4 sm:p-5"
     >
-      <div className="flex items-center gap-2.5">
-        <span
-          aria-hidden
-          className="flex size-10 flex-none items-center justify-center rounded-[14px] bg-white text-butter-ink"
-        >
-          <ShieldIcon size={16} />
-        </span>
+      <div className="flex items-center gap-3">
+        <Mascot agent={card.agentName} size={40} />
         <span className="font-display text-lg leading-snug font-bold">
-          Let the concierge pay {card.agentName}
+          Allow up to {budget} test USDC for {card.agentName}?
         </span>
       </div>
-      <p className="text-sm leading-relaxed text-butter-ink">
-        Up to{" "}
-        <strong className="font-display text-base font-extrabold">
-          {usdc(card.budgetUnits)} USDC
-        </strong>{" "}
-        in fees from your wallet, at most{" "}
-        <span className="font-display font-bold">{usdc(card.capUnits)}</span> a payment, only to{" "}
-        <strong>{card.agentName}</strong>, for {card.hours} hours. Hedera enforces it: nobody can
-        spend past it
-        {card.standingOrderId ? "." : ", and you can still undo each payment during its window."}
-      </p>
-      <p className="text-[13px] leading-relaxed text-butter-ink">
-        {card.standingOrderId
-          ? `This is your standing order's budget. Approving starts it: each run pays ${card.agentName} its test USDC fee within this limit, and you can stop it any time.`
-          : state === "done"
-            ? `Nothing moves yet: each job's fee goes into escrow first, and ${card.agentName} is paid only after the work is done.`
-            : "Approving only sets the ceiling; no money moves until you choose a job. It takes one Face ID check."}
-      </p>
       {state === "done" ? (
-        <p role="status" className="flex items-center gap-2 text-sm font-semibold text-ok">
-          <CheckIcon size={16} /> Limit set on Hedera
+        <p role="status" className="flex min-h-11 items-center gap-2 text-sm font-semibold text-ok">
+          <CheckIcon size={16} /> Approved
         </p>
       ) : (
         <button
           type="button"
           onClick={approve}
           disabled={state === "working" || ctx.busy}
-          className="flex min-h-11 items-center justify-center self-start rounded-[14px] bg-violet px-5 text-[15px] font-bold text-white hover:bg-violet-dark disabled:opacity-50"
+          className="press flex min-h-12 items-center justify-center self-start rounded-[14px] bg-violet px-5 text-[15px] font-bold text-white hover:bg-violet-dark disabled:opacity-50"
         >
           {state === "working" ? "Waiting for Face ID…" : "Approve with Face ID"}
         </button>
@@ -115,6 +96,19 @@ export function LimitCard({ card, ctx }: { card: LimitCardData; ctx: CardCtx }) 
           {error}
         </p>
       )}
+      <Details>
+        <p>
+          A spending limit in this chat: up to {budget} test USDC in fees from your wallet, at most{" "}
+          {testUsdc(card.capUnits)} a payment, only to {card.agentName}, for {card.hours} hours.
+          Hedera enforces it: nobody can spend past it
+          {card.standingOrderId ? "." : ", and you can still undo each payment during its window."}
+        </p>
+        <p>
+          {card.standingOrderId
+            ? `This is your standing order's budget. Approving starts it: each run pays ${card.agentName} its fee within this limit, and you can stop it any time.`
+            : `Approving only sets the ceiling; no money moves until you choose a job. Each job's fee goes into escrow first, and ${card.agentName} is paid only after the work is done.`}
+        </p>
+      </Details>
     </section>
   );
 }

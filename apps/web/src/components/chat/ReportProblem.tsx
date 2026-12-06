@@ -45,9 +45,10 @@ export function ReportProblem({
       <button
         type="button"
         onClick={() => setOpen(true)}
+        title={`You can report a problem until ${until}`}
         className="flex min-h-11 items-center self-start px-1 text-[13px] font-semibold text-ink-3 underline underline-offset-2"
       >
-        Something wrong? Report a problem (until {until})
+        Something wrong?
       </button>
     );
   return (

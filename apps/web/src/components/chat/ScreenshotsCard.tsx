@@ -54,7 +54,7 @@ function Thumb({
     return (
       <div className="flex flex-col gap-1.5">
         <span className="flex aspect-[4/3] items-center justify-center rounded-[18px] bg-white px-3 text-center text-xs text-ink-3">
-          No longer kept (screenshots last about an hour)
+          No longer kept
         </span>
         {caption}
       </div>
