@@ -10,7 +10,7 @@ export function SealedBadge({ status }: { status: "verified" | "unverified" }) {
   return (
     <span
       title={tip}
-      className="inline-flex items-center gap-1 rounded-full bg-lavender px-2.5 py-0.5 text-xs font-bold text-lavender-ink"
+      className="inline-flex items-center gap-1 rounded-full bg-lavender px-2.5 py-0.5 text-xs font-bold whitespace-nowrap text-lavender-ink"
     >
       <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
         <rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" />
