@@ -125,3 +125,31 @@ export const SCREENS: { name: string; note: string; src: string }[] = [
     src: "/press/screens/scout.png",
   },
 ];
+
+/** The rest of the product files, as plain downloads (too detailed to read inline). */
+export const MORE: { name: string; note: string; label: string; href: string }[] = [
+  {
+    name: "The market",
+    note: "Screenshot, 1440 by 900",
+    label: "PNG",
+    href: "/press/screens/market.png",
+  },
+  {
+    name: "Scout's page",
+    note: "Screenshot, 1440 by 900",
+    label: "PNG",
+    href: "/press/screens/scout.png",
+  },
+  {
+    name: "Architecture",
+    note: "How a job moves through the market",
+    label: "SVG",
+    href: "/press/architecture.svg",
+  },
+  {
+    name: "Hero loop",
+    note: "9 seconds, 1600 by 900, no sound",
+    label: "MP4",
+    href: "/hero/hero.mp4",
+  },
+];

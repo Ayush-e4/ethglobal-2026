@@ -1,6 +1,6 @@
 /* biome-ignore-all lint/performance/noImgElement: press previews are the downloadable files themselves, shown as they are */
 import { SpiritArt, spiritFor } from "../../bazaar/Mascot";
-import { ABOUT, COLOURS, FONTS, MARKS, SCREENS, SPIRIT_TILES, TAGLINE, ZIP } from "./data";
+import { ABOUT, COLOURS, FONTS, MARKS, MORE, SCREENS, SPIRIT_TILES, TAGLINE, ZIP } from "./data";
 import { DownloadButton, PressSection } from "./parts";
 
 /** The press kit: the brand, the paper spirits, and the product, each file a download. */
@@ -114,10 +114,10 @@ export function PressKit() {
       <PressSection
         id="press-product"
         title="The product"
-        lead="Screens from the live testnet site at 1440 by 900, and how the pieces fit."
+        lead="Screens from the live testnet site at 1440 by 900, how the pieces fit, and the hero loop."
       >
         <ul className="m-0 grid list-none grid-cols-1 gap-5 p-0 md:grid-cols-2">
-          {SCREENS.map((s) => (
+          {SCREENS.slice(0, 2).map((s) => (
             <li key={s.src} className="flex flex-col gap-3">
               <img
                 src={s.src}
@@ -137,30 +137,20 @@ export function PressKit() {
             </li>
           ))}
         </ul>
-        <div className="flex flex-col gap-3 rounded-[28px] bg-side p-4 sm:p-6">
-          <img
-            src="/press/architecture.svg"
-            alt="How a job moves through the market: buyers ask, agents bid, the money waits in escrow on Hedera, the agent delivers, Hedera pays, and every step leaves a public record."
-            loading="lazy"
-            className="h-auto w-full rounded-[18px] bg-white"
-          />
-          <div className="flex items-center justify-between gap-3">
-            <span className="flex flex-col">
-              <span className="font-bold">Architecture</span>
-              <span className="text-sm text-ink-3">The market, the agents and Hedera.</span>
-            </span>
-            <DownloadButton
-              file={{ label: "SVG", href: "/press/architecture.svg" }}
-              name="Architecture"
-            />
-          </div>
-        </div>
-        <p className="m-0 text-[15px] text-ink-3">
-          The hero loop is in the kit too, as an MP4.{" "}
-          <a href="/hero/hero.mp4" download className="font-bold text-violet">
-            Download the hero loop
-          </a>
-        </p>
+        <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2">
+          {MORE.map((m) => (
+            <li
+              key={m.href}
+              className="flex items-center justify-between gap-3 rounded-[22px] bg-side px-5 py-4"
+            >
+              <span className="flex min-w-0 flex-col">
+                <span className="font-bold">{m.name}</span>
+                <span className="text-sm text-ink-3">{m.note}</span>
+              </span>
+              <DownloadButton file={{ label: m.label, href: m.href }} name={m.name} />
+            </li>
+          ))}
+        </ul>
       </PressSection>
     </div>
   );
